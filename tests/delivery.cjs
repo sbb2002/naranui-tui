@@ -31,6 +31,7 @@ public class Mock {
     const cmd=async text=>{await p.keyboard.type(text);await p.keyboard.press('Enter')}
     const state=async v=>{await p.waitForSelector('[data-tab="1"][data-status='+v+']');console.log(v)}
     await state('idle')
+    await p.click('#workflow') // Test ordinary messages without an L2 greeting.
     await cmd('.\\claude.exe')
     await state('needs')
     assert.equal(await p.textContent('[data-tab="1"] .name'),'Claude')

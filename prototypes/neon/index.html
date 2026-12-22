@@ -1528,7 +1528,7 @@ function renderLeftPane() {
     btn.type = "button";
     btn.className = "feature-card" + (f.id === state.activeFeatureId ? " active" : "");
     btn.textContent = f.name;
-    btn.title = f.question;
+    btn.title = f.question || "";
     btn.setAttribute("aria-pressed", f.id === state.activeFeatureId);
     btn.addEventListener("click", () => {
       state.activeFeatureId = f.id;
@@ -1555,11 +1555,11 @@ function renderLeftPane() {
     btn.innerHTML = `
       <span class="node-index-left">
         <span>${escapeHtml(n.name)}</span>
-        <span class="node-index-file">${escapeHtml(n.file)}</span>
+        <span class="node-index-file">${n.status==="planned" ? "소스 연결 전" : escapeHtml(n.file)}</span>
       </span>
       <span class="node-index-badges">
         ${notes.length ? `<span class="note-dot" title="메모리 내 메모 ${notes.length}건">✎ ${notes.length}</span>` : ""}
-        <span class="kind-chip">${escapeHtml(n.kind)}</span>
+        <span class="kind-chip">${n.status==="planned" ? "예정" : escapeHtml(n.kind)}</span>
       </span>
     `;
     btn.addEventListener("click", () => selectNodeAndEnsureFeature(n.id));
@@ -1741,7 +1741,7 @@ function renderCanvas() {
     card.dataset.nodeId = id;
     card.setAttribute("aria-pressed", id === state.selectedNodeId ? "true" : "false");
 
-    card.textContent = node.name;
+    card.textContent = (node.status==="planned" ? "예정 · " : "") + node.name;
     if (p.step) card.insertAdjacentHTML("afterbegin", `<small>${String(p.step).padStart(2,"0")}</small>`);
     if (notes.length) card.insertAdjacentHTML("beforeend", '<i title="메모 있음"></i>');
     card.addEventListener("click", () => selectNodeAndEnsureFeature(id));
@@ -1773,19 +1773,20 @@ function renderInspector() {
   $("selectedIdLabel").textContent = `#${node.id}`;
   const refs = findNodeReferences(node.id);
   const notes = getNodeNotes(node.id);
+  const planned = node.status === "planned";
   const isStringAnchor = node.kind === "문자열" || String(node.anchor).startsWith("~");
 
   body.innerHTML = `
     <div class="inspector-head">
       <div class="inspector-title-row">
         <div class="inspector-name">${escapeHtml(node.name)}</div>
-        <span class="pill observed">${escapeHtml(node.kind)} 관측</span>
+        <span class="pill observed">${planned ? "예정" : escapeHtml(node.kind)+" 관측"}</span>
       </div>
-      <div class="inspector-sub">${escapeHtml(node.file)} · ${node.start}–${node.end}줄 (탐색 힌트)</div>
+      <div class="inspector-sub">${planned ? "소스 연결 전" : escapeHtml(node.file)+" · "+node.start+"–"+node.end+"줄 (탐색 힌트)"}</div>
       <p>${escapeHtml(node.note)}</p>
     </div>
 
-    <!-- 1. Observed Facts -->
+    ${planned ? "" : `
     <details class="card observed-card"><summary>소스 위치와 해시</summary>
       <div class="kv-grid">
         <div class="kv-key">파일 경로</div>
@@ -1806,7 +1807,7 @@ function renderInspector() {
           <button type="button" class="step-btn" id="copyDigestBtn" style="margin-left:4px">복사</button>
         </div>
       </div>
-    </details>
+    </details>`}
     <details class="card curated-card"><summary>관련 경로 ${refs.length}개</summary>
       <div class="ref-list" id="refList"></div>
     </details>
@@ -1832,7 +1833,7 @@ function renderInspector() {
   `;
 
   // Copy digest button
-  $("copyDigestBtn").addEventListener("click", () => {
+  $("copyDigestBtn")?.addEventListener("click", () => {
     copyText(node.digest, "SHA-256 해시를 복사했습니다.");
   });
 
@@ -2072,11 +2073,11 @@ $("fileInput").addEventListener("change", (ev) => {
         throw new Error("features 배열과 nodes 객체가 필요합니다.");
       }
       if (!parsed.features.length || !parsed.nodes || Array.isArray(parsed.nodes) ||
-          Object.entries(parsed.nodes).some(([key,n]) => !n || n.id !== key ||
-            !Number.isInteger(n.start) || !Number.isInteger(n.end) || !/^[a-f0-9]{64}$/.test(n.digest)) ||
+          Object.entries(parsed.nodes).some(([key,n]) => !n || n.id !== key || !n.name || typeof n.note !== "string" ||
+            (n.status !== "planned" && (!Number.isInteger(n.start) || !Number.isInteger(n.end) || !/^[a-f0-9]{64}$/.test(n.digest)))) ||
           parsed.features.some(f => !f.paths.length || f.paths.some(p =>
             !p.steps.length || p.steps.some(k => !Object.hasOwn(parsed.nodes,k))))) {
-        throw new Error("위치가 확인된 탐색기 JSON을 선택하세요.");
+        throw new Error("예정 블록 또는 소스 위치가 있는 탐색기 JSON을 선택하세요.");
       }
       if (getTotalNoteCount() && !confirm("지도를 바꾸면 현재 메모가 지워집니다. 계속할까요?")) return;
       state.notes = {};

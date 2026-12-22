@@ -16,6 +16,7 @@ const run=(script,args=[],input={})=>new Promise((resolve,reject)=>{
   child.stdin.end(JSON.stringify(input))
 })
 const ensure=(ok,msg)=>{if(!ok)throw Error(msg)}
+const mode=require('./mode.cjs')
 const held=['working','blocked','error']
 const states=['idle','running','done','needs','error','starting','ended']
 class Broker{
@@ -42,12 +43,13 @@ class Broker{
       for(const peer of list){
         const {name='',pid}=found[peer.pid]||{}
         if(peer.auto!==name||peer.agent!==pid){
+          mode.connect(peer,pid)
           peer.auto=name;peer.agent=pid;peer.ready=false
           if(!name)peer.reported='' // a crashed agent cannot clear its last report
           this.notify(peer)
         }
         if(pid&&peer.ready)this.flush(peer)
-        else if(pid&&!peer.sending&&['idle','done'].includes(peer.state)&&peer.messages.some(m=>!m.read)){
+        else if(pid&&!peer.sending&&['idle','done'].includes(peer.state)&&(peer.guide&&!peer.guide.read||peer.messages.some(m=>!m.read))){
           // Some keys leave a blank input unchanged. No terminal render follows them.
           this.update({...this.info(peer),probe:true})
         }
@@ -78,9 +80,11 @@ class Broker{
     return {...result,delivery:'queued',enterSent:false,reason,check:'nara receipt '+msg.seq}
   }
   async flush(peer){
-    const msg=peer.messages.find(m=>!m.read)
+    const guide=peer.guide
+    const instruction=guide&&!guide.read
+    const msg=instruction?guide:peer.messages.find(m=>!m.read)
     const pid=peer.agent
-    const available=()=>pid&&peer.agent===pid&&peer.ready&&!msg.read&&!held.includes(peer.reported)&&
+    const available=()=>peer.guide===guide&&pid&&peer.agent===pid&&peer.ready&&!msg.read&&!held.includes(peer.reported)&&
       ['idle','done'].includes(peer.state)&&(!peer.override||peer.override==='idle')&&
       this.peers.get(peer.id)===peer
     if(!msg||peer.sending||!available())return
@@ -92,7 +96,7 @@ class Broker{
     try{
       if(!await current()||!available())return
       // A single PowerShell comment if the CLI exits during the handoff.
-      const text=' # <nara from="'+msg.src+'"> '+msg.wire.replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]/g,' ')+' </nara>'+
+      const text=instruction?' # '+(guide.on?mode.on:mode.off):' # <nara from="'+msg.src+'"> '+msg.wire.replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]/g,' ')+' </nara>'+
         (msg.reply?' 답은 이 화면에만 쓰면 전달되지 않습니다. 처리한 뒤 셸에서 실행해 회신하세요: '+msg.reply:'')
       const revision=peer.revision,menus=peer.menus
       peer.ready=false
@@ -100,10 +104,10 @@ class Broker{
       msg.read=true
       msg.delivery='draft'
       await new Promise(resolve=>setTimeout(resolve,350))
-      if(await current()&&peer.revision===revision&&['idle','done'].includes(peer.state)&&
+      if(await current()&&peer.guide===guide&&peer.revision===revision&&['idle','done'].includes(peer.state)&&
           (!peer.override||peer.override==='idle')&&peer.menus===menus&&!held.includes(peer.reported)){
         peer.ready=false
-        peer.sent=msg;peer.sentAt=Date.now()
+        peer.sent=instruction?null:msg;peer.sentAt=Date.now()
         if(peer.shell.write('\r')===false)peer.sent=null
         else{
           msg.delivery='submitted'
@@ -140,11 +144,15 @@ class Broker{
     const id='n'+number
     const peer={id,key:this.key(id),reported:'',revision:0,state:'starting',auto:'',label:'',override:'',messages:this.kept?.get(id)||[],menus:0}
     this.kept?.delete(id)
+    const saved=this.savedModes?.get(id)
+    peer.mode=saved?.mode!==false
+    peer.guide=saved?.guide
+    this.savedModes?.delete(id)
     this.peers.set(id,peer)
     return {NARANUI_PIPE:this.pipe,NARANUI_ID:id,NARANUI_KEY:peer.key}
   }
   info(peer){
-    return {id:peer.id,name:peer.label||peer.auto,auto:peer.auto,agent:peer.agent,ready:peer.ready,reported:peer.reported,state:peer.override||peer.state,
+    return {...mode.state(peer),id:peer.id,name:peer.label||peer.auto,auto:peer.auto,agent:peer.agent,ready:peer.ready,reported:peer.reported,state:peer.override||peer.state,
       override:peer.override,unread:peer.messages.filter(m=>!m.read).length,next:(this.seq.get(peer.id)||0)+1}
   }
   notify(peer){this.update(this.info(peer))}
@@ -154,10 +162,12 @@ class Broker{
   // Everything the next window needs to go on with the same terminals: history, unread messages and sequence numbers.
   dump(){
     const all=new Set([...this.history,...[...this.peers.values()].flatMap(p=>p.messages)])
-    return {seq:[...this.seq],messages:[...all].map(m=>({entry:m,show:this.presentation.get(m),recent:this.history.includes(m)}))}
+    const modes=[...this.peers.values()].map(({id,mode,guide})=>[id,{mode,guide}])
+    return {modes,seq:[...this.seq],messages:[...all].map(m=>({entry:m,show:this.presentation.get(m),recent:this.history.includes(m)}))}
   }
   // ids: terminals that are still running. Messages to any other stay in the history only.
-  restore({seq,messages},ids){
+  restore({seq,messages,modes=[]},ids){
+    this.savedModes=new Map(modes.filter(([id])=>ids.includes(id)))
     this.kept=new Map(ids.map(id=>[id,[]]))
     this.seq=new Map(seq)
     for(const {entry,show,recent} of messages){
@@ -169,6 +179,14 @@ class Broker{
   async command(peer,action,args){
     const [arg,...rest]=args
     switch(action){
+      case 'mode':
+        ensure(args.length<=1&&(!args.length||['on','off'].includes(arg)),'nara [on|off]')
+        if(arg){
+          mode.setMode(peer,arg==='on')
+          this.update({...this.info(peer),probe:true})
+          this.flush(peer)
+        }
+        return {id:peer.id,...mode.state(peer),commands:'nara on | nara off | nara help'}
       case 'ls':return {self:peer.id,a2a:this.enabled,peers:this.snapshot().peers}
       case 'name':{
         const label=args.join(' ').trim()

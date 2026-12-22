@@ -30,7 +30,22 @@ function watch(id,session,status){
     if(!document.hasFocus())host.shell('alert',id,status,session.name||'Terminal '+id)
   },1000)
 }
+function paintMode(){
+  const s=sessions.get(focus),button=$('workflow')
+  const notice={queued:'대기',draft:'초안 확인',submitted:'전송됨',indirect:'직접 실행 필요'}[s?.notice]
+  const on=s?.mode!==false
+  button.disabled=!s||s.ended||s.mode===undefined
+  button.setAttribute('aria-pressed',String(on))
+  button.toggleAttribute('data-wait',!!notice&&s.notice!=='submitted')
+  button.textContent='나란히 '+(on?'ON':'OFF')+(notice?' · '+notice:'')
+  button.title='n'+focus+' · 이 터미널의 L2 협업 전환. 빈 입력창에 지침을 자동 전송합니다. 응답을 확인한 뒤 요청하세요.'
+}
+$('workflow').onclick=()=>{
+  const s=sessions.get(focus)
+  if(s&&!s.ended){host.shell('mode',focus,!s.mode);s.term.focus()}
+}
 function paintStatus(id){
+  if(id===focus)paintMode()
   const session=sessions.get(id)
   const status=session.override||session.status
   watch(id,session,status)
@@ -52,6 +67,7 @@ function status(id,value){
   const s=sessions.get(id)
   if(!s||s.ended||value===s.status)return
   s.status=value
+  if(value==='done'&&s.auto&&id===focus)follow()
   host.shell('state',id,value)
   paintStatus(id)
 }
@@ -63,7 +79,7 @@ host.peer(info=>{
   if(info.offline){s.ready=false;clearTimeout(s.settle);s.settle=null}
   const was=s.reported||''
   s.reported=info.reported||''
-  Object.assign(s,{name:info.name,auto:info.auto,agent:info.agent,override:info.override,unread:info.unread})
+  Object.assign(s,{mode:info.mode,notice:info.notice,name:info.name,auto:info.auto,agent:info.agent,override:info.override,unread:info.unread})
   if(changed){
     clearTimeout(s.settle);s.settle=null
     s.dirty=!!info.auto&&!!s.dirty;s.ready=false;s.launch=''
@@ -310,7 +326,7 @@ host.output((id,text,ended)=>{
     },1500)
   }
   s.term.write(text)
-  if(ended){s.override='';status(id,ended==='error'?'error':'ended');paintStatus(id);s.ended=true;s.term.write('\r\n[세션 종료]')}
+  if(ended){s.override='';status(id,ended==='error'?'error':'ended');s.ended=true;paintStatus(id);s.term.write('\r\n[세션 종료]')}
 })
 async function paste(id){
   const {term,auto,status:now}=sessions.get(id)
@@ -358,6 +374,7 @@ function detach(id){
 }
 function mark(id){
   focus=id
+  paintMode()
   for(const strip of desk.querySelectorAll('.strip'))strip.classList.toggle('focus',strip.dataset.active===String(id))
 }
 function acknowledge(id){

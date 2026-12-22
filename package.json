@@ -1,13 +1,13 @@
 {
   "name": "naranui",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "main": "workspace/main.cjs",
   "scripts": {
     "start": "electron .",
     "vendor": "python scripts/package.py vendor",
     "package": "python scripts/package.py build",
-    "test": "node tests/bridge.cjs && node tests/delivery.cjs && node tests/submit.cjs && node tests/typing.cjs && node tests/close.cjs && node tests/alerts.cjs && node tests/history.cjs && node tests/panes.cjs && node tests/plans.cjs && node tests/core.cjs && node tests/tabs.cjs && node tests/workspace.cjs"
+    "test": "node tests/mode.cjs && node tests/bridge.cjs && node tests/delivery.cjs && node tests/submit.cjs && node tests/typing.cjs && node tests/close.cjs && node tests/alerts.cjs && node tests/history.cjs && node tests/panes.cjs && node tests/plans.cjs && node tests/core.cjs && node tests/tabs.cjs && node tests/workspace.cjs"
   },
   "dependencies": {
     "@lydell/node-pty": "1.2.0-beta.19",

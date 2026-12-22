@@ -44,6 +44,7 @@ public class Mock {
         globalThis.hold=true
         Broker.prototype.identify=function(){return hold?undefined:identify.call(this)}
       },path.resolve(__dirname,'..'))
+      await p.click('#workflow') // Test ordinary messages without an L2 greeting.
       await cmd('.\\claude.exe')
       if(early){
         await p.locator('[data-session="1"]').getByText('handled 0').waitFor()

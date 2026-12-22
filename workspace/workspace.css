@@ -7,7 +7,9 @@ i{color:#6ce4c1;font-size:18px}
 .space{flex:1}
 button,summary{list-style:none;background:transparent;color:#bfc7d7;border:0;padding:7px 12px;border-radius:6px;font:inherit;cursor:pointer;white-space:nowrap}
 button:hover,summary:hover,details[open] summary{background:#353b4b;color:white}
-#gui[aria-pressed=true]{color:#91efd7;background:#24403e}
+#workflow{font-weight:600;font-size:12px;padding:6px 10px;border:1px solid #424859}
+#workflow[data-wait]{color:#ffce84;background:#403322}
+#workflow[aria-pressed=true],#gui[aria-pressed=true]{color:#91efd7;background:#24403e}
 section{position:absolute;right:12px;top:42px;display:grid;padding:7px;background:#222734;box-shadow:0 8px 32px #0006;border-radius:10px;border:1px solid #424859}
 section button{text-align:left;padding:10px}
 b{color:#85dec8;margin-right:10px}

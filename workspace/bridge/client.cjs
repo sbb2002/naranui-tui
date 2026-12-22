@@ -20,8 +20,12 @@ function request(action,args){
   })
 }
 async function main([action,...args]){
+  if(!action||action==='on'||action==='off'){
+    console.log(JSON.stringify(await request('mode',action?[action,...args]:[])))
+    return
+  }
   if(!['ls','send','reply','receipt','inbox','wait','status','name'].includes(action)){
-    console.log('nara ls | send n2 "message" | send n2 --file PATH | send n2 - (UTF-8 stdin) | reply n1 (same forms as send) | receipt SEQ | inbox [--all] | wait [seconds] | status idle|running|done|needs|error|auto | name LABEL|auto')
+    console.log('nara [on|off] | nara ls | send n2 "message" | send n2 --file PATH | send n2 - (UTF-8 stdin) | reply n1 (same forms as send) | receipt SEQ | inbox [--all] | wait [seconds] | status idle|running|done|needs|error|auto | name LABEL|auto')
     return
   }
   const sends=['send','reply'].includes(action)

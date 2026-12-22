@@ -63,7 +63,7 @@ const prefs={a2a:true,view:'bubble'}
 let win,broker,settings,core,coreError='',restored=[],mail,keep=false,last=0,cwds={}
 const powershell=()=>join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe')
 // Every prompt reports its folder (OSC 9;9), so the 설계도 can follow cd.
-const HOOK='$global:nara_prompt=$function:prompt;function global:prompt{"$([char]27)]9;9;$($PWD.ProviderPath)$([char]7)"+(& $global:nara_prompt)}'
+const HOOK='function global:/nara {nara.cmd @args};$global:nara_prompt=$function:prompt;function global:prompt{"$([char]27)]9;9;$($PWD.ProviderPath)$([char]7)"+(& $global:nara_prompt)}'
 const lost={lost:'프로그램을 찾을 수 없습니다.',holder_lost:'터미널 프로세스가 예기치 않게 종료됐습니다.',
   server_stop:'Herdr Core가 중지됐습니다.',host_shutdown:'Windows가 종료됐습니다.',stopped_by_restart:'Herdr Core 재시작 중에 종료됐습니다.',killed:'외부에서 종료했습니다.'}
 const listen=pipe=>new Promise(resolve=>{
@@ -175,6 +175,7 @@ ipcMain.on('shell',(e,op,id,a,b)=>{
         pty.spawn(powershell(),[...args,'-NoExit','-Command',HOOK],{cwd,cols:80,rows:24,env:{...process.env,...own}})
       shells.set(id,proc)
       broker.peers.get('n'+id).shell=proc
+      broker.notify(broker.peers.get('n'+id))
       proc.onData(text=>send(id,text))
       proc.onExit(({exitCode,reason='exited'})=>{
         if(shells.get(id)!==proc)return
@@ -187,6 +188,7 @@ ipcMain.on('shell',(e,op,id,a,b)=>{
   if(op==='alert'&&['needs','error'].includes(a)&&typeof b==='string')return tabAlert(id,a,b.slice(0,60))
   if(!shell)return
   const peer=broker.peers.get('n'+id)
+  if(op==='mode'&&typeof a==='boolean')broker.command(peer,'mode',[a?'on':'off'])
   if(op==='state'&&states.includes(a)){
     peer.state=a
     // Done becomes Idle when the user looks at the tab. The prompt is still just as ready.

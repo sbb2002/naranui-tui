@@ -35,6 +35,7 @@ public class Mock {
     p.setDefaultTimeout(15000)
     const cmd=async text=>{await p.keyboard.type(text);await p.keyboard.press('Enter')}
     await p.waitForSelector('[data-tab="1"][data-status=idle]')
+    await p.click('#workflow') // Test ordinary messages without an L2 greeting.
     await cmd('.\\claude.exe')
     await p.locator('[data-tab="1"] .name').getByText('Claude').waitFor()
     await p.click('.add')

@@ -12,8 +12,9 @@ function project(root){
     const string=s=>typeof s==='string'&&s.trim().length>0
     if(!nodes||Array.isArray(nodes)||!Array.isArray(features)||!features.length||
       Object.entries(nodes).some(([id,n])=>!string(id)||id in Object.prototype||n.id!==id||
-        !string(n.name)||!string(n.file)||!string(n.anchor)||typeof n.note!=='string'||
-        !Number.isInteger(n.start)||!Number.isInteger(n.end)||typeof n.digest!=='string'||!/^[a-f0-9]{64}$/.test(n.digest))||
+        !string(n.name)||typeof n.note!=='string'||(n.status!=='planned'&&(
+        !string(n.file)||!string(n.anchor)||
+        !Number.isInteger(n.start)||!Number.isInteger(n.end)||typeof n.digest!=='string'||!/^[a-f0-9]{64}$/.test(n.digest))))||
       features.some(f=>!string(f.id)||!string(f.name)||!Array.isArray(f.paths)||!f.paths.length||
         f.paths.some(p=>!string(p.label)||!Array.isArray(p.steps)||!p.steps.length||
           p.steps.some(k=>!string(k)||!Object.hasOwn(nodes,k)))))throw Error('탐색기 JSON 형식 확인 필요')
