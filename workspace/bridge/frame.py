@@ -18,7 +18,11 @@ def pack(src, dst, seq, body):
         raise ValueError("frame sender or recipient mismatch")
     if not seq <= fields["seq"] < 2**53 - 1:
         raise ValueError(f"expected seq >= {seq}")
-    return dict(wire=encode(frame), seq=fields["seq"])
+    payload = fields["payload"]
+    if isinstance(payload, list) and len(payload) == 2 and isinstance(payload[0], S):
+        payload = payload[1]
+    display = payload if isinstance(payload, str) else encode(payload)
+    return dict(wire=encode(frame), seq=fields["seq"], display=display)
 
 
 if __name__ == "__main__":

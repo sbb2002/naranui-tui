@@ -70,7 +70,7 @@ public class Mock {
       await until(async()=>await delivery()==='submitted')
       await p.waitForFunction(()=>{
         const b=sessions.get(1).term.buffer.active
-        return b.getLine(b.baseY)?.translateToString(true)==='handled 1'
+        return b.getLine(b.baseY)?.translateToString(true).trimEnd()==='handled 1'
       })
       console.log('PASS '+name)
     }finally{await quit(app)}
@@ -83,7 +83,9 @@ public class Mock {
       await p.mouse.move(r.x+60,r.y+60);await p.mouse.move(r.x+160,r.y+120,{steps:5})
       await p.mouse.down();await p.mouse.up();await p.mouse.wheel(0,-120)
       await p.waitForTimeout(500)
+      await p.keyboard.press('End')
       await send()
+      await p.locator('[data-session="2"]').getByText(/submitted/).first().waitFor()
     }),
     run('draft held until erased',async({p,send,show,delivery})=>{
       await p.keyboard.type('a')
@@ -130,11 +132,21 @@ public class Mock {
         return [JSON.stringify(text),s.dirty]
       }),list)
       const E='\x1b'
-      for(const [key,edit] of await dirty(['a',E+'P',E+']',E+'[A',E+'[H',E+'[3~',E+'[97u',E+'\r',E+'[200~a\rb'+E+'[201~']))
+      for(const [key,edit] of await dirty(['a',E+'P',E+']',E+'[A',E+'[3~',E+'[97u',E+'\r',E+'[200~a\rb'+E+'[201~']))
         assert.equal(edit,true,key+' is an edit')
       for(const [key,edit] of await dirty([E+'[I',E+'[<35;9;9M',E+'[<0;9;9M',E+'[<0;9;9m',E+'[<64;9;9M',E+'[12;3R',E+'[?1;2c',
         E+'[?2026;2$y',E+'[?0u',E+']11;rgb:0/0/0'+E+'\\',E+'P1$r0m'+E+'\\']))
         assert.equal(edit,false,key+' is not an edit')
+      // Home and End preserve the edit flag. Neither may turn a draft into a blank.
+      for(const flag of [false,true]){
+        assert.equal(await p.evaluate(flag=>{
+          const s=sessions.get(1)
+          s.dirty=flag
+          s.term.input('\x1b[H')
+          s.term.input('\x1b[F')
+          return s.dirty
+        },flag),flag)
+      }
       // A dirty prompt is empty only above a real border: drawn from column 0, nothing but line.
       const line='\u2500'.repeat(10)
       await p.waitForTimeout(1500) // let the echo of the keys above finish
@@ -149,6 +161,15 @@ public class Mock {
         },below)
         assert.equal(got,ready,JSON.stringify(below)+' below the prompt')
       }
+      const placeholder=await p.evaluate(async()=>{
+        const s=sessions.get(1)
+        s.dirty=false
+        const esc='\x1b'
+        await new Promise(done=>s.term.write(esc+'[2J'+esc+'[H──────\r\n❯\u00a0Try "test"\r\n──────'+esc+'[2;3H',done))
+        const b=s.term.buffer.active
+        return [blankPrompt(b,s),blankPrompt(b,{auto:'Claude',dirty:true}),blankPrompt(b,{auto:'Other'})]
+      })
+      assert.deepEqual(placeholder,[true,false,false])
       return true
     }}))
   ])

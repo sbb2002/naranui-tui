@@ -3,7 +3,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; frame-src 'self'; img-src 'self' data:; object-src 'none'">
 <title>NARANUI · 나란히</title>
 <link rel="stylesheet" href="../node_modules/@xterm/xterm/css/xterm.css">
-<link rel="stylesheet" href="workspace.css"></head>
+<link rel="stylesheet" href="workspace.css"><link rel="stylesheet" href="history.css"></head>
 <body>
 <header><strong><i>∥</i> NARANUI</strong>
 <button id="project" title="프로젝트 열기 · 새 창" aria-label="프로젝트 열기 · 새 창"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z M3 10h18"/></svg></button><span id="folder"></span>
@@ -14,13 +14,34 @@
 <button data-mode="tabs"><b>▣</b> 터미널 탭</button>
 <small>탭을 끌어 분할하거나 합치세요</small>
 </section></details></header>
-<dialog id="mailbox">
-  <form method="dialog"><strong>전송 기록</strong><button aria-label="닫기">×</button></form>
-  <label><input type="checkbox" id="protocol" checked> A2A/1.1</label>
-  <small id="modeHint"></small>
-  <div id="history"></div>
-  <output id="notice"></output>
-  <p>앱 종료 시 기록 삭제</p>
+<dialog id="mailbox" aria-labelledby="mailTitle">
+  <div class="mailTop">
+    <span id="mailIcon"></span><strong id="mailTitle">전송 기록</strong><span id="mailCount"></span>
+    <div class="space"></div>
+    <select id="mailFilter" aria-label="전송 상태">
+      <option value="all">전체</option><option value="sent">전송됨</option>
+      <option value="waiting">대기 중</option><option value="draft">확인 필요</option>
+    </select>
+    <button id="mailView"></button>
+    <button id="mailFind" title="검색 (Ctrl+F)" aria-label="검색" aria-expanded="false" aria-controls="mailSearch"></button>
+    <button id="mailClose" title="닫기" aria-label="전송 기록 닫기"></button>
+  </div>
+  <div class="mailBody">
+    <div id="mailSearch" hidden>
+      <div class="searchBar">
+        <input id="mailQuery" placeholder="이름 또는 대화 검색" aria-label="이름 또는 대화 검색" autocomplete="off" maxlength="200">
+        <span id="matchCount" aria-live="polite"></span>
+        <button id="mailPrev" aria-label="이전 대화" title="이전 대화 (Shift+Enter)"></button>
+        <button id="mailNext" aria-label="다음 대화" title="다음 대화 (Enter)"></button>
+        <button id="findClose" aria-label="검색 닫기" title="검색 닫기 (Esc)"></button>
+      </div>
+      <div id="mailResults" hidden></div>
+    </div>
+    <div id="history" tabindex="0" aria-label="대화 목록"></div>
+  </div>
+  <footer><span>앱 종료 시 기록 삭제</span><output id="notice"></output><span class="space"></span>
+    <span id="modeHint"></span><label>A2A/1.1 <input type="checkbox" id="protocol" checked></label>
+  </footer>
 </dialog>
 <main id="desk"></main>
 <dialog id="confirmClose">
@@ -33,4 +54,5 @@
 </dialog>
 <script src="../node_modules/@xterm/xterm/lib/xterm.js"></script>
 <script src="../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
+<script src="history.js"></script>
 <script src="workspace.js"></script></body></html>

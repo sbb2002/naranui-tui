@@ -20,12 +20,13 @@ function request(action,args){
   })
 }
 async function main([action,...args]){
-  if(!['ls','send','inbox','wait','status','name'].includes(action)){
-    console.log('nara ls | send n2 "message" | send n2 --file PATH | send n2 - (UTF-8 stdin) | inbox [--all] | wait [seconds] | status idle|running|done|needs|error|auto | name LABEL|auto')
+  if(!['ls','send','reply','receipt','inbox','wait','status','name'].includes(action)){
+    console.log('nara ls | send n2 "message" | send n2 --file PATH | send n2 - (UTF-8 stdin) | reply n1 (same forms as send) | receipt SEQ | inbox [--all] | wait [seconds] | status idle|running|done|needs|error|auto | name LABEL|auto')
     return
   }
-  if(action==='send'&&args[1]==='-')args[1]=require('node:fs').readFileSync(0,'utf8').trimEnd()
-  else if(action==='send'&&args[1]==='--file'){
+  const sends=['send','reply'].includes(action)
+  if(sends&&args[1]==='-')args[1]=require('node:fs').readFileSync(0,'utf8').trimEnd()
+  else if(sends&&args[1]==='--file'){
     if(!args[2])throw Error('Expected a UTF-8 file path')
     args=[args[0],require('node:fs').readFileSync(args[2],'utf8').replace(/^\uFEFF/,'').trimEnd()]
   }

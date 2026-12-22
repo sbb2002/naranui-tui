@@ -3,11 +3,14 @@ const {join,resolve,basename}=require('node:path')
 if(process.platform==='win32')app.setAppUserModelId(process.execPath)
 const pty=require('@lydell/node-pty')
 const base=resolve(__dirname,'..')
-let root=base
+let root=app.isPackaged?app.getPath('home'):base
 const project=require('./project.cjs')
 ipcMain.handle('project',async(e,choose)=>{
   if(!win||e.senderFrame!==win.webContents.mainFrame)return
-  if(!choose)return project(root)
+  if(!choose){
+    await ready
+    return {...project(root),terminals:restored,coreError}
+  }
   const {filePaths}=await dialog.showOpenDialog(win,{properties:['openDirectory']})
   if(!filePaths.length)return
   const dir=filePaths[0]
@@ -31,16 +34,91 @@ function tabAlert(id,status,name){
   })
   note.show()
 }
-const shells=new Map()
+const shells=new Map(),ending=new Map()
+// Keeps count of programs that were told to end, until that is confirmed.
+function end(shell){
+  if(ending.get(shell))return // already on its way; a failed attempt (null) may be repeated
+  ending.set(shell,Promise.resolve(shell.kill()).then(()=>{ending.delete(shell)},()=>{ending.set(shell,null)}))
+}
 const {Broker,states}=require('./bridge/broker.cjs')
 const fs=require('node:fs')
+const net=require('node:net')
+const crypto=require('node:crypto')
+const {Core,CLEAN}=require('./core.cjs')
 const testing=process.argv.includes('--test-hidden')
-let win,broker,settings
+let win,broker,settings,core,coreError='',restored=[]
+const powershell=()=>join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe')
+const lost={lost:'프로그램을 찾을 수 없습니다.',holder_lost:'터미널 프로세스가 예기치 않게 종료됐습니다.',
+  server_stop:'Herdr Core가 중지됐습니다.',host_shutdown:'Windows가 종료됐습니다.',stopped_by_restart:'Herdr Core 재시작 중에 종료됐습니다.',killed:'외부에서 종료했습니다.'}
+const listen=pipe=>new Promise(resolve=>{
+  const server=net.createServer()
+  server.once('error',()=>resolve())
+  server.listen(pipe,()=>resolve(server))
+})
+// The app's own core: separate session, state and config, so the user's Herdr is never touched.
+async function startCore(){
+  const exe=join(base,'vendor','herdr-core','herdr-core.exe')
+  if(process.env.NARANUI_BACKEND==='native')return
+  if(!fs.existsSync(exe)){coreError='동봉 파일이 없습니다.';return}
+  const kept=process.env.NARANUI_CORE_HOME
+  const home=testing?kept||fs.mkdtempSync(join(require('node:os').tmpdir(),'nara-core-')):join(app.getPath('userData'),'herdr-core')
+  const hash=text=>crypto.createHash('sha256').update(text).digest('hex').slice(0,16)
+  const labels={app:'naranui',project:hash(root.toLowerCase())}
+  const next=new Core({exe,home,session:'naranui-'+hash(home.toLowerCase()).slice(0,8),labels})
+  try{
+    fs.mkdirSync(home,{recursive:true})
+    const file=join(home,'bridge.key')
+    // Published whole: a second window starting now sees either no key or all of it.
+    const draft=file+'.'+process.pid
+    fs.writeFileSync(draft,crypto.randomBytes(32).toString('hex'))
+    try{fs.linkSync(draft,file)}catch(e){if(e.code!=='EEXIST')throw e}finally{fs.unlinkSync(draft)}
+    const secret=fs.readFileSync(file,'utf8')
+    if(!/^[a-f0-9]{64}$/.test(secret))throw Error('통신 키 파일이 손상됐습니다: '+file)
+    const sign=text=>crypto.createHmac('sha256',secret).update(text).digest('hex')
+    await next.connect()
+    // Terminals outlive the window, so the pipe and keys they hold must be the same next time.
+    // Each window of a project owns one slot; the pipe is the lock. Slots with terminals left come first.
+    const live=await next.list()
+    const slots=[...new Set([...live.map(t=>Number(t.labels.slot)),...Array(12).keys()])]
+    for(const slot of slots){
+      const scope=labels.project+'/'+slot
+      const pipe='\\\\.\\pipe\\naranui-'+sign(scope).slice(0,32)
+      const server=await listen(pipe)
+      if(!server)continue
+      next.labels={...labels,slot:String(slot)}
+      restored=live.filter(t=>t.labels.slot===String(slot)).map(t=>Number(t.labels.n)).filter(n=>Number.isSafeInteger(n)&&n>0).sort((a,b)=>a-b)
+      core=next
+      core.temporary=testing&&!kept
+      core.on('status',s=>{const peer=broker.peers.get('n'+s.number);if(peer?.shell===s)broker.report(peer,s.status)})
+      // A replaced stream may show another screen: whatever was pasted before must not get its Enter.
+      for(const event of ['attached','detached'])core.on(event,s=>{
+        const peer=broker.peers.get('n'+s.number)
+        if(peer?.shell===s){peer.ready=false;peer.revision++}
+      })
+      core.on('down',()=>{
+        for(const [id,shell] of shells){
+          const peer=broker.peers.get('n'+id)
+          if(peer){peer.ready=false;peer.revision++;broadcast({...broker.info(peer),offline:true})}
+          if(!shell.ended)send(id,'\r\n[연결이 끊겼습니다. 다시 연결하는 중입니다.]')
+        }
+      })
+      return {server,pipe,key:id=>sign(scope+'/'+id)}
+    }
+    throw Error('열린 창이 너무 많습니다.')
+  }catch(error){
+    coreError=error.message
+    next.closing=true
+    next.child?.kill()
+  }
+}
+let started
+const ready=new Promise(resolve=>{started=resolve})
 function broadcast(info){
   if(win&&!win.isDestroyed())win.webContents.send('peer',info)
 }
 ipcMain.handle('messages',async(e,op,a,b)=>{
   if(!win||e.senderFrame!==win.webContents.mainFrame)throw Error('workspace only')
+  await ready
   if(op==='toggle'&&typeof a==='boolean'){
     if(!testing)fs.writeFileSync(settings,JSON.stringify({a2a:a}))
     broker.enabled=a
@@ -55,16 +133,19 @@ ipcMain.on('shell',(e,op,id,a,b)=>{
   const shell=shells.get(id)
   if(op==='open' && !shell && shells.size<12){
     try{
-      const exe=join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe')
-      const env={...process.env,...broker.register(id),TERM:'xterm-256color'}
-      const pathKey=Object.keys(env).find(k=>k.toLowerCase()==='path')||'Path'
-      env[pathKey]=join(__dirname,'bridge')+';'+env[pathKey]
-      const proc=pty.spawn(exe,['-NoLogo','-NoProfile'],{cwd:root,cols:80,rows:24,env})
+      const own={...broker.register(id),TERM:'xterm-256color'}
+      const pathKey=Object.keys(process.env).find(k=>k.toLowerCase()==='path')||'Path'
+      own[pathKey]=join(__dirname,'bridge')+';'+process.env[pathKey]
+      const args=['-NoLogo','-NoProfile']
+      const proc=core?core.open(id,{argv:[powershell(),...args,'-NoExit','-Command',CLEAN],cwd:root,env:own}):
+        pty.spawn(powershell(),args,{cwd:root,cols:80,rows:24,env:{...process.env,...own}})
       shells.set(id,proc)
       broker.peers.get('n'+id).shell=proc
       proc.onData(text=>send(id,text))
-      proc.onExit(({exitCode})=>{
-        if(shells.get(id)===proc){shells.delete(id);broker.peers.delete('n'+id);send(id,'',exitCode===0?'normal':'error')}
+      proc.onExit(({exitCode,reason='exited'})=>{
+        if(shells.get(id)!==proc)return
+        shells.delete(id);broker.peers.delete('n'+id)
+        send(id,reason==='exited'?'':`\r\n[${lost[reason]||reason}]`,exitCode===0&&reason==='exited'?'normal':'error')
       })
     }catch(error){broker.peers.delete('n'+id);send(id,String(error),'error')}
   }
@@ -74,20 +155,25 @@ ipcMain.on('shell',(e,op,id,a,b)=>{
   const peer=broker.peers.get('n'+id)
   if(op==='state'&&states.includes(a)){
     peer.state=a
-    peer.ready=false
+    // Done becomes Idle when the user looks at the tab. The prompt is still just as ready.
+    if(!['idle','done'].includes(a))peer.ready=false
   }
+  if(op==='gate'&&typeof a==='string')peer.gate=a
   if(op==='menu'){peer.ready=false;peer.menus++}
   if(op==='ack'&&peer.override==='done'){peer.override='';peer.state='idle';broker.notify(peer)}
   if(op==='ready'){
     peer.ready=!!a&&peer.agent===a
     if(peer.ready)broker.flush(peer)
   }
-  if(op==='input'){peer.ready=false;peer.revision++}
+  if(op==='input'){peer.ready=false;peer.gate='editing';peer.revision++;peer.sent=null}
   if(op==='touch')peer.revision++
   if(op==='write' && typeof a==='string') shell.write(a)
   if(op==='size' && [a,b].every(v=>Number.isInteger(v)&&v>=2&&v<=2000))shell.resize(a,b)
-  if(op==='close'){shells.delete(id);broker.peers.delete('n'+id);shell.kill()}
+  if(op==='close'){shells.delete(id);broker.peers.delete('n'+id);end(shell)}
 })
+// Whatever asks the app to quit, wait until 'closed' below has settled the terminals.
+app.on('window-all-closed',()=>{})
+app.on('will-quit',e=>{if(win)e.preventDefault()})
 app.whenReady().then(()=>{
   const dir=process.argv.find(s=>s.startsWith('--project='))?.slice(10)
   try{
@@ -99,7 +185,8 @@ app.whenReady().then(()=>{
   if(!testing){
     try{enabled=JSON.parse(fs.readFileSync(settings,'utf8')).a2a!==false}catch{}
   }
-  broker=new Broker(broadcast,enabled)
+  // The window opens while the core starts; the first terminal waits for it.
+  startCore().then(link=>{broker=new Broker(broadcast,enabled,link);started()})
   session.defaultSession.setPermissionRequestHandler((_w,permission,cb)=>cb(false))
   // A hidden window delays terminal parsing by ~1s, longer than the 350ms menu check in broker flush().
   win=new BrowserWindow({width:1450,height:950,minWidth:800,minHeight:540,backgroundColor:'#13161e',show:!process.argv.includes('--test-hidden'),
@@ -116,17 +203,39 @@ app.whenReady().then(()=>{
     }
   })
   let asking=false,confirmed=false
+  const ask=options=>dialog.showMessageBox(win,{type:'warning',defaultId:0,cancelId:0,noLink:true,...options}).then(r=>r.response)
+  async function leave(){
+    await ready
+    const peers=[...broker.peers.values()]
+    const working=peers.filter(p=>[p.state,p.override].some(s=>['running','needs'].includes(s))||
+      p.state==='starting'&&restored.includes(Number(p.id.slice(1)))).length
+    const agents=core?peers.filter(p=>p.auto).length:0
+    const choice=!working&&!agents?1:await ask({
+      buttons:core?['취소','모두 종료','유지하고 닫기']:['취소','종료'],
+      message:working?`작업 중인 터미널 ${working}개가 있습니다.`:`에이전트가 열린 터미널 ${agents}개가 있습니다.`,
+      detail:core?'이 창의 모든 탭에 적용됩니다.\n모두 종료 · 실행 중인 작업과 에이전트 대화가 끝납니다.\n유지하고 닫기 · 계속 실행되고, 이 프로젝트를 다시 열 때 이어집니다.':'창을 닫으면 실행 중인 작업이 모두 끝납니다.'})
+    if(!choice)return
+    if(choice===1||core?.temporary)for(const shell of shells.values())end(shell)
+    // Closed tabs may still be ending as well. Leave only when that is confirmed, or the user accepts the risk.
+    await Promise.race([Promise.all(ending.values()),new Promise(resolve=>setTimeout(resolve,8000))])
+    if(ending.size&&!await ask({buttons:['취소','그대로 닫기'],message:`터미널 ${ending.size}개의 종료를 확인하지 못했습니다.`,
+      detail:'취소하면 Herdr Core에 다시 연결되는 대로 종료합니다.\n그대로 닫으면 작업이 계속 실행될 수 있고, 이 프로젝트를 다시 열 때 나타납니다.'}))return
+    confirmed=true
+    win.close()
+  }
   win.on('close',e=>{
     if(confirmed)return
-    if(asking){e.preventDefault();return}
-    const working=[...broker.peers.values()].filter(p=>[p.state,p.override].some(s=>['running','needs'].includes(s))).length
-    if(!working)return
     e.preventDefault()
+    if(asking)return
     asking=true
-    dialog.showMessageBox(win,{type:'warning',buttons:['취소','종료'],defaultId:0,cancelId:0,noLink:true,
-      message:`작업 중인 터미널 ${working}개가 있습니다.`,detail:'창을 닫으면 실행 중인 작업이 모두 끝납니다.'})
-      .then(({response})=>{asking=false;if(response===1){confirmed=true;win.close()}},()=>{asking=false})
+    leave().catch(error=>console.error(error)).finally(()=>{asking=false})
   })
-  win.on('closed',()=>{for(const shell of shells.values())shell.kill();shells.clear();broker.close();app.quit()})
+  win.on('closed',async()=>{
+    await ready
+    if(!core)for(const shell of shells.values())shell.kill()
+    shells.clear();broker.close()
+    await Promise.race([core?.close(),new Promise(resolve=>setTimeout(resolve,3000))])
+    app.exit()
+  })
   win.loadFile(join(__dirname,'index.html'))
 })

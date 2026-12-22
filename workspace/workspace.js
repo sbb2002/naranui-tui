@@ -22,6 +22,8 @@ function replace(n,old,value){
   return n
 }
 const labels={idle:'Idle',running:'Running',needs:'Needs you',done:'Done',error:'Error',ended:'종료됨',starting:'Starting'}
+const reports={working:'running',blocked:'needs',error:'error'}
+const gates={working:'working',blocked:'permission',error:'error'}
 function watch(id,session,status){
   if(session.watched===status)return
   session.watched=status
@@ -63,16 +65,33 @@ host.peer(info=>{
   const s=sessions.get(id)
   if(!s||s.ended)return
   const changed=s.agent!==info.agent||(s.auto||'')!==(info.auto||'')
+  if(info.offline){s.ready=false;clearTimeout(s.settle);s.settle=null}
+  const was=s.reported||''
+  s.reported=info.reported||''
   Object.assign(s,{name:info.name,auto:info.auto,agent:info.agent,override:info.override,unread:info.unread})
   if(changed){
     clearTimeout(s.settle);s.settle=null
     s.dirty=!!info.auto&&!!s.dirty;s.ready=false;s.launch=''
     if(info.auto||s.status!=='error')status(id,'idle')
     inspectPrompt(id)
+  }else if(info.probe&&s.agent&&!info.ready&&!s.settle){
+    // A message is waiting and the broker is not ready. If this side thinks it is, look again: otherwise both wait forever.
+    s.ready=false
+    inspectPrompt(id)
   }else if(s.agent&&info.submitted&&!info.override){
     if(!['needs','error'].includes(s.status)){
       s.ready=false;s.started=Date.now();status(id,'running');inspectPrompt(id)
     }
+  }
+  if(s.reported!==was){
+    // The program's own report decides these states; the screen only decides whether the prompt is empty.
+    if(reports[s.reported])status(id,reports[s.reported])
+    else if(reports[was]&&s.auto){
+      s.started=0
+      if(s.status==='error')status(id,'idle')
+      else finish(id)
+    }
+    inspectPrompt(id)
   }
   paintStatus(id)
   if($('mailbox').open)refreshMail()
@@ -87,9 +106,13 @@ const blocked=/(?:api error|insufficient credits|quota exceeded|invalid api key|
 const approval=/(?:\[\s*y(?:es)?\s*\/\s*n(?:o)?\s*\]|\(\s*y(?:es)?\s*\/\s*n(?:o)?\s*\)|\[Y\].*\[N\]|press enter to (?:continue|confirm)|would you like to (?:proceed|run)|승인하시겠습니까|계속하시겠습니까|허용하시겠습니까)/i
 const rowText=(b,i)=>b.getLine(i)?.translateToString(true).trim()||''
 // Placeholders are dim or grey; typed text is not.
-function blankPrompt(b){
+function blankPrompt(b,s){
   const row=b.baseY+b.cursorY,line=b.getLine(row)
   if(b.cursorX>2||!/^[›❯>](?:\s|$)/.test(rowText(b,row)))return false
+  // NO_COLOR removes Claude's dim attribute. Never trust the text of a user edit.
+  if(s?.auto==='Claude'&&!s.dirty&&b.cursorX===2&&
+     /^❯\u00a0Try "[^"]+"\s*$/.test(line.translateToString(true))&&
+     [row-1,row+1].every(i=>/^─{3,}\s*$/.test(b.getLine(i)?.translateToString(true)||'')))return true
   for(let x=2;x<line.length;x++){
     const cell=line.getCell(x)
     if(!cell||!cell.getChars().trim())continue
@@ -100,23 +123,31 @@ function blankPrompt(b){
 }
 function inspectPrompt(id){
   const s=sessions.get(id)
-  if(!s||s.ended)return
+  if(!s||s.ended||s.composing)return
   const b=s.term.buffer.active
   const row=b.baseY+b.cursorY
   const line=b.getLine(row)?.translateToString(true).trim()||''
   if(/^PS .+>.+/.test(line))return
   const prompt=/^PS .+>+$/.test(line)
   if(s.auto&&!prompt){
+    if(reports[s.reported]){
+      clearTimeout(s.settle);s.settle=null
+      if(s.ready){s.ready=false;host.shell('ready',id,0)}
+      if(s.gate!==gates[s.reported]){s.gate=gates[s.reported];host.shell('gate',id,s.gate)}
+      return status(id,reports[s.reported])
+    }
     const lines=[]
     for(let i=Math.max(b.baseY,row-6);i<=Math.min(b.baseY+s.term.rows-1,row+4);i++){
       lines.push(b.getLine(i)?.translateToString(true).trim()||'')
     }
     const screen=lines.join('\n')
-    const empty=blankPrompt(b)
+    const empty=blankPrompt(b,s)
     const error=lines.some(t=>blocked.test(t.replace(/^[⎿✗!⚠\s]+/,''))&&!/^[›❯>]/.test(t))
     const needs=lines.some(t=>/^(?:would you like to (?:proceed|run)|do you want to (?:proceed|allow|trust)|[❯›>]?\s*1[.)]\s*yes,? (?:proceed|allow)|allow this|requesting permission|권한 요청)/i.test(t))
     const busy=/esc to (?:interrupt|cancel|stop)|esc (?:interrupt|cancel)|ctrl\+c to interrupt/i.test(screen)
     const choice=/enter (?:to )?select|esc dismiss|enter to confirm|↑↓ choose/i.test(screen)
+    const gate=needs?'permission':error?'error':busy?'working':choice?'menu':!empty?'input_not_empty_or_unknown':'checking'
+    if(s.gate!==gate){s.gate=gate;host.shell('gate',id,gate)}
     if(choice)host.shell('menu',id)
     if(empty&&!choice&&!busy&&!needs&&!error&&(s.ready||s.settle))return
     clearTimeout(s.settle)
@@ -130,18 +161,30 @@ function inspectPrompt(id){
         s.settle=null
         if(s.ended||!s.auto)return
         const b=s.term.buffer.active
-        if(!blankPrompt(b))return
+        if(!blankPrompt(b,s))return
         // A multi-line draft can leave blank rows, so a dirty prompt needs a full-width border below it (untrimmed: drafts are indented).
-        if(s.dirty&&!/^─{3,}\s*$/.test(b.getLine(b.baseY+b.cursorY+1)?.translateToString(true)||''))return
+        if(s.dirty&&!/^─{3,}\s*$/.test(b.getLine(b.baseY+b.cursorY+1)?.translateToString(true)||'')){
+          s.gate='draft_not_excluded'
+          host.shell('gate',id,s.gate)
+          return
+        }
         s.dirty=false
         finish(id)
-        s.ready=true
+        s.ready=true;s.gate=''
         host.shell('ready',id,s.agent)
       }
       s.settle=setTimeout(settle,Math.max(350,(s.started||0)+1400-Date.now()))
     }
     return
   }
+  // Enter can arrive before the command is echoed. That row still looks like an empty prompt, so look again later.
+  const early=(s.entered||0)+1000-Date.now()
+  if(prompt&&row+1===s.commandRow&&early>0){
+    clearTimeout(s.recheck)
+    s.recheck=setTimeout(()=>inspectPrompt(id),early)
+    return
+  }
+  if(s.repaint)return
   if(s.launch&&!prompt)return
   if(prompt)s.launch=''
   if(['running','needs'].includes(s.status)){
@@ -156,8 +199,9 @@ function inspectPrompt(id){
   }
   if(prompt)finish(id)
 }
-function create(){
-  const id=++next
+function create(kept){
+  const id=kept||++next
+  next=Math.max(next,id)
   const term=new Terminal({fontFamily:'Consolas, "Malgun Gothic", monospace',fontSize:14,lineHeight:1.13,
     cursorBlink:true,scrollback:5000,theme:{background:'#13161e',foreground:'#e1e7f2',cursor:'#75eacf',selectionBackground:'#374763'}})
   const fit=new FitAddon.FitAddon()
@@ -166,7 +210,8 @@ function create(){
   el.className='panel';el.dataset.session=id
   desk.append(el)
   term.open(el)
-  sessions.set(id,{term,el,fit,status:'starting'})
+  // A restored terminal may hold a draft from before, so its prompt is checked as strictly as an edited one.
+  sessions.set(id,{term,el,fit,status:'starting',dirty:!!kept,repaint:!!kept})
   term.onWriteParsed(()=>inspectPrompt(id))
   term.parser.registerOscHandler(133,data=>{
     const [event,code]=data.split(';')
@@ -174,6 +219,17 @@ function create(){
     if(event==='D'&&Number(code)>0)status(id,'error')
     else if(event==='A'||event==='D')finish(id)
     return false
+  })
+  // Text being composed (Korean IME) is not in the terminal yet, so hold messages until it is.
+  term.textarea.addEventListener('compositionstart',()=>{
+    const s=sessions.get(id)
+    s.composing=true;s.ready=false
+    clearTimeout(s.settle);s.settle=null
+    host.shell('input',id)
+  })
+  term.textarea.addEventListener('compositionend',()=>{
+    sessions.get(id).composing=false
+    setTimeout(()=>inspectPrompt(id),50) // after xterm has sent the text, if any
   })
   // Real key presses cancel a pending Enter, even ones whose bytes look like terminal reports (Shift+F3).
   term.onKey(()=>host.shell('touch',id))
@@ -188,11 +244,14 @@ function create(){
       return host.shell('write',id,text)
     }
     if(/^(?:\x1b\[(?:[IO]|[?>\d;]+[cRn]|\?\d+u|\?[\d;]+\$y)|\x1b\][\s\S]*(?:\x07|\x1b\\)|\x1bP[\s\S]*\x1b\\)$/.test(text))return host.shell('write',id,text)
+    // Home/End move the cursor but cannot create text. Preserve any existing dirty flag.
+    const navigation=/^\x1b(?:\[[HF]|O[HF]|\[[1478]~)$/.test(text)
     if(!s.auto){
       if(text==='\r'||text==='\x03')s.dirty=false
-      else if(text!=='\x1b')s.dirty=true
+      else if(!navigation&&text!=='\x1b')s.dirty=true
     }else{
       host.shell('input',id)
+      s.gate=''
       s.ready=false
       clearTimeout(s.settle)
       s.settle=null
@@ -203,7 +262,7 @@ function create(){
           status(id,'running')
         }
         s.dirty=false
-      }else if(text!=='\x1b')s.dirty=true
+      }else if(!navigation&&text!=='\x1b')s.dirty=true
       host.shell('write',id,text)
       return
     }
@@ -211,6 +270,7 @@ function create(){
       const b=term.buffer.active
       const s=sessions.get(id)
       s.commandRow=b.baseY+b.cursorY+1
+      s.entered=Date.now()
       const line=b.getLine(s.commandRow-1)?.translateToString(true)||''
       s.launch=/^PS .+>\s*(agy|gemini|claude|codex|qwen|grok)(?:\.exe)?(?:\s|$)/i.exec(line)?.[1]
       status(id,s.launch?'idle':'running')
@@ -231,6 +291,16 @@ function create(){
 host.output((id,text,ended)=>{
   const s=sessions.get(id)
   if(!s)return
+  // Reattaching clears and repaints. A half-painted screen can end at an old prompt, so a shell is not judged until it settles.
+  if(text==='\x1bc'&&(s.repaint||s.status!=='starting')){
+    s.repaint=true
+    clearTimeout(s.painted)
+    s.painted=setTimeout(()=>{
+      s.repaint=false
+      inspectPrompt(id)
+      if(s.status==='starting')status(id,'running') // restored without a prompt: a program is still running
+    },1500)
+  }
   s.term.write(text)
   if(ended){s.override='';status(id,ended==='error'?'error':'ended');paintStatus(id);s.ended=true;s.term.write('\r\n[세션 종료]')}
 })
@@ -452,29 +522,7 @@ function dragTab(start,id,source){
     select(id)
   })
 }
-async function refreshMail(op,a,b){
-  try{
-    const data=await host.messages(op,a,b)
-    $('protocol').checked=data.enabled
-    $('modeHint').textContent=data.enabled?'자동 포장 · 기존 프레임 검증':'일반 텍스트 그대로 전달'
-    const list=$('history')
-    list.replaceChildren()
-    for(const msg of data.history){
-      const item=element('','article',list)
-      element('','small',item).textContent=msg.src+' → '+msg.dst+' · '+msg.mode+(msg.delivery==='submitted'?' · 터미널 전송':msg.delivery==='draft'?' · 입력 확인 필요':msg.read?' · 수신함 조회됨':' · 대기 중')
-      element('','pre',item).textContent=msg.wire
-    }
-    if(!data.history.length)list.textContent='아직 주고받은 메시지가 없습니다.'
-    list.scrollTop=list.scrollHeight
-    $('notice').textContent=''
-  }catch(e){
-    $('notice').textContent=e.message
-    if(op==='toggle')$('protocol').checked=!a
-  }
-}
-$('mailbox').onclose=()=>sessions.get(focus)?.term.focus()
-$('mail').onclick=()=>{$('mailbox').showModal();refreshMail()}
-$('protocol').onchange=()=>refreshMail('toggle',$('protocol').checked)
+const refreshMail=initHistory(()=>sessions.get(focus)?.term.focus())
 $('project').onclick=()=>host.project(true)
 function cycle(step){
   if(!root||!sessions.size||document.querySelector('dialog[open]'))return
@@ -503,8 +551,13 @@ host.project(false).then(data=>{
   project=data
   $('folder').textContent=data.name
   $('folder').title=data.root
-  focus=create()
-  root=split('x',group(focus),group(GUI),.49)
+  if(data.coreError){
+    $('folder').textContent+=' · 기본 터미널'
+    $('folder').title+='\nHerdr Core를 사용할 수 없어 세션을 유지하지 않습니다. '+data.coreError
+  }
+  const ids=data.terminals?.length?data.terminals.map(n=>create(n)):[create()]
+  focus=ids[0]
+  root=split('x',group(...ids),group(GUI),.49)
   select(focus)
   if(data.pipeline)toggle()
   window.onresize=draw

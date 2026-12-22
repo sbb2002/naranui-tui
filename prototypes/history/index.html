@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>전송 기록 비교 · NARANUI</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--mint:#81e0c8;--dim:#a5aec1;--edge:#303746}
+body{margin:0;background:radial-gradient(ellipse at 45% 0,#19202c,transparent 69%),#0c0f15;color:#f1f5fc;font:14px/1.55 "Segoe UI","Malgun Gothic",sans-serif}
+button,select,input{font:inherit;color:inherit}
+button,select{cursor:pointer;border:none;background:none}
+button:hover{background:#ffffff0e}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+main{max-width:1352px;margin:auto;padding:24px 32px}
+nav,.row,header,footer,.meta,.controls,.date,.views{display:flex;align-items:center}
+nav{gap:16px;margin-bottom:26px}
+.brand{letter-spacing:2px;font-size:14px;font-weight:700}
+.brand i{font-size:20px;color:var(--mint);margin-right:6px}
+.title{color:#c3ccdb;border-left:1px solid #404655;padding-left:16px}
+.views{margin-left:auto;padding:4px;border:1px solid var(--edge);border-radius:12px;background:#0d111a;gap:3px}
+.views button{font-size:13px;padding:7px 15px;border-radius:8px;color:var(--dim)}
+.views [aria-pressed=true]{color:white;background:#303949}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px}
+.grid.single{grid-template-columns:minmax(0,665px);justify-content:center}
+.row{gap:10px;margin-bottom:12px;font-size:16px;font-weight:600}
+.row b{background:#213a39;color:var(--mint);font:600 13px/24px "Segoe UI";border-radius:7px;width:24px;text-align:center}
+.row span{font-size:12px;letter-spacing:.6px;color:var(--dim);font-weight:400}
+.panel{background:#171c26;border:1px solid #353e4e;border-radius:20px;overflow:hidden;box-shadow:0 20px 50px #0003}
+header{gap:10px;padding:17px 21px;background:#1c222e;border-bottom:1px solid var(--edge)}
+header strong{font-size:17px}
+svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+header>svg{color:var(--mint)}
+header button{border-radius:8px;padding:6px;color:#c3cbd9}
+.count{color:#c4ccdc;background:#30394a;padding:1px 8px;border-radius:8px;font-size:12px}
+.controls{gap:6px;margin-left:auto}
+select{color:#cbd3e2;background:#252c39;border-radius:8px;font-size:12px;padding:6px 7px}
+.search{padding:10px 22px 0}
+input{background:#10151c;border-radius:8px;border:1px solid #414c61;width:100%;padding:8px 12px}
+.log{height:clamp(490px,calc(100dvh - 321px),700px);overflow:auto;scrollbar-width:thin;scrollbar-color:#414c60 transparent;padding:0 22px 16px}
+.date{gap:14px;justify-content:center;color:var(--dim);font-size:12px;margin:18px 0}
+.date:before,.date:after{content:"";height:1px;flex:1;background:#323a48}
+.gemini{--accent:#ff3e8a;--bg:linear-gradient(135deg,#2b1630,#4c1d4b)}
+.gpt{--accent:#38bdf8;--bg:linear-gradient(135deg,#102033,#183a54)}
+.claude{--accent:#d4af37;--bg:linear-gradient(135deg,#26201a,#3b2d1f)}
+.me{--accent:#82e6ca;--bg:#a5eedb}
+article{display:flex;gap:12px;align-items:flex-start;margin:0 0 19px}
+.avatar{border-radius:50%;display:grid;place-items:center;flex:none;width:38px;height:38px;color:var(--accent);background:var(--bg);border:1px solid color-mix(in srgb,var(--accent) 40%,transparent)}
+.avatar svg{height:23px;width:23px}
+.me .avatar{background:#193e38}
+.content{min-width:0;flex:1}
+.meta{font-size:12px;color:#b5bfd1;gap:7px;flex-wrap:wrap;margin-bottom:5px}
+.meta b{font:650 14px "Segoe UI","Malgun Gothic";color:color-mix(in srgb,var(--accent) 78%,white)}
+.meta svg{width:14px;height:14px;color:#8894a9}
+time,.stamp{font-size:11px;font-variant-numeric:tabular-nums;color:var(--dim)}
+.message{display:flex;align-items:flex-end;gap:8px}
+.text{display:block;font-size:14px;line-height:1.65;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;word-break:keep-all;padding:0;border-radius:4px;min-width:0;user-select:text}
+.text:hover{text-decoration:underline;text-decoration-color:#ffffff55;text-underline-offset:4px}
+.stamp{white-space:nowrap;display:flex;gap:3px;align-items:center}
+.stamp svg{height:14px;width:14px}
+.wait{color:#ffce74;font-size:11px}
+.bubble{background:#131923}
+.bubble .avatar{border-radius:14px}
+.bubble .text{background:var(--bg);border:1px solid color-mix(in srgb,var(--accent) 32%,transparent);border-radius:3px 15px 15px 15px;color:#fff;padding:10px 15px;max-width:82%}
+.bubble .me .avatar,.bubble .me .meta b,.bubble .me .meta svg{display:none}
+.bubble .me .meta{justify-content:flex-end}
+.bubble .me .meta:before{content:"나 →";color:var(--mint)}
+.bubble .me .message{flex-direction:row-reverse}
+.bubble .me .text{color:#102b27;border-radius:15px 3px 15px 15px}
+.stream article{padding:11px 0;margin:0}
+.stream .date{margin-bottom:5px}
+.stream .meta{margin-bottom:4px}
+.stream .stamp{margin-left:6px}
+.stream .text{color:#e6eaf2}
+.stream .message{display:block}
+pre{margin:10px 0 0;font:12px/1.7 Consolas,monospace;color:#cad5e4;overflow-wrap:anywhere;white-space:pre-wrap;background:#0e121b;border-radius:9px;padding:12px;user-select:text}
+footer{font-size:12px;gap:8px;color:#acb6c7;padding:13px 21px;border-top:1px solid var(--edge);background:#1c222e}
+footer svg{width:15px;height:15px}
+footer span{margin-left:auto}
+.hint{text-align:center;font-size:12px;color:var(--dim);margin:19px auto 0}
+.empty{text-align:center;color:var(--dim);padding:32px}
+[hidden]{display:none!important}
+@media(max-width:1050px){.grid{grid-template-columns:minmax(0,670px);justify-content:center}main{padding:18px 14px}.title{display:none}nav{gap:4px}}
+@media(max-width:550px){nav{flex-wrap:wrap}.views{width:100%}.views button{flex:1;padding:6px 2px}.log{padding:0 12px 12px}header,footer{padding:12px}.avatar{width:30px;height:30px}article{gap:7px}.bubble .text{padding:8px 10px;max-width:100%}.bubble .message{flex-wrap:wrap}.stamp{font-size:10px}.controls{gap:0}.row span{display:none}footer span{display:none}}
+</style>
+<main>
+<nav><div class="brand"><i>∥</i> NARANUI</div><span class="title">전송 기록 시안</span>
+<div class="views" aria-label="보기 전환"><button aria-pressed="true">나란히 보기</button><button aria-pressed="false">A · 말풍선</button><button aria-pressed="false">B · 타임라인</button></div></nav>
+<div class="grid"></div>
+<p class="hint">비교용 예시 대화입니다. 메시지를 누르면 전송 원문을 볼 수 있어요. 검색과 필터는 양쪽에 함께 적용됩니다.</p>
+</main>
+<script>
+const paths={
+history:'M3 11a9 9 0 1 1 3 7.7 M3 5v6h6 M12 7v5l3 2',
+search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6',
+arrow:'M3 12h17m-6-5 6 5-6 5',
+check:'M2 12l5 5L17 7M10 16l2 2L22 8',
+wait:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',
+gpt:'m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16',
+gemini:'M12 2Q13 11 22 12Q13 13 12 22Q11 13 2 12Q11 11 12 2Z',
+claude:Array.from({length:12},(_,i)=>{const a=i*Math.PI/6;return "M"+(12+Math.cos(a)*3)+" "+(12+Math.sin(a)*3)+"L"+(12+Math.cos(a)*9)+" "+(12+Math.sin(a)*9)}).join(" "),
+me:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 1 1 16 0',
+lock:'M5 10h14v11H5ZM8 10V7a4 4 0 1 1 8 0v3'}
+const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'
+const names={me:'나',gpt:'Codex',gemini:'Gemini',claude:'Claude'}
+const ids={me:'human',gpt:'n1',gemini:'n2',claude:'n3'}
+const data=[
+['me','gpt','10:21','어젯밤에 바뀐 설계, 같이 확인해 줄래?'],
+['gpt','claude','10:22','메시지를 보내는 중에 승인창이 뜨면 어떻게 돼?'],
+['claude','gpt','10:23','자동 제출을 멈추고 초안으로 남겨 둬.\n사용자가 직접 확인한 뒤 보낼 수 있어.'],
+['gemini','claude','10:24','그럼 대기 중인 메시지에 시계 아이콘을 붙일게.'],
+['gpt','me','10:25','세 가지 경우를 확인했어. 초안도 그대로 남아 있어.'],
+['me','gemini','10:26','좋아. 바뀐 화면도 보여줘!',true]]
+const grid=document.querySelector('.grid')
+const all=q=>document.querySelectorAll(q)
+let query='',filter='all'
+for(const [i,mode] of ['bubble','stream'].entries()){
+const panel=document.createElement('div')
+panel.innerHTML='<div class="row"><b>'+(i?'B':'A')+'</b>'+(i?'타임라인 <span>Discord</span>':'말풍선 <span>KakaoTalk</span>')+'</div><div class="panel '+mode+'"><header>'+icon('history')+'<strong>전송 기록</strong><span class="count"></span><div class="controls"><select aria-label="전송 상태"><option value="all">전체</option><option value="wait">대기 중</option><option value="sent">전송됨</option></select><button aria-label="검색" title="검색">'+icon('search')+'</button></div></header><div hidden class="search"><input type="search" aria-label="대화 검색" placeholder="이름 또는 메시지 검색"></div><div class="log"><div class="date">오늘</div><div class="empty" hidden>일치하는 메시지가 없어요.</div></div><footer>'+icon('lock')+'로컬 기록 · 종료 시 삭제<span>A2A/1.1</span></footer></div>'
+grid.append(panel)
+const input=panel.querySelector('input')
+panel.querySelector('button').onclick=()=>{
+ const hiding=!input.parentNode.hidden
+ all('.search').forEach(el=>el.hidden=hiding)
+ if(hiding){query='';update()}else input.focus()
+}
+input.oninput=()=>{query=input.value;update()}
+input.onkeydown=e=>{if(e.key==='Escape')panel.querySelector('button').click()}
+panel.querySelector('select').onchange=e=>{filter=e.target.value;update()}
+data.forEach(([from,to,time,body,pending],n)=>{
+ const el=document.createElement('article')
+ el.className=from
+ el.dataset.n=n
+ const stamp='<span class="stamp '+(pending?'wait':'')+'" title="'+(pending?'전달 대기 중':'전송됨')+'">'+icon(pending?'wait':'check')+(pending?'대기 중 ':'')+'<time>'+time+'</time></span>'
+ el.innerHTML='<div class="avatar">'+icon(from)+'</div><div class="content"><div class="meta"><b>'+names[from]+'</b>'+icon('arrow')+names[to]+(i?stamp:'')+'</div><div class="message"><button class="text" aria-expanded="false" title="전송 원문 보기"></button>'+(!i?stamp:'')+'</div><pre hidden></pre></div>'
+ const btn=el.querySelector('button'),raw=el.querySelector('pre')
+ btn.textContent=body
+ raw.textContent=from==='me'||to==='me'?body:"(a2a/1.1 :from "+ids[from]+" :to ("+ids[to]+") :seq "+(n+1)+" :intent MSG :payload (! '"+body.replaceAll('\n','\\n')+"'))"
+ btn.onclick=()=>{raw.hidden=!raw.hidden;btn.setAttribute('aria-expanded',!raw.hidden);btn.title=raw.hidden?'전송 원문 보기':'접기';if(!raw.hidden)raw.scrollIntoView({block:'nearest'})}
+ panel.querySelector('.log').append(el)
+})
+}
+function update(){
+ let count=0
+ data.forEach(([from,to,time,body,pending],n)=>{
+ const show=(filter==='all'||filter===(pending?'wait':'sent'))&&[names[from],names[to],body].join(' ').toLowerCase().includes(query.trim().toLowerCase())
+ all('article[data-n="'+n+'"]').forEach(el=>el.hidden=!show)
+ if(show)count++
+ })
+ all('.count').forEach(el=>el.textContent=count)
+ all('.empty').forEach(el=>el.hidden=count!==0)
+ all('select').forEach(el=>el.value=filter)
+ all('input').forEach(el=>{if(el.value!==query)el.value=query})
+}
+all('.views button').forEach((btn,i)=>btn.onclick=()=>{
+ all('.views button').forEach(b=>b.setAttribute('aria-pressed',b===btn))
+ grid.classList.toggle('single',i!==0)
+ Array.from(grid.children).forEach((p,j)=>p.hidden=i!==0&&i!==j+1)
+})
+update()
+</script>
+</html>

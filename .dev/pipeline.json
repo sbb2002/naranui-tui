@@ -32,6 +32,16 @@
             "frame",
             "flush"
           ]
+        },
+        {
+          "label": "기록 검색",
+          "steps": [
+            "deliver",
+            "snapshot",
+            "history",
+            "search",
+            "jump"
+          ]
         }
       ]
     },
@@ -57,12 +67,12 @@
       "id": "shell",
       "name": "셸 시작",
       "file": "workspace/main.cjs",
-      "anchor": "~const proc=pty.spawn",
+      "anchor": "~pty.spawn(powershell()",
       "note": "프로젝트 폴더에 탭별 PowerShell을 연다.",
       "kind": "문자열",
-      "start": 60,
-      "end": 65,
-      "digest": "88e916282db8edc366a9dd2e556dff0403fd0fce05cad90d52f069e24e77f922"
+      "start": 139,
+      "end": 144,
+      "digest": "791d358f4e7f952bc5d80bb2c9354ae77a5bfd247502f75a2817ecfa59a763b9"
     },
     "scan": {
       "id": "scan",
@@ -71,8 +81,8 @@
       "anchor": "~async identify()",
       "note": "터미널이 준비된 뒤 셸 PID를 읽는다.",
       "kind": "문자열",
-      "start": 30,
-      "end": 35,
+      "start": 33,
+      "end": 38,
       "digest": "de7f27ec4e207fd9bbce991b6727fc13ec4a2b079d43b89081a1a2320f355441"
     },
     "process": {
@@ -93,9 +103,9 @@
       "anchor": "~function inspectPrompt",
       "note": "프롬프트와 승인 요청, 실행 신호를 구분한다.",
       "kind": "문자열",
-      "start": 99,
-      "end": 104,
-      "digest": "d8402c19b045989606ca61ecefe1c6fbdf48b5b5523d6b83f57f8e613f951561"
+      "start": 122,
+      "end": 127,
+      "digest": "6dea28e85132110976edc6fe4417e30273a1dfab666e096a352c2f32dcb8ca5b"
     },
     "paint": {
       "id": "paint",
@@ -104,8 +114,8 @@
       "anchor": "~function paintStatus",
       "note": "이름과 상태, 대기 중인 메시지 수를 표시한다.",
       "kind": "문자열",
-      "start": 34,
-      "end": 39,
+      "start": 36,
+      "end": 41,
       "digest": "1bb0b0e697c6df694d8449b7a216f840f58b421ce51c4960cdeeed68bd379863"
     },
     "request": {
@@ -126,9 +136,9 @@
       "anchor": "~async deliver(",
       "note": "대상 세션과 본문을 검사한다.",
       "kind": "문자열",
-      "start": 144,
-      "end": 149,
-      "digest": "b4410960c6bf0cd82f85ae5167973a0d16cd5b18ebb225e2417dd3a44676bc2f"
+      "start": 184,
+      "end": 189,
+      "digest": "f0205b6dc5e2f99cec966dde23e53eb28089b6cbf351be19dcf75a56e937ef40"
     },
     "frame": {
       "id": "frame",
@@ -138,8 +148,8 @@
       "note": "기존 프레임은 검증하고 일반 문장은 한 번 포장한다.",
       "kind": "AST",
       "start": 10,
-      "end": 21,
-      "digest": "7430b6cc12654fccb69707914e2abf1eac85a46d5a69d070f96428ab7032f9c5"
+      "end": 25,
+      "digest": "bd061899278a5c62a3f0e303c33d9c6130aa84c50b226e5a11f6a6c48b1193f2"
     },
     "flush": {
       "id": "flush",
@@ -148,9 +158,9 @@
       "anchor": "~async flush(",
       "note": "입력을 받을 수 있는 에이전트인지 다시 확인한다.",
       "kind": "문자열",
-      "start": 48,
-      "end": 53,
-      "digest": "b4f85300b089dbec1bdb94934781b587b61d7030a45eeb975728cb1a7a2c0d37"
+      "start": 78,
+      "end": 83,
+      "digest": "eac86313d284337ffcb8a4a616b16bbf84202ce9d9caef9c844eba0e3c1a6f5e"
     },
     "project": {
       "id": "project",
@@ -161,7 +171,7 @@
       "kind": "문자열",
       "start": 6,
       "end": 11,
-      "digest": "dcb37cb3b22c1353725be1c9f27f03a1155ed010f0b9b9c42b91800c2e93bfd0"
+      "digest": "d9e10be6bdd55b514e611d46629500e38cc441edd4a747d9ded5b9d44f680a45"
     },
     "load": {
       "id": "load",
@@ -181,8 +191,8 @@
       "anchor": "~function toggle()",
       "note": "설계도가 있으면 그림을, 없으면 안내를 보여 준다.",
       "kind": "문자열",
-      "start": 256,
-      "end": 261,
+      "start": 326,
+      "end": 331,
       "digest": "35f1d3a215a950699b61484bdd0e0506d4466aa764d9ccd793e2b839d975a47c"
     },
     "layout": {
@@ -192,9 +202,53 @@
       "anchor": "~function layout(",
       "note": "분할 비율에 맞게 터미널과 그래픽 창의 크기를 조절한다.",
       "kind": "문자열",
-      "start": 347,
-      "end": 352,
+      "start": 417,
+      "end": 422,
       "digest": "e570ea173f96e929ba723102dc57b975373cf3af20d6e010e974f1ab0be44a0f"
+    },
+    "snapshot": {
+      "id": "snapshot",
+      "name": "기록 조회",
+      "file": "workspace/bridge/broker.cjs",
+      "anchor": "~snapshot(){",
+      "note": "세션별 수신함과 분리해 화면에 이름과 시각을 제공한다.",
+      "kind": "문자열",
+      "start": 148,
+      "end": 153,
+      "digest": "bf9d890facdf48bea02edb47d7576cba8ca519b51a6d6c0fda83ef5fac523006"
+    },
+    "history": {
+      "id": "history",
+      "name": "대화 표시",
+      "file": "workspace/history.js",
+      "anchor": "~function render(){",
+      "note": "말풍선과 타임라인에 같은 전송 기록을 표시한다.",
+      "kind": "문자열",
+      "start": 71,
+      "end": 76,
+      "digest": "d202f17523a62deb7d57a44ffc36a5926081fe69563798817e3ec1f5a6b165d0"
+    },
+    "search": {
+      "id": "search",
+      "name": "검색",
+      "file": "workspace/history.js",
+      "anchor": "~function updateSearch(",
+      "note": "보낸 사람, 받는 사람과 본문에서 일치한 부분을 표시한다.",
+      "kind": "문자열",
+      "start": 134,
+      "end": 139,
+      "digest": "ead32eeb8e39b9ac4d838bd1626d1d53cd2c84377a060d4b9391dd0da33e8dbf"
+    },
+    "jump": {
+      "id": "jump",
+      "name": "위치 이동",
+      "file": "workspace/history.js",
+      "anchor": "~function jump(",
+      "note": "선택한 대화를 검색창 아래에 표시한다.",
+      "kind": "문자열",
+      "start": 164,
+      "end": 169,
+      "digest": "1c7d42919018c7b1b5f5b5dfd88e0c3561888f82a0daba30eaacbcc48b832240"
     }
   }
 }

@@ -1,0 +1,88 @@
+#mailbox{
+  width:min(665px,92vw);height:min(770px,90vh);padding:0;
+  border:1px solid #394252;border-radius:18px;overflow:hidden;
+  color:#f1f5fc;background:#171c26;box-shadow:0 20px 60px #0007;
+  font:14px/1.55 "Segoe UI","Malgun Gothic",sans-serif;
+  --dim:#b1bbcd;--edge:#303746;--mint:#81e0c8;
+}
+#mailbox[open]{display:flex;flex-direction:column}
+#mailbox {
+  [hidden]{display:none!important}
+  button,select,input{font:inherit;color:inherit}
+  button{padding:7px;line-height:1;border-radius:8px}
+  button:disabled{opacity:.4;cursor:default}
+  :focus-visible{outline:2px solid var(--mint);outline-offset:-2px}
+  svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+  .mailTop,footer,.meta,.date,.stamp,.searchBar,label{display:flex;align-items:center}
+  .mailTop,footer{gap:8px;padding:14px 19px;background:#1c222e}
+  .mailTop{border-bottom:1px solid var(--edge);z-index:3}
+  #mailIcon{color:var(--mint)}
+  strong{font-size:17px;letter-spacing:0;margin:0}
+  #mailCount{color:#c4ccdc;background:#30394a;padding:1px 8px;border-radius:8px;font-size:12px}
+  select{background:#293142;border:0;border-radius:8px;padding:6px;font-size:12px;cursor:pointer}
+  [aria-expanded=true]#mailFind{background:#24403e;color:var(--mint)}
+  footer{color:var(--dim);font-size:12px;border-top:1px solid var(--edge)}
+  label{gap:8px;cursor:pointer;color:white}
+  #protocol{appearance:none;margin:0;width:31px;height:18px;border-radius:20px;background:#525d70;cursor:pointer}
+  #protocol:before{content:'';display:block;margin:3px;width:12px;height:12px;border-radius:50%;background:#fff}
+  #protocol:checked{background:var(--mint)}
+  #protocol:checked:before{background:#163631;transform:translateX(13px)}
+  .mailBody{position:relative;min-height:0;flex:1;overflow:hidden}
+  #history,#mailResults{overflow:auto;scrollbar-width:thin;scrollbar-color:#485267 transparent;overscroll-behavior:contain}
+  #history{height:100%;padding:0 22px 14px;user-select:text;position:relative;scroll-padding-top:64px}
+  .date{gap:14px;justify-content:center;color:var(--dim);font-size:12px;height:66px}
+  .date:before,.date:after{content:"";height:1px;flex:1;background:#323a48}
+  .empty,.noMatch{text-align:center;padding:28px;color:var(--dim)}
+  .empty{margin-top:80px}
+  .gemini{--accent:#ff3e8a;--bg:linear-gradient(135deg,#2b1630,#4c1d4b)}
+.gpt{--accent:#38bdf8;--bg:linear-gradient(135deg,#102033,#183a54)}
+.claude{--accent:#d4af37;--bg:linear-gradient(135deg,#26201a,#3b2d1f)}
+.me{--accent:#82e6ca;--bg:#a5eedb}
+
+  .other{--accent:#b2a6fe;--bg:#302a49}
+  article{display:flex;gap:12px;align-items:flex-start;margin:0 0 19px;position:relative}
+  .current:before{content:'';position:absolute;left:-12px;top:0;bottom:0;width:3px;border-radius:3px;background:#ffdc67}
+  .avatar{border-radius:50%;display:grid;place-items:center;flex:none;width:38px;height:38px;color:var(--accent);background:var(--bg);border:1px solid color-mix(in srgb,var(--accent) 40%,transparent)}
+  .avatar svg{height:23px;width:23px}
+  .me .avatar{background:#193e38}
+  .content{min-width:0;flex:1;display:grid;grid-template-columns:auto 1fr;gap:5px 8px;overflow-wrap:anywhere}
+  .meta{font-size:12px;color:#b5bfd1;gap:7px;flex-wrap:wrap;min-width:0}
+  .meta b{font:650 14px "Segoe UI","Malgun Gothic";margin:0;color:color-mix(in srgb,var(--accent) 78%,white)}
+  .meta svg,.stamp svg{width:14px;height:14px}
+  .message{min-width:0}
+  .text{display:block;max-width:100%;font-size:14px;line-height:1.65;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;word-break:keep-all;padding:0;user-select:text}
+  .text:hover{filter:brightness(1.12)}
+  .stamp{gap:4px;font-size:11px;font-variant-numeric:tabular-nums;color:var(--dim);white-space:nowrap}
+  .waiting,.draft{color:#ffce74}
+  .draft{color:#ffac96}
+  &.bubble #history{background:#131923}
+  &.bubble .avatar{border-radius:14px}
+  &.bubble .meta{grid-column:1/-1}
+  &.bubble .content{display:flex;flex-wrap:wrap;align-items:end}
+  &.bubble .meta{flex-basis:100%}
+  &.bubble .message{max-width:calc(100% - 116px)}
+  &.bubble .text{background:var(--bg);border:1px solid color-mix(in srgb,var(--accent) 32%,transparent);border-radius:3px 15px 15px 15px;color:white;padding:10px 15px}
+  &.bubble .me .avatar{display:none}
+  &.bubble .me .content{flex-direction:row-reverse}
+  &.bubble .me .meta{justify-content:flex-end}
+  &.bubble .me .text{color:#102b27;border-radius:15px 3px 15px 15px}
+  &.stream article{padding:10px 0;margin:0}
+  &.stream .message{grid-row:2;grid-column:1/-1}
+  &.stream .text{color:#e6eaf2}
+  .raw{flex-basis:100%;min-width:0;grid-column:1/-1;padding:12px;background:#0e121b;color:#cad5e4;border-radius:9px}
+  .route{font-size:12px;color:#a8bbc9}
+  pre{margin:6px 0 0;font:12px/1.7 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+  #mailSearch{position:absolute;inset:0 14px auto;z-index:2;background:#242c3a;border:1px solid #424e64;border-top:0;border-radius:0 0 12px 12px;box-shadow:0 10px 24px #0005;overflow:hidden}
+  .searchBar{gap:5px;padding:9px}
+  #mailQuery{background:#131822;border:1px solid #424e64;border-radius:7px;flex:1;min-width:0;padding:6px 10px}
+  #matchCount{font-size:12px;color:#ccd4e4;margin:0 6px}
+  #mailResults{max-height:min(275px,32vh);padding:0 8px 8px}
+  .result{display:flex;align-items:center;gap:10px;line-height:1.65;width:100%;text-align:left;padding:9px 10px}
+  .result span{overflow:hidden;text-overflow:ellipsis}
+  .result span:first-child{color:#b7c9dc;font-size:12px;max-width:36%;flex:none}
+  mark{background:#ffe16b;color:#241e0e;border-radius:3px}
+}
+@media(prefers-reduced-motion:no-preference){
+  #mailSearch{animation:historyDrop .16s ease-out}
+  @keyframes historyDrop{from{transform:translateY(-100%);opacity:.5}to{transform:none;opacity:1}}
+}

@@ -29,7 +29,7 @@ async function busy(){
     await t.close();await t.close()
     assert.equal(await t.count(),1)
     const options=await t.app.evaluate(()=>asked[0].options)
-    assert.deepEqual(options.buttons,['취소','종료'])
+    assert.deepEqual(options.buttons,process.env.NARANUI_BACKEND==='native'?['취소','종료']:['취소','모두 종료','유지하고 닫기'])
     assert.equal(options.defaultId,0);assert.equal(options.cancelId,0)
     // The job ends while the question is open: closing again must not skip it.
     await t.p.locator('[data-session="1"]').getByText('stillalive',{exact:true}).waitFor()

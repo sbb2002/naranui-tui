@@ -39,6 +39,7 @@ public class Mock {
     await cmd('nara send n1 hello')
     await p.waitForSelector('[data-tab="1"][data-unread]')
     await state('needs')
+    await p.locator('[data-session="2"]').getByText(/queued/).first().waitFor()
     await p.click('[data-tab="1"] .select')
     await cmd('yes')
     await state('running')
@@ -46,6 +47,9 @@ public class Mock {
     await state('done')
     const data=await p.evaluate(()=>host.messages())
     assert.equal(data.history[0].delivery,'submitted')
+    await p.click('[data-tab="2"] .select')
+    await cmd('nara receipt 1')
+    await p.locator('[data-session="2"]').getByText(/submitted/).first().waitFor()
     console.log('PASS queued during approval, PTY delivery, completion')
   }finally{await quit(app)}
 })().finally(()=>fs.rmSync(cwd,{recursive:true,maxRetries:8,retryDelay:200}))

@@ -1,0 +1,4 @@
+#!/bin/sh
+# For Git Bash, which does not run nara.cmd by name. Messages are not file paths.
+export MSYS2_ARG_CONV_EXCL="*"
+exec node "$(cygpath -m "$(dirname "$0")")/client.cjs" "$@"

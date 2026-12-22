@@ -16,17 +16,20 @@ const run=(script,args=[],input={})=>new Promise((resolve,reject)=>{
   child.stdin.end(JSON.stringify(input))
 })
 const ensure=(ok,msg)=>{if(!ok)throw Error(msg)}
+const held=['working','blocked','error']
 const states=['idle','running','done','needs','error','starting','ended']
 class Broker{
-  constructor(update,enabled=true){
+  constructor(update,enabled=true,{server,pipe,key}={}){
     this.update=update
     this.enabled=enabled
     this.peers=new Map()
     this.history=[]
+    this.presentation=new WeakMap()
     this.seq=new Map()
-    this.pipe='\\\\.\\pipe\\naranui-'+randomUUID()
-    this.server=net.createServer(socket=>this.receive(socket))
-    this.server.listen(this.pipe)
+    this.pipe=pipe||'\\\\.\\pipe\\naranui-'+randomUUID()
+    this.key=key||(()=>randomUUID())
+    this.server=server||net.createServer().listen(this.pipe)
+    this.server.on('connection',socket=>this.receive(socket))
     this.timer=setInterval(()=>this.identify(),1000)
   }
   async identify(){
@@ -40,17 +43,44 @@ class Broker{
         const {name='',pid}=found[peer.pid]||{}
         if(peer.auto!==name||peer.agent!==pid){
           peer.auto=name;peer.agent=pid;peer.ready=false
+          if(!name)peer.reported='' // a crashed agent cannot clear its last report
           this.notify(peer)
         }
         if(pid&&peer.ready)this.flush(peer)
+        else if(pid&&!peer.sending&&['idle','done'].includes(peer.state)&&peer.messages.some(m=>!m.read)){
+          // Some keys leave a blank input unchanged. No terminal render follows them.
+          this.update({...this.info(peer),probe:true})
+        }
       }
     }catch{ /* manual labels remain available */ }
     finally{this.scanning=false}
   }
+  // What the program itself reports (OSC 7501). Empty when it reports nothing.
+  report(peer,state){
+    if(peer.reported===state)return
+    peer.reported=state
+    // Also cancels an Enter that is waiting, even if this state clears before it is due.
+    if(held.includes(state)){peer.ready=false;peer.revision++}
+    // Only the first report soon after an Enter can be about that message.
+    if(peer.sent&&state==='working'&&Date.now()-peer.sentAt<10000)peer.sent.started=true
+    peer.sent=null
+    this.notify(peer)
+  }
+  receipt(msg){
+    const p=this.peers.get(msg.dst)
+    const result={dst:msg.dst,seq:msg.seq,mode:msg.mode}
+    if(msg.delivery==='submitted')return {...result,delivery:'submitted',enterSent:true,started:msg.started||null}
+    if(msg.delivery==='draft')return {...result,delivery:'draft',enterSent:false,reason:'check_recipient_input'}
+    if(msg.read)return {...result,delivery:'inbox',enterSent:false}
+    if(!p)return {...result,delivery:'closed',enterSent:false}
+    const blocked=[p.override,p.state].find(v=>v&&!['idle','done'].includes(v))
+    const reason=!p.agent?'no_direct_agent':blocked||(p.override==='done'?'manual_done':'')||(!p.ready&&p.gate)||'checking'
+    return {...result,delivery:'queued',enterSent:false,reason,check:'nara receipt '+msg.seq}
+  }
   async flush(peer){
     const msg=peer.messages.find(m=>!m.read)
     const pid=peer.agent
-    const available=()=>pid&&peer.agent===pid&&peer.ready&&!msg.read&&
+    const available=()=>pid&&peer.agent===pid&&peer.ready&&!msg.read&&!held.includes(peer.reported)&&
       ['idle','done'].includes(peer.state)&&(!peer.override||peer.override==='idle')&&
       this.peers.get(peer.id)===peer
     if(!msg||peer.sending||!available())return
@@ -62,19 +92,23 @@ class Broker{
     try{
       if(!await current()||!available())return
       // A single PowerShell comment if the CLI exits during the handoff.
-      const text=' # <nara from="'+msg.src+'"> '+msg.wire.replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]/g,' ')+' </nara>'
+      const text=' # <nara from="'+msg.src+'"> '+msg.wire.replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]/g,' ')+' </nara>'+
+        (msg.reply?' 답은 이 화면에만 쓰면 전달되지 않습니다. 처리한 뒤 셸에서 실행해 회신하세요: '+msg.reply:'')
       const revision=peer.revision,menus=peer.menus
       peer.ready=false
-      peer.shell.write('\x1b[200~'+text+'\x1b[201~')
+      if(peer.shell.write('\x1b[200~'+text+'\x1b[201~')===false)return
       msg.read=true
       msg.delivery='draft'
       await new Promise(resolve=>setTimeout(resolve,350))
       if(await current()&&peer.revision===revision&&['idle','done'].includes(peer.state)&&
-          (!peer.override||peer.override==='idle')&&peer.menus===menus){
+          (!peer.override||peer.override==='idle')&&peer.menus===menus&&!held.includes(peer.reported)){
         peer.ready=false
-        peer.shell.write('\r')
-        msg.delivery='submitted'
-        peer.state='running'
+        peer.sent=msg;peer.sentAt=Date.now()
+        if(peer.shell.write('\r')===false)peer.sent=null
+        else{
+          msg.delivery='submitted'
+          peer.state='running'
+        }
       }
     }catch{ /* unread messages retry, a partial draft is never pasted twice */ }
     finally{
@@ -104,17 +138,17 @@ class Broker{
   }
   register(number){
     const id='n'+number
-    const peer={id,key:randomUUID(),revision:0,state:'starting',auto:'',label:'',override:'',messages:[],menus:0}
+    const peer={id,key:this.key(id),reported:'',revision:0,state:'starting',auto:'',label:'',override:'',messages:[],menus:0}
     this.peers.set(id,peer)
     return {NARANUI_PIPE:this.pipe,NARANUI_ID:id,NARANUI_KEY:peer.key}
   }
   info(peer){
-    return {id:peer.id,name:peer.label||peer.auto,auto:peer.auto,agent:peer.agent,state:peer.override||peer.state,
+    return {id:peer.id,name:peer.label||peer.auto,auto:peer.auto,agent:peer.agent,ready:peer.ready,reported:peer.reported,state:peer.override||peer.state,
       override:peer.override,unread:peer.messages.filter(m=>!m.read).length,next:(this.seq.get(peer.id)||0)+1}
   }
   notify(peer){this.update(this.info(peer))}
   snapshot(){
-    return {enabled:this.enabled,peers:[...this.peers.values()].map(p=>this.info(p)),history:this.history}
+    return {enabled:this.enabled,peers:[...this.peers.values()].map(p=>this.info(p)),history:this.history.map(m=>({...m,...this.presentation.get(m),reason:this.receipt(m).reason}))}
   }
   async command(peer,action,args){
     const [arg,...rest]=args
@@ -137,13 +171,19 @@ class Broker{
         this.notify(peer)
         return {messages}
       }
-      case 'send':return this.deliver(peer.id,arg,rest.join(' '))
+      case 'receipt':{
+        const msg=this.history.find(m=>m.src===peer.id&&String(m.seq)===arg)
+        ensure(msg,'unknown or expired receipt')
+        return this.receipt(msg)
+      }
+      case 'send':
+      case 'reply':return this.deliver(peer.id,arg,rest.join(' '),action==='reply')
       default:throw Error('unknown action')
     }
     this.notify(peer)
     return this.info(peer)
   }
-  async deliver(src,dst,body){
+  async deliver(src,dst,body,isReply=false){
     ensure(typeof body==='string'&&body.trim()&&body.length<=8192&&!/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(body),'invalid message')
     const peer=this.peers.get(src)
     const target=this.peers.get(dst)
@@ -159,13 +199,28 @@ class Broker{
       target.messages.splice(index,1)
     }
     this.seq.set(src,packed.seq)
-    const entry={src,dst,...packed,mode:enabled?'A2A/1.1':'text',read:false}
+    // Keep UI metadata out of CLI inbox responses. Names survive tab closure.
+    const {display=body,...packet}=packed
+    const entry={src,dst,...packet,mode:enabled?'A2A/1.1':'text',read:false}
+    // Agents answer on their own screen unless told where to reply. A reply carries no such note, so two agents do not answer each other forever.
+    if(peer&&!isReply)entry.reply='nara reply '+src+" '답변' (여러 줄이나 따옴표가 있으면 nara reply "+src+' --file 파일경로)'
+    this.presentation.set(entry,{display,at:Date.now(),
+      sender:src==='human'?'나':peer.label||peer.auto||src,
+      agent:peer?.auto||'',recipient:target.label||target.auto||dst})
     target.messages.push(entry)
     this.history.push(entry)
     if(this.history.length>100)this.history.shift()
-    this.notify(target)
+    this.update({...this.info(target),probe:true})
     this.flush(target)
-    return {dst,seq:packed.seq,mode:entry.mode}
+    // Give a ready terminal time to paste and submit. The queue remains live on timeout.
+    const deadline=Date.now()+2400
+    while(target.agent&&this.peers.get(dst)===target&&Date.now()<deadline){
+      // A program that reports its state soon shows whether it began. Without a report it stays unknown.
+      if(entry.read&&!target.sending&&(entry.delivery!=='submitted'||entry.started||!target.reported))break
+      if(!entry.read&&!target.sending&&(!['idle','done'].includes(target.state)||target.override&&target.override!=='idle'))break
+      await new Promise(resolve=>setTimeout(resolve,60))
+    }
+    return this.receipt(entry)
   }
   close(){clearInterval(this.timer);this.server.close()}
 }
