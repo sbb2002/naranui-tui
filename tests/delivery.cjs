@@ -34,6 +34,7 @@ public class Mock {
     await cmd('.\\claude.exe')
     await state('needs')
     assert.equal(await p.textContent('[data-tab="1"] .name'),'Claude')
+    assert.equal(await p.textContent('[data-tab="1"] .addr'),'n1')
     await p.click('.add')
     await p.waitForSelector('[data-tab="2"][data-status=idle]')
     await cmd('nara send n1 hello')

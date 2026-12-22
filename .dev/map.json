@@ -67,7 +67,7 @@
       "셸 시작",
       "workspace/main.cjs",
       "~pty.spawn(powershell()",
-      "프로젝트 폴더에 탭별 PowerShell을 연다."
+      "탭별 PowerShell을 연다. 프롬프트마다 현재 폴더를 알린다."
     ],
     "scan": [
       "프로세스 조회",
@@ -121,7 +121,7 @@
       "프로젝트 확인",
       "workspace/main.cjs",
       "~ipcMain.handle('project'",
-      "시작 폴더나 직접 선택한 폴더를 사용한다."
+      "홈 폴더나 직접 선택한 폴더에서 시작한다."
     ],
     "load": [
       "설계도 검사",

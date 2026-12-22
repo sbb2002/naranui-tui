@@ -5,7 +5,7 @@
 ## 패키지
 
 - dist/NARANUI-0.2.0-win-x64.zip
-- SHA-256 `c7434a7c772fa8815d42ca0825f7f14b3e9dba5499587f2102e3039ae8cba025`
+- SHA-256 `402f10e412b3181e608f722766e387cbacca43a08870de127ab458741d607956`
 - 패키지의 앱 파일은 현재 소스와 모두 일치한다. 코드를 바꾸면 다시 만들고 이 값을 갱신한다.
 - Codex가 이전에 확인한 해시 `06bffd1a…`는 아래 수정 전 패키지다.
 
@@ -41,11 +41,15 @@ agy의 요청은 Claude에 제출됐지만 Claude가 자기 화면에만 답하�
 - 실제 agy와 Claude 사이에서 회신을 두 번 확인했다. 한 번은 agy가 `nara wait`로 받았고 한 번은 대기 없이 입력창에 자동 제출됐다. 추가 반복 응답은 없었다.
 - 회신은 받은 에이전트가 안내를 따라야 이루어진다. Codex 수신은 확인하지 못했다.
 
+## 주소 표시 · 커밋 0a079de 이후
+
+사용자 요청으로 탭과 전송 기록에 n주소를 항상 표시한다. 같은 이름의 에이전트를 구분하고 전송 기록에서 주소로 검색할 수 있다. 수정 파일은 workspace.js, workspace.css, history.js다. 이 변경은 아직 커밋하지 않았다.
+
 ## 검증
 
 - 새 시험 `ending while disconnected`, `a change between paste and Enter`는 수정 전 코드에서 실패하고 현재 통과한다.
 - 현재 코드에서 Core 전용 시험 11개, 두 백엔드의 close, delivery, tabs와 Core의 typing, submit, alerts, history, Python 테스트를 통과했다. native의 typing, submit, alerts도 통과했다.
-- 최종 코드 회귀 14개 중 13개가 통과했다. Core의 tabs는 다른 시험과 함께 돌린 두 번의 회귀에서 첫 프롬프트를 7초 안에 받지 못해 실패했다. 따로 돌린 4회와 native와 동시에 돌린 4회는 모두 통과했다. 앱을 셋 동시에 반복 실행한 측정에서는 두 백엔드 모두 같은 지연이 있었다. 부하로 추정하며 원인은 확정하지 못했다.
+- 최종 코드 회귀 14개 중 13개가 통과했다. Core의 tabs는 다른 시험과 함께 돌린 두 번의 회귀에서 첫 프롬프트를 7초 안에 받지 못해 실패했다. 따로 돌린 4회와 native와 동시에 돌린 4회는 모두 통과했다. 원인은 v0.2.1에서 확인했다. 같은 데이터 폴더를 쓰는 앱이 둘 이상이면 localStorage 잠금을 약 6초 기다린다.
 - Antigravity가 전체 변경과 `nara reply`까지의 수정분을 승인했다. 남은 지적은 없다.
 
 ## 남은 일

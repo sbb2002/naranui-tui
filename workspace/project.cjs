@@ -22,4 +22,16 @@ function project(root){
   }catch(e){if(e.code!=='ENOENT')result.error='.dev/pipeline.json · '+e.message}
   return result
 }
-module.exports=project
+const isDir=dir=>{try{return fs.statSync(dir).isDirectory()}catch{return false}}
+// Any program in a terminal can report a folder. A network path is refused: reading it would sign in to that server.
+const usable=dir=>typeof dir==='string'&&path.isAbsolute(dir)&&!/^[\\/]{2}/.test(dir)&&isDir(dir)
+// The project a folder belongs to: the nearest one upwards with a .dev folder.
+function design(dir){
+  if(!usable(dir))return null
+  try{dir=fs.realpathSync.native(dir)}catch{} // one spelling per folder
+  for(;;dir=path.dirname(dir)){
+    if(isDir(path.join(dir,'.dev')))return project(dir)
+    if(dir===path.dirname(dir))return null
+  }
+}
+module.exports={design,usable}

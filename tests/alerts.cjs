@@ -7,8 +7,10 @@ const path=require('node:path')
   try{
     const p=await app.firstWindow()
     p.setDefaultTimeout(15000)
-    await app.evaluate(({Notification})=>{
+    await app.evaluate(({Notification,BrowserWindow})=>{
       globalThis.notes=[]
+      // The click below would bring the hidden window up and take the user's keyboard.
+      const [w]=BrowserWindow.getAllWindows();w.show=w.focus=()=>{globalThis.raised=true}
       Notification.prototype.show=function(){notes.push(this)}
     })
     const notes=()=>app.evaluate(()=>notes.map(n=>({title:n.title,body:n.body})))
@@ -44,16 +46,20 @@ const path=require('node:path')
     await cmd('nara status done');await status(1,'done');await settle()
     assert.equal((await notes()).length,1)
     await auto()
-    // Hidden tab in a focused window, then click to reveal.
+    // A hidden tab is silent while the app is in use. In the background it alerts, and a click reveals it.
     await focus(true)
     await cmd('Start-Sleep 4; Read-Host "Continue [y/n]"')
     await p.click('.add')
     await status(2,'idle');await status(1,'needs');await settle()
+    assert.equal((await notes()).length,1)
+    await p.evaluate(()=>{for(const s of sessions.values())s.watched=''})
+    await focus(false);await p.evaluate(()=>paintStatus(1));await settle()
     list=await notes()
     assert.equal(list.length,2);assert.match(list[1].title,/ · 확인 필요$/)
     assert(!await p.isVisible('[data-session="1"]'))
     await app.evaluate(()=>{notes[1].emit('click')})
     await p.waitForSelector('[data-session="1"]:visible')
+    assert(await app.evaluate(()=>globalThis.raised))
     // A manual label must not hide a shell that dies while already in error.
     await cmd('y');await status(1,'done')
     await cmd('nara status idle');await p.waitForFunction(()=>document.querySelector('[data-tab="1"] .select').title.includes('직접 설정'))

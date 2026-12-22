@@ -68,11 +68,11 @@
       "name": "셸 시작",
       "file": "workspace/main.cjs",
       "anchor": "~pty.spawn(powershell()",
-      "note": "프로젝트 폴더에 탭별 PowerShell을 연다.",
+      "note": "탭별 PowerShell을 연다. 프롬프트마다 현재 폴더를 알린다.",
       "kind": "문자열",
-      "start": 139,
-      "end": 144,
-      "digest": "791d358f4e7f952bc5d80bb2c9354ae77a5bfd247502f75a2817ecfa59a763b9"
+      "start": 173,
+      "end": 178,
+      "digest": "1a2f2034ad5fd3abd8440dd295075e20201458f5fb9ac55208d48eaae97b1077"
     },
     "scan": {
       "id": "scan",
@@ -103,8 +103,8 @@
       "anchor": "~function inspectPrompt",
       "note": "프롬프트와 승인 요청, 실행 신호를 구분한다.",
       "kind": "문자열",
-      "start": 122,
-      "end": 127,
+      "start": 118,
+      "end": 123,
       "digest": "6dea28e85132110976edc6fe4417e30273a1dfab666e096a352c2f32dcb8ca5b"
     },
     "paint": {
@@ -114,8 +114,8 @@
       "anchor": "~function paintStatus",
       "note": "이름과 상태, 대기 중인 메시지 수를 표시한다.",
       "kind": "문자열",
-      "start": 36,
-      "end": 41,
+      "start": 31,
+      "end": 36,
       "digest": "1bb0b0e697c6df694d8449b7a216f840f58b421ce51c4960cdeeed68bd379863"
     },
     "request": {
@@ -136,8 +136,8 @@
       "anchor": "~async deliver(",
       "note": "대상 세션과 본문을 검사한다.",
       "kind": "문자열",
-      "start": 184,
-      "end": 189,
+      "start": 200,
+      "end": 205,
       "digest": "f0205b6dc5e2f99cec966dde23e53eb28089b6cbf351be19dcf75a56e937ef40"
     },
     "frame": {
@@ -167,11 +167,11 @@
       "name": "프로젝트 확인",
       "file": "workspace/main.cjs",
       "anchor": "~ipcMain.handle('project'",
-      "note": "시작 폴더나 직접 선택한 폴더를 사용한다.",
+      "note": "홈 폴더나 직접 선택한 폴더에서 시작한다.",
       "kind": "문자열",
       "start": 6,
       "end": 11,
-      "digest": "d9e10be6bdd55b514e611d46629500e38cc441edd4a747d9ded5b9d44f680a45"
+      "digest": "48f7d1fae538566fdd353926c5813cad8c5488462dcef3827099acdae96d5539"
     },
     "load": {
       "id": "load",
@@ -191,9 +191,9 @@
       "anchor": "~function toggle()",
       "note": "설계도가 있으면 그림을, 없으면 안내를 보여 준다.",
       "kind": "문자열",
-      "start": 326,
-      "end": 331,
-      "digest": "35f1d3a215a950699b61484bdd0e0506d4466aa764d9ccd793e2b839d975a47c"
+      "start": 439,
+      "end": 444,
+      "digest": "91013d7f1ca52a85155ee38f5c7f366498b8a93af554461cd06bb28b226e9988"
     },
     "layout": {
       "id": "layout",
@@ -202,9 +202,9 @@
       "anchor": "~function layout(",
       "note": "분할 비율에 맞게 터미널과 그래픽 창의 크기를 조절한다.",
       "kind": "문자열",
-      "start": 417,
-      "end": 422,
-      "digest": "e570ea173f96e929ba723102dc57b975373cf3af20d6e010e974f1ab0be44a0f"
+      "start": 510,
+      "end": 515,
+      "digest": "de0f840e572f5a92f016c7455960b2e36e12bbc5ef242a1140c2499ffbfec6d0"
     },
     "snapshot": {
       "id": "snapshot",
@@ -213,9 +213,9 @@
       "anchor": "~snapshot(){",
       "note": "세션별 수신함과 분리해 화면에 이름과 시각을 제공한다.",
       "kind": "문자열",
-      "start": 148,
-      "end": 153,
-      "digest": "bf9d890facdf48bea02edb47d7576cba8ca519b51a6d6c0fda83ef5fac523006"
+      "start": 149,
+      "end": 154,
+      "digest": "a7c195ad8a078acc1894731f1a7f1420fd043120e3abebe6545467d4bcd9bb89"
     },
     "history": {
       "id": "history",
@@ -224,8 +224,8 @@
       "anchor": "~function render(){",
       "note": "말풍선과 타임라인에 같은 전송 기록을 표시한다.",
       "kind": "문자열",
-      "start": 71,
-      "end": 76,
+      "start": 73,
+      "end": 78,
       "digest": "d202f17523a62deb7d57a44ffc36a5926081fe69563798817e3ec1f5a6b165d0"
     },
     "search": {
@@ -235,8 +235,8 @@
       "anchor": "~function updateSearch(",
       "note": "보낸 사람, 받는 사람과 본문에서 일치한 부분을 표시한다.",
       "kind": "문자열",
-      "start": 134,
-      "end": 139,
+      "start": 136,
+      "end": 141,
       "digest": "ead32eeb8e39b9ac4d838bd1626d1d53cd2c84377a060d4b9391dd0da33e8dbf"
     },
     "jump": {
@@ -246,8 +246,8 @@
       "anchor": "~function jump(",
       "note": "선택한 대화를 검색창 아래에 표시한다.",
       "kind": "문자열",
-      "start": 164,
-      "end": 169,
+      "start": 166,
+      "end": 171,
       "digest": "1c7d42919018c7b1b5f5b5dfd88e0c3561888f82a0daba30eaacbcc48b832240"
     }
   }

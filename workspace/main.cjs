@@ -1,30 +1,42 @@
-const {app,BrowserWindow,ipcMain,session,dialog,Notification} = require('electron')
-const {join,resolve,basename}=require('node:path')
+const {app,BrowserWindow,ipcMain,session,dialog,Notification,clipboard} = require('electron')
+const {join,resolve,basename,dirname}=require('node:path')
 if(process.platform==='win32')app.setAppUserModelId(process.execPath)
 const pty=require('@lydell/node-pty')
 const base=resolve(__dirname,'..')
-let root=app.isPackaged?app.getPath('home'):base
-const project=require('./project.cjs')
+let root=app.getPath('home'),chosen=false
+const {design,usable}=require('./project.cjs')
 ipcMain.handle('project',async(e,choose)=>{
   if(!win||e.senderFrame!==win.webContents.mainFrame)return
   if(!choose){
     await ready
-    return {...project(root),terminals:restored,coreError}
+    return {root,cwds,terminals:restored,last,coreError}
   }
   const {filePaths}=await dialog.showOpenDialog(win,{properties:['openDirectory']})
   if(!filePaths.length)return
   const dir=filePaths[0]
-  if(!testing)fs.writeFileSync(join(app.getPath('userData'),'last-project.txt'),dir)
   // Leave current terminals running in their original window.
   require('node:child_process').spawn(process.execPath,[base,'--project='+dir],{
     cwd:base,detached:true,stdio:'ignore',windowsHide:true
   }).unref()
 })
+// The 설계도 of the project around a folder. With pick, the user chooses the folder.
+ipcMain.handle('plan',async(e,dir,pick)=>{
+  if(!win||e.senderFrame!==win.webContents.mainFrame)return
+  if(!pick)return design(dir)
+  const {filePaths}=await dialog.showOpenDialog(win,{title:'설계도를 볼 프로젝트 폴더',defaultPath:usable(dir)?dirname(dir):root,properties:['openDirectory']})
+  if(filePaths.length)return {data:design(filePaths[0]),dir:filePaths[0],name:basename(filePaths[0])}
+})
+// Where the program in a terminal runs. It may have started right after a cd, before any prompt could report the folder.
+ipcMain.handle('where',async(e,id)=>{
+  if(!win||e.senderFrame!==win.webContents.mainFrame||!core)return
+  const found=(await core.list().catch(()=>[])).find(t=>t.labels.n===String(id))
+  return found?.foreground?.cwd
+})
 const tabNotes=new Map()
 function tabAlert(id,status,name){
   if(!Notification.isSupported())return
   tabNotes.get(id)?.close()
-  const note=new Notification({title:`${name} · ${status==='needs'?'확인 필요':'오류'}`,body:`${basename(root)} · n${id}`})
+  const note=new Notification({title:`${name} · ${status==='needs'?'확인 필요':'오류'}`,body:`${basename(broker.peers.get('n'+id)?.cwd||root)} · n${id}`})
   tabNotes.set(id,note)
   note.on('click',()=>{
     if(!win||win.isDestroyed())return
@@ -46,8 +58,12 @@ const net=require('node:net')
 const crypto=require('node:crypto')
 const {Core,CLEAN}=require('./core.cjs')
 const testing=process.argv.includes('--test-hidden')
-let win,broker,settings,core,coreError='',restored=[]
+// Not localStorage: with a second window open, Chromium waits 6 s for its lock.
+const prefs={a2a:true,view:'bubble'}
+let win,broker,settings,core,coreError='',restored=[],mail,keep=false,last=0,cwds={}
 const powershell=()=>join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe')
+// Every prompt reports its folder (OSC 9;9), so the 설계도 can follow cd.
+const HOOK='$global:nara_prompt=$function:prompt;function global:prompt{"$([char]27)]9;9;$($PWD.ProviderPath)$([char]7)"+(& $global:nara_prompt)}'
 const lost={lost:'프로그램을 찾을 수 없습니다.',holder_lost:'터미널 프로세스가 예기치 않게 종료됐습니다.',
   server_stop:'Herdr Core가 중지됐습니다.',host_shutdown:'Windows가 종료됐습니다.',stopped_by_restart:'Herdr Core 재시작 중에 종료됐습니다.',killed:'외부에서 종료했습니다.'}
 const listen=pipe=>new Promise(resolve=>{
@@ -78,16 +94,18 @@ async function startCore(){
     await next.connect()
     // Terminals outlive the window, so the pipe and keys they hold must be the same next time.
     // Each window of a project owns one slot; the pipe is the lock. Slots with terminals left come first.
-    const live=await next.list()
-    const slots=[...new Set([...live.map(t=>Number(t.labels.slot)),...Array(12).keys()])]
-    for(const slot of slots){
-      const scope=labels.project+'/'+slot
+    // Without a chosen folder, kept terminals of any project come back first: nothing else would show that they still run.
+    const live=await next.list(chosen?labels:{app:labels.app})
+    const scopes=new Set([...live.map(t=>t.labels.project+'/'+t.labels.slot),...[...Array(12).keys()].map(n=>labels.project+'/'+n)])
+    for(const scope of scopes){
+      const [owner,slot]=scope.split('/')
       const pipe='\\\\.\\pipe\\naranui-'+sign(scope).slice(0,32)
       const server=await listen(pipe)
       if(!server)continue
-      next.labels={...labels,slot:String(slot)}
-      restored=live.filter(t=>t.labels.slot===String(slot)).map(t=>Number(t.labels.n)).filter(n=>Number.isSafeInteger(n)&&n>0).sort((a,b)=>a-b)
+      next.labels={...labels,project:owner,slot}
+      restored=live.filter(t=>t.labels.project===owner&&t.labels.slot===slot).map(t=>Number(t.labels.n)).filter(n=>Number.isSafeInteger(n)&&n>0).sort((a,b)=>a-b)
       core=next
+      mail=join(home,`history-${owner}-${slot}.json`)
       core.temporary=testing&&!kept
       core.on('status',s=>{const peer=broker.peers.get('n'+s.number);if(peer?.shell===s)broker.report(peer,s.status)})
       // A replaced stream may show another screen: whatever was pasted before must not get its Enter.
@@ -116,14 +134,29 @@ const ready=new Promise(resolve=>{started=resolve})
 function broadcast(info){
   if(win&&!win.isDestroyed())win.webContents.send('peer',info)
 }
+// Written only when the user keeps the terminals. Read once and removed: after a crash an old copy would send its messages again.
+function loadMail(){
+  if(!mail||!fs.existsSync(mail))return
+  try{
+    const data=JSON.parse(fs.readFileSync(mail,'utf8'))
+    fs.unlinkSync(mail)
+    broker.restore(data,restored.map(n=>'n'+n))
+    cwds=data.cwds||{}
+    // A new tab must not take the address of an ended one that the history still names.
+    last=Math.max(0,...broker.history.flatMap(m=>[m.src,m.dst]).map(id=>Number(id.slice(1))||0))
+  }catch(error){console.error(error)}
+}
+ipcMain.handle('clip',(e,text)=>{
+  if(!win||e.senderFrame!==win.webContents.mainFrame)throw Error('workspace only')
+  return typeof text==='string'?clipboard.writeText(text):clipboard.readText()
+})
 ipcMain.handle('messages',async(e,op,a,b)=>{
   if(!win||e.senderFrame!==win.webContents.mainFrame)throw Error('workspace only')
   await ready
-  if(op==='toggle'&&typeof a==='boolean'){
-    if(!testing)fs.writeFileSync(settings,JSON.stringify({a2a:a}))
-    broker.enabled=a
-  }
-  return broker.snapshot()
+  if(op==='toggle'&&typeof a==='boolean')broker.enabled=prefs.a2a=a
+  if(op==='view'&&['bubble','stream'].includes(a))prefs.view=a
+  if(op&&!testing)fs.writeFileSync(settings,JSON.stringify(prefs))
+  return {...broker.snapshot(),view:prefs.view}
 })
 function send(...args){
   if(win && !win.isDestroyed()) win.webContents.send('output', ...args)
@@ -136,9 +169,10 @@ ipcMain.on('shell',(e,op,id,a,b)=>{
       const own={...broker.register(id),TERM:'xterm-256color'}
       const pathKey=Object.keys(process.env).find(k=>k.toLowerCase()==='path')||'Path'
       own[pathKey]=join(__dirname,'bridge')+';'+process.env[pathKey]
-      const args=['-NoLogo','-NoProfile']
-      const proc=core?core.open(id,{argv:[powershell(),...args,'-NoExit','-Command',CLEAN],cwd:root,env:own}):
-        pty.spawn(powershell(),args,{cwd:root,cols:80,rows:24,env:{...process.env,...own}})
+      const args=['-NoLogo','-NoProfile'],cwd=usable(a)?a:root
+      broker.peers.get('n'+id).cwd=cwd
+      const proc=core?core.open(id,{argv:[powershell(),...args,'-NoExit','-Command',CLEAN+';'+HOOK],cwd,env:own}):
+        pty.spawn(powershell(),[...args,'-NoExit','-Command',HOOK],{cwd,cols:80,rows:24,env:{...process.env,...own}})
       shells.set(id,proc)
       broker.peers.get('n'+id).shell=proc
       proc.onData(text=>send(id,text))
@@ -158,6 +192,7 @@ ipcMain.on('shell',(e,op,id,a,b)=>{
     // Done becomes Idle when the user looks at the tab. The prompt is still just as ready.
     if(!['idle','done'].includes(a))peer.ready=false
   }
+  if(op==='cwd'&&usable(a))peer.cwd=a
   if(op==='gate'&&typeof a==='string')peer.gate=a
   if(op==='menu'){peer.ready=false;peer.menus++}
   if(op==='ack'&&peer.override==='done'){peer.override='';peer.state='idle';broker.notify(peer)}
@@ -176,17 +211,17 @@ app.on('window-all-closed',()=>{})
 app.on('will-quit',e=>{if(win)e.preventDefault()})
 app.whenReady().then(()=>{
   const dir=process.argv.find(s=>s.startsWith('--project='))?.slice(10)
-  try{
-    const selected=dir||(!testing&&fs.readFileSync(join(app.getPath('userData'),'last-project.txt'),'utf8'))
-    if(selected&&fs.statSync(selected).isDirectory())root=resolve(selected)
-  }catch{}
+  try{if(dir&&fs.statSync(dir).isDirectory()){root=resolve(dir);chosen=true}}catch{}
   settings=join(app.getPath('userData'),'naranui-settings.json')
-  let enabled=true
   if(!testing){
-    try{enabled=JSON.parse(fs.readFileSync(settings,'utf8')).a2a!==false}catch{}
+    try{
+      const saved=JSON.parse(fs.readFileSync(settings,'utf8'))
+      prefs.a2a=saved.a2a!==false
+      if(saved.view==='stream')prefs.view='stream'
+    }catch{}
   }
   // The window opens while the core starts; the first terminal waits for it.
-  startCore().then(link=>{broker=new Broker(broadcast,enabled,link);started()})
+  startCore().then(link=>{broker=new Broker(broadcast,prefs.a2a,link);loadMail();started()})
   session.defaultSession.setPermissionRequestHandler((_w,permission,cb)=>cb(false))
   // A hidden window delays terminal parsing by ~1s, longer than the 350ms menu check in broker flush().
   win=new BrowserWindow({width:1450,height:950,minWidth:800,minHeight:540,backgroundColor:'#13161e',show:!process.argv.includes('--test-hidden'),
@@ -213,13 +248,14 @@ app.whenReady().then(()=>{
     const choice=!working&&!agents?1:await ask({
       buttons:core?['취소','모두 종료','유지하고 닫기']:['취소','종료'],
       message:working?`작업 중인 터미널 ${working}개가 있습니다.`:`에이전트가 열린 터미널 ${agents}개가 있습니다.`,
-      detail:core?'이 창의 모든 탭에 적용됩니다.\n모두 종료 · 실행 중인 작업과 에이전트 대화가 끝납니다.\n유지하고 닫기 · 계속 실행되고, 이 프로젝트를 다시 열 때 이어집니다.':'창을 닫으면 실행 중인 작업이 모두 끝납니다.'})
+      detail:core?'이 창의 모든 탭에 적용됩니다.\n모두 종료 · 실행 중인 작업과 에이전트 대화가 끝납니다.\n유지하고 닫기 · 계속 실행되고, 앱을 다시 열 때 전송 기록과 함께 이어집니다.':'창을 닫으면 실행 중인 작업이 모두 끝납니다.'})
     if(!choice)return
+    keep=choice===2
     if(choice===1||core?.temporary)for(const shell of shells.values())end(shell)
     // Closed tabs may still be ending as well. Leave only when that is confirmed, or the user accepts the risk.
     await Promise.race([Promise.all(ending.values()),new Promise(resolve=>setTimeout(resolve,8000))])
     if(ending.size&&!await ask({buttons:['취소','그대로 닫기'],message:`터미널 ${ending.size}개의 종료를 확인하지 못했습니다.`,
-      detail:'취소하면 Herdr Core에 다시 연결되는 대로 종료합니다.\n그대로 닫으면 작업이 계속 실행될 수 있고, 이 프로젝트를 다시 열 때 나타납니다.'}))return
+      detail:'취소하면 Herdr Core에 다시 연결되는 대로 종료합니다.\n그대로 닫으면 작업이 계속 실행될 수 있고, 앱을 다시 열 때 나타납니다.'}))return
     confirmed=true
     win.close()
   }
@@ -233,6 +269,7 @@ app.whenReady().then(()=>{
   win.on('closed',async()=>{
     await ready
     if(!core)for(const shell of shells.values())shell.kill()
+    if(keep&&mail)try{fs.writeFileSync(mail,JSON.stringify({...broker.dump(),cwds:Object.fromEntries([...broker.peers.values()].map(p=>[p.id.slice(1),p.cwd]))}))}catch(error){console.error(error)}
     shells.clear();broker.close()
     await Promise.race([core?.close(),new Promise(resolve=>setTimeout(resolve,3000))])
     app.exit()

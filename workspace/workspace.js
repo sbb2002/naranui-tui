@@ -1,26 +1,21 @@
 const $=id=>document.getElementById(id)
 const desk=$('desk'), menu=document.querySelector('details')
-const sessions=new Map(), GUI='guiFrame'
-let next=0, root, visible=false, focus=1, boxes=[]
-const group=(...ids)=>({ids,active:ids[0]})
-const split=(axis,a,b,ratio=.5)=>({axis,a,b,ratio})
-const leaves=n=>n.ids?[n]:[...leaves(n.a),...leaves(n.b)]
+const sessions=new Map()
+let next=0, visible=false, focus=1, boxes=[]
+// The window holds two areas, terminals and 설계도, at 2:1. The terminal area divides into panes, each a set of tabs.
+const mode={axis:'x',first:'term',big:'term'}
+let root=null // a pane, or {axis,a,b,ratio}
+const pane=(...ids)=>({ids,active:ids[0]})
+const leaves=n=>!n?[]:n.ids?[n]:[...leaves(n.a),...leaves(n.b)]
 const find=id=>leaves(root).find(g=>g.ids.includes(id))
-const has=n=>n.ids?n.active!==GUI||visible:has(n.a)||has(n.b)
-function remove(n,id){
-  if(n.ids){
-    n.ids=n.ids.filter(x=>x!==id)
-    if(n.active===id)n.active=n.ids[0]
-    return n.ids.length?n:null
-  }
-  n.a=remove(n.a,id); n.b=remove(n.b,id)
-  return !n.a?n.b:!n.b?n.a:n
-}
+// Puts value where old is; without a value the other half takes the space.
 function replace(n,old,value){
   if(n===old)return value
-  if(!n.ids){n.a=replace(n.a,old,value);n.b=replace(n.b,old,value)}
-  return n
+  if(n.ids)return n
+  n.a=replace(n.a,old,value);n.b=replace(n.b,old,value)
+  return !n.a?n.b:!n.b?n.a:n
 }
+const LEAST={x:180,y:102}
 const labels={idle:'Idle',running:'Running',needs:'Needs you',done:'Done',error:'Error',ended:'종료됨',starting:'Starting'}
 const reports={working:'running',blocked:'needs',error:'error'}
 const gates={working:'working',blocked:'permission',error:'error'}
@@ -32,7 +27,7 @@ function watch(id,session,status){
   session.alert=setTimeout(()=>{
     session.alert=null
     if(sessions.get(id)!==session||(session.override||session.status)!==status)return
-    if(!document.hasFocus()||session.el.hidden)host.shell('alert',id,status,session.name||'Terminal '+id)
+    if(!document.hasFocus())host.shell('alert',id,status,session.name||'Terminal '+id)
   },1000)
 }
 function paintStatus(id){
@@ -73,6 +68,7 @@ host.peer(info=>{
     clearTimeout(s.settle);s.settle=null
     s.dirty=!!info.auto&&!!s.dirty;s.ready=false;s.launch=''
     if(info.auto||s.status!=='error')status(id,'idle')
+    if(info.auto)host.where(id).then(dir=>moved(id,dir))
     inspectPrompt(id)
   }else if(info.probe&&s.agent&&!info.ready&&!s.settle){
     // A message is waiting and the broker is not ready. If this side thinks it is, look again: otherwise both wait forever.
@@ -199,7 +195,7 @@ function inspectPrompt(id){
   }
   if(prompt)finish(id)
 }
-function create(kept){
+function create(cwd,kept){
   const id=kept||++next
   next=Math.max(next,id)
   const term=new Terminal({fontFamily:'Consolas, "Malgun Gothic", monospace',fontSize:14,lineHeight:1.13,
@@ -211,8 +207,12 @@ function create(kept){
   desk.append(el)
   term.open(el)
   // A restored terminal may hold a draft from before, so its prompt is checked as strictly as an edited one.
-  sessions.set(id,{term,el,fit,status:'starting',dirty:!!kept,repaint:!!kept})
+  sessions.set(id,{term,el,fit,cwd,status:'starting',dirty:!!kept,repaint:!!kept})
   term.onWriteParsed(()=>inspectPrompt(id))
+  term.parser.registerOscHandler(9,data=>{
+    if(data.startsWith('9;'))moved(id,data.slice(2),true)
+    return true
+  })
   term.parser.registerOscHandler(133,data=>{
     const [event,code]=data.split(';')
     if(event==='C')status(id,'running')
@@ -279,13 +279,21 @@ function create(kept){
   })
   term.onResize(({cols,rows})=>host.shell('size',id,cols,rows))
   term.attachCustomKeyEventHandler(e=>{
-    if(e.type!=='keydown'||!e.ctrlKey)return true
-    if(e.code==='KeyC'&&term.hasSelection()){navigator.clipboard.writeText(term.getSelection());term.clearSelection();return false}
-    if(e.code==='KeyV'&&e.shiftKey){navigator.clipboard.readText().then(text=>term.paste(text));return false}
+    if(e.type!=='keydown'||!e.ctrlKey||e.altKey)return true
+    if(e.code==='KeyC'&&term.hasSelection()){host.clip(term.getSelection());term.clearSelection();return false}
+    if(e.code==='KeyV'){e.preventDefault();if(!e.repeat)paste(id);return false}
     return true
   })
-  el.onpointerdown=()=>{acknowledge(id);mark(id)}
-  host.shell('open',id)
+  el.onpointerdown=e=>{
+    acknowledge(id)
+    if(focus!==id){mark(id);follow()}
+    // Programs that take the mouse (Claude Code) select and copy by themselves; then there is no selection here.
+    if(e.button===0)window.addEventListener('mouseup',()=>{if(term.hasSelection())host.clip(term.getSelection())},{once:true})
+  }
+  // The right button belongs to the pane menu, so the program never sees it.
+  el.addEventListener('mousedown',e=>{if(e.button===2){e.preventDefault();e.stopPropagation()}},true)
+  el.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();paneMenu(id,e.clientX,e.clientY)},true)
+  host.shell('open',id,cwd)
   return id
 }
 host.output((id,text,ended)=>{
@@ -304,8 +312,52 @@ host.output((id,text,ended)=>{
   s.term.write(text)
   if(ended){s.override='';status(id,ended==='error'?'error':'ended');paintStatus(id);s.ended=true;s.term.write('\r\n[세션 종료]')}
 })
+async function paste(id){
+  const {term,auto,status:now}=sessions.get(id)
+  host.shell('input',id) // no message may slip in while the clipboard is read
+  const text=await host.clip()
+  if(!sessions.has(id))return
+  // No text: the program may take an image itself. Several lines at a PowerShell prompt: PSReadLine inserts them without running each one.
+  if(!text||/[\r\n]/.test(text)&&!term.modes.bracketedPasteMode&&!auto&&now!=='running')term.input('\x16')
+  else term.paste(text)
+}
+function paneMenu(id,x,y){
+  const box=$('paneMenu')
+  sessions.get(id).term.focus() // where focus returns when the menu closes
+  const {g,room}=boxes.find(b=>b.g===find(id))
+  for(const btn of box.querySelectorAll('button')){
+    const axis=btn.dataset.split
+    if(axis){
+      btn.disabled=!room[axis]||sessions.size>=12
+      btn.title=sessions.size>=12?'터미널은 12개까지 열 수 있습니다.':room[axis]?'':'더 나누기에는 칸이 좁습니다.'
+    }
+    btn.onclick=()=>{
+      box.hidePopover()
+      if(axis)splitPane(g,create(sessions.get(id).cwd),axis,true)
+      else if(btn.id==='closeAll')closePane(...g.ids)
+      else closePane(id)
+    }
+  }
+  box.hidePopover()
+  box.showPopover()
+  box.style.left=Math.min(x,innerWidth-box.offsetWidth-4)+'px'
+  box.style.top=Math.min(y,innerHeight-box.offsetHeight-4)+'px'
+}
+// Puts a tab into a new pane next to g, sharing its space.
+function splitPane(g,id,axis,after){
+  const fresh=pane(id),[a,b]=after?[g,fresh]:[fresh,g]
+  root=replace(root,g,{axis,a,b,ratio:.5})
+  select(id)
+}
+function detach(id){
+  const g=find(id),index=g.ids.indexOf(id)
+  if(g.active===id)g.active=g.ids[index+1]??g.ids[index-1]
+  g.ids.splice(index,1)
+  if(!g.ids.length)root=replace(root,g,null)
+  return g
+}
 function mark(id){
-  if(id!==GUI)focus=id
+  focus=id
   for(const strip of desk.querySelectorAll('.strip'))strip.classList.toggle('focus',strip.dataset.active===String(id))
 }
 function acknowledge(id){
@@ -316,84 +368,119 @@ function acknowledge(id){
 function select(id){
   acknowledge(id)
   find(id).active=id
-  if(id!==GUI)focus=id
+  focus=id
   draw()
   sessions.get(id)?.term.focus()
+  follow()
 }
-let project
+// 설계도 tabs. The first follows the focused terminal; the user picks the project of every other one.
+const plans=[{}],opened=new Set()
+let plan=plans[0],home,problem=''
+// One frame per project, never removed: it holds the user's notes.
+const designs=new Map()
+function store(data){
+  const old=designs.get(data.root),json=JSON.stringify(data)
+  if(old?.json===json)return false
+  designs.set(data.root,{...old,data,json})
+  if(data.pipeline)old?.el?.contentWindow.postMessage({pipeline:data.pipeline},'*')
+  return true
+}
 window.addEventListener('message',e=>{
-  if(e.data==='pipeline-ready'&&e.source===$(GUI)?.contentWindow)
-    e.source.postMessage({pipeline:project.pipeline},'*')
+  if(e.data!=='pipeline-ready')return
+  const d=[...designs.values()].find(d=>d.el?.contentWindow===e.source)
+  if(d?.data.pipeline)e.source.postMessage({pipeline:d.data.pipeline},'*')
 })
-function toggle(){
-  if(!project)return
-  visible=!visible
-  if(visible&&!$(GUI)){
-    if(project.pipeline){
-      const frame=element('panel','iframe')
-      frame.id=GUI;frame.title='설계도'
-      frame.setAttribute('sandbox','allow-scripts allow-modals allow-forms')
-      frame.src='../prototypes/neon/index.html#workspace'
-    }else{
-      const empty=element('panel empty')
-      empty.id=GUI
-      empty.textContent='아직 확정된 파이프라인이 없습니다.'
-      if(project.error)empty.title=project.error
-    }
+// A prompt also comes after every command, so the file is read again even in the same folder.
+function moved(id,dir,prompt){
+  const s=sessions.get(id)
+  if(!s||!dir||dir===s.cwd&&!prompt)return
+  if(dir!==s.cwd){s.cwd=dir;s.plan='';host.shell('cwd',id,dir)}
+  if(id===focus)follow()
+}
+async function follow(){
+  const id=focus,s=sessions.get(id),dir=s?.cwd,from=s?.plan||dir
+  const data=from?await host.plan(from):null
+  if(id!==focus||dir!==s?.cwd||from!==(s?.plan||dir))return
+  const apart=!!s?.plan,first=plans[0]
+  const changed=data?store(data):false,same=first.root===data?.root&&!first.missing&&first.apart===apart
+  Object.assign(first,{root:data?.root,missing:'',apart})
+  $('folder').textContent=(data?.name||(dir||'').split(/[\\/]/).filter(Boolean).pop()||'')+(problem?' · 기본 터미널':'')
+  $('folder').title=(dir||'')+(problem?'\nHerdr Core를 사용할 수 없어 세션을 유지하지 않습니다. '+problem:'')
+  // Opens by itself once per project; after that the user's choice stays.
+  if(data?.pipeline&&!opened.has(data.root)){
+    opened.add(data.root)
+    if(!visible)return toggle()
   }
+  if(visible&&(changed||!same))draw()
+}
+async function pick(p){
+  const id=focus
+  const got=await host.plan(plans[0].root||home,true)
+  if(!got||!plans.includes(p))return
+  const {data,dir,name}=got,s=sessions.get(id)
+  p.missing=data?'':name
+  if(!data){
+    if(p!==plans[0])p.root=undefined
+    return draw()
+  }
+  store(data)
+  if(p!==plans[0])p.root=data.root
+  else if(!sessions.size)return add(null,dir)
+  else if(s&&atPrompt(s)){
+    // PowerShell also ends a quoted text at curly quotes.
+    s.term.input("cd -LiteralPath '"+dir.replace(/['‘’‚‛]/g,'$&$&')+"'")
+    s.term.input('\r')
+  }else if(s){s.plan=dir;return follow()} // busy: only the 설계도 changes, until this terminal moves
+  draw()
+}
+// An empty PowerShell prompt: no agent, no running command, no draft.
+function atPrompt(s){
+  const b=s.term.buffer.active
+  return !s.auto&&!s.ended&&!s.composing&&['idle','done'].includes(s.status)&&rowText(b,b.baseY+b.cursorY)==='PS '+s.cwd+'>'
+}
+function toggle(){
+  visible=!visible
   draw()
   if(!visible)sessions.get(focus)?.term.focus()
 }
 host.toggle(toggle)
 $('gui').onclick=toggle
-function add(target){
+function add(target,cwd=home){
   if(sessions.size>=12)return
-  const id=create()
+  const id=create(target?sessions.get(target.active).cwd:cwd)
   if(target)target.ids.push(id)
-  else root=split('x',group(id),root,.49)
+  else root=pane(id)
   select(id)
 }
-function preset(mode){
-  if(mode!=='tabs')while(sessions.size<3)create()
-  else while(sessions.size<2)create()
-  const [a,b,...rest]=sessions.keys()
-  const stack=mode==='above'?'x':'y'
-  const terms=mode==='tabs'?group(a,b,...rest):split(stack,group(a),split(stack,group(b),group(...rest)),1/3)
-  root=mode==='above'?split('y',group(GUI),terms,.64):split('x',terms,group(GUI),.49)
-  if(!find(focus))focus=a
-  find(focus).active=focus
-  menu.open=false
-  if(!visible)toggle()
-  else draw()
-  sessions.get(focus).term.focus()
+for(const btn of document.querySelectorAll('[data-mode]'))btn.onclick=()=>{
+  const [key,value]=btn.dataset.mode.split(' ')
+  mode[key]=value
+  if(visible)draw()
+  else toggle()
+  sessions.get(focus)?.term.focus()
 }
-for(const btn of document.querySelectorAll('[data-mode]'))btn.onclick=()=>preset(btn.dataset.mode)
 document.addEventListener('pointerdown',e=>{if(!menu.contains(e.target))menu.open=false})
-function closePane(id){
-  if(id===GUI)return toggle()
-  const s=sessions.get(id)
-  if(!s)return
-  if(s.ended)return disposeTab(id)
-  const dialog=$('confirmClose')
-  $('closeTitle').textContent=(s.name||'Terminal '+id)+' · n'+id+' 닫기'
+function closePane(...ids){
+  const live=ids.filter(id=>!sessions.get(id)?.ended)
+  const close=()=>{for(const id of ids)if(sessions.has(id))disposeTab(id)}
+  if(!live.length)return close()
+  const dialog=$('confirmClose'),[id]=ids
+  $('closeTitle').textContent=ids.length>1?'이 팬의 터미널 '+ids.length+'개 모두 닫기':(sessions.get(id).name||'Terminal '+id)+' · n'+id+' 닫기'
   dialog.returnValue=''
   dialog.onclose=()=>{
-    if(dialog.returnValue==='close')disposeTab(id)
+    if(dialog.returnValue==='close')close()
     else sessions.get(focus)?.term.focus()
   }
   dialog.showModal()
 }
 function disposeTab(id){
   const s=sessions.get(id)
-  const g=find(id)
-  const index=g.ids.indexOf(id)
-  if(g.active===id)g.active=g.ids[index+1]??g.ids[index-1]
   clearTimeout(s.alert)
   host.shell('close',id)
   s.term.dispose();s.el.remove();sessions.delete(id)
-  root=remove(root,id)
-  if(!sessions.size){focus=null;draw();return}
-  select(id!==focus?focus:g.active??leaves(root).find(n=>n.active!==GUI).active)
+  const g=detach(id)
+  if(!sessions.size){focus=null;draw();return follow()}
+  select(id!==focus?focus:g.active??leaves(root)[0].active)
 }
 function place(el,{x,y,w,h}){
   Object.assign(el.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'})
@@ -405,71 +492,143 @@ function draw(){
   boxes=[]
   desk.querySelectorAll('.strip,.handle').forEach(e=>e.remove())
   $('gui').setAttribute('aria-pressed',visible)
-  const shown=new Set(leaves(root).filter(has).map(g=>g.active))
-  for(const [id,s] of sessions)s.el.hidden=!shown.has(id)
-  if($(GUI))$(GUI).hidden=!visible
-  if(has(root))layout(root,{x:0,y:0,w:desk.clientWidth,h:desk.clientHeight})
+  for(const btn of document.querySelectorAll('[data-mode]')){
+    const [key,value]=btn.dataset.mode.split(' ')
+    btn.setAttribute('aria-pressed',mode[key]===value)
+  }
+  for(const [id,s] of sessions)s.el.hidden=find(id)?.active!==id
+  for(const d of designs.values())if(d.el)d.el.hidden=true
+  $('noPlan')?.remove()
+  layout({x:0,y:0,w:desk.clientWidth,h:desk.clientHeight})
   mark(focus)
+}
+function handle(r,axis,pos,move){
+  const bar=element('handle')
+  place(bar,{...r,[axis]:pos,[axis==='x'?'w':'h']:6})
+  bar.style.cursor=axis==='x'?'col-resize':'row-resize'
+  bar.onpointerdown=e=>{e.preventDefault();track(move,()=>{})}
+  return bar
+}
+function layout(all){
+  let term=all
+  if(visible){
+    const {axis,first,big}=mode,dim=axis==='x'?'w':'h',span=all[dim]-6
+    const cut=Math.round(span*(first===big?2:1)/3)
+    const parts=[{...all,[dim]:cut},{...all,[axis]:cut+6,[dim]:span-cut}]
+    if(first!=='term')parts.reverse()
+    term=parts[0]
+    planArea(parts[1])
+    // Only 2:1 and 1:2 exist, so the bar jumps between them.
+    handle(all,axis,cut,e=>{
+      const at=axis==='x'?e.clientX:e.clientY-desk.offsetTop
+      const wide=at>all[dim]/2?first:first==='term'?'plan':'term'
+      if(wide!==mode.big){mode.big=wide;draw()}
+    })
+  }
   $('empty')?.remove()
   if(!sessions.size){
     const empty=element('','button')
     empty.id='empty';empty.textContent='＋ 새 터미널 열기';empty.onclick=()=>add()
+    place(empty,{x:term.x+term.w/2-75,y:term.y+term.h/2-22,w:150,h:44})
   }
+  if(root)divide(root,term)
 }
-function layout(n,r){
+function divide(n,r){
   if(n.ids){
-    boxes.push({g:n,...r})
-    const strip=element('strip')
-    strip.dataset.active=n.active
-    place(strip,{...r,h:34})
-    for(const id of n.ids){
-      const tab=element(id===n.active?'tab active':'tab','div',strip)
-      tab.dataset.tab=id
-      const btn=element('select','button',tab)
-      const name=id===GUI?'설계도':'Terminal '+id
-      element('name','span',btn).textContent=name
-      if(id!==GUI)element('status','span',btn)
-      btn.onclick=()=>select(id)
-      btn.onpointerdown=e=>dragTab(e,id,n)
-      const end=element('end','button',tab)
-      end.textContent=id===GUI?'−':'×'
-      end.title=name+(id===GUI?' 접기':' 닫기')
-      end.setAttribute('aria-label',end.title)
-      end.onclick=()=>closePane(id)
-      if(id!==GUI)paintStatus(id)
-    }
-    if(n.active!==GUI){
-      const plus=element('add','button',strip)
-      plus.textContent='+';plus.title='새 터미널'
-      plus.disabled=sessions.size>=12
-      plus.onclick=()=>add(n)
-    }
-    const active=strip.querySelector('.active')
-    strip.scrollLeft=Math.max(0,active.offsetLeft+active.offsetWidth+35-strip.clientWidth)
-    const s=sessions.get(n.active)
-    place(s?s.el:$(GUI),{...r,y:r.y+34,h:Math.max(0,r.h-34)})
-    if(s&&r.h>70&&r.w>80)s.fit.fit()
-    return
+    const room=axis=>(r[axis==='x'?'w':'h']-6)/2>=LEAST[axis]
+    boxes.push({g:n,room:{x:room('x'),y:room('y')},...r})
+    return paneArea(n,r)
   }
-  if(!has(n.a)||!has(n.b))return layout(has(n.a)?n.a:n.b,r)
-  const horizontal=n.axis==='x', dim=horizontal?'w':'h', pos=n.axis
-  const span=Math.max(0,r[dim]-6)
-  const min=Math.min(horizontal?180:102,span/2)
-  const first=Math.round(Math.max(min,Math.min(span-min,span*n.ratio)))
-  layout(n.a,{...r,[dim]:first})
-  layout(n.b,{...r,[pos]:r[pos]+first+6,[dim]:span-first})
-  const bar=element('handle')
-  place(bar,{...r,[pos]:r[pos]+first,[dim]:6})
-  bar.style.cursor=horizontal?'col-resize':'row-resize'
-  bar.onpointerdown=e=>{
-    e.preventDefault()
-    const start=horizontal?e.clientX:e.clientY
-    track(ev=>{
-      n.ratio=Math.max(min,Math.min(span-min,first+(horizontal?ev.clientX:ev.clientY)-start))/(span||1)
+  const {axis}=n,dim=axis==='x'?'w':'h',span=Math.max(1,r[dim]-6),least=Math.min(LEAST[axis],span/2)
+  const fit=size=>Math.max(least,Math.min(span-least,size)),first=Math.round(fit(span*n.ratio))
+  divide(n.a,{...r,[dim]:first})
+  divide(n.b,{...r,[axis]:r[axis]+first+6,[dim]:span-first})
+  handle(r,axis,r[axis]+first,e=>{
+    n.ratio=fit((axis==='x'?e.clientX:e.clientY-desk.offsetTop)-r[axis])/span
+    draw()
+  }).ondblclick=()=>{n.ratio=.5;draw()}
+}
+function planArea(r){
+  const strip=element('strip')
+  place(strip,{...r,h:34})
+  for(const p of plans){
+    const tab=element(p===plan?'tab active':'tab','div',strip),btn=element('select','button',tab)
+    const {name,root}=designs.get(p.root)?.data||{},first=p===plans[0]
+    element('name','span',btn).textContent=first?'설계도':name||'새 설계도'
+    if(first&&name)element('addr','span',btn).textContent=name+(p.apart?' · 터미널과 다른 폴더':'')
+    btn.title=(first?'터미널의 현재 폴더를 따라갑니다':'고정된 설계도')+(root?' · '+root:'')
+    btn.onclick=()=>{plan=p;if(first)p.missing='';draw()}
+    if(first){
+      const choose=element('folder','button',tab)
+      choose.innerHTML=$('project').innerHTML
+      choose.title='프로젝트 폴더 선택 · 터미널도 이동';choose.setAttribute('aria-label',choose.title)
+      choose.onclick=()=>{plan=p;pick(p)}
+    }
+    const end=element('end','button',tab)
+    end.textContent=first?'−':'×';end.title=first?'설계도 접기':'설계도 탭 닫기';end.setAttribute('aria-label',end.title)
+    end.onclick=first?toggle:()=>{
+      plans.splice(plans.indexOf(p),1)
+      if(plan===p)plan=plans[0]
       draw()
-    },()=>{})
+      sessions.get(focus)?.term.focus()
+    }
   }
-  bar.ondblclick=()=>{n.ratio=.5;draw()}
+  const plus=element('addPlan','button',strip)
+  plus.textContent='+';plus.title='다른 프로젝트의 설계도 추가';plus.setAttribute('aria-label',plus.title)
+  plus.onclick=()=>{plan={};plans.push(plan);draw();pick(plan)}
+  const active=strip.querySelector('.active')
+  strip.scrollLeft=Math.max(0,active.offsetLeft+active.offsetWidth+35-strip.clientWidth)
+  const d=designs.get(plan.root),body={...r,y:r.y+34,h:Math.max(0,r.h-34)}
+  if(d?.data.pipeline&&!plan.missing){
+    if(!d.el){
+      d.el=element('panel plan','iframe')
+      d.el.title='설계도 · '+d.data.name
+      d.el.setAttribute('sandbox','allow-scripts allow-modals allow-forms')
+      d.el.src='../prototypes/neon/index.html#workspace'
+    }
+    d.el.hidden=false
+    return place(d.el,body)
+  }
+  const empty=element('panel')
+  empty.id='noPlan'
+  place(empty,body)
+  const first=plan===plans[0]
+  element('','p',empty).textContent=plan.missing?plan.missing+'에는 .dev 폴더가 없습니다.':
+    d?d.data.error||'아직 확정된 설계도가 없습니다. (.dev/pipeline.json)':
+    first?'터미널에서 .dev 폴더가 있는 프로젝트로 이동하면 설계도가 표시됩니다.':'설계도를 볼 프로젝트를 선택하세요.'
+  const choose=element('','button',empty),p=plan
+  choose.textContent='프로젝트 폴더 선택';choose.onclick=()=>pick(p)
+}
+function paneArea(n,r){
+  const strip=element('strip')
+  strip.dataset.active=n.active
+  place(strip,{...r,h:34})
+  for(const id of n.ids){
+    const tab=element(id===n.active?'tab active':'tab','div',strip)
+    tab.dataset.tab=id
+    const btn=element('select','button',tab)
+    const name='Terminal '+id
+    element('name','span',btn).textContent=name
+    element('addr','span',btn).textContent='n'+id
+    element('status','span',btn)
+    btn.onclick=()=>select(id)
+    btn.onpointerdown=e=>dragTab(e,id,n)
+    const end=element('end','button',tab)
+    end.textContent='×'
+    end.title=name+' 닫기'
+    end.setAttribute('aria-label',end.title)
+    end.onclick=()=>closePane(id)
+    paintStatus(id)
+  }
+  const plus=element('add','button',strip)
+  plus.textContent='+';plus.title='새 터미널'
+  plus.disabled=sessions.size>=12
+  plus.onclick=()=>add(n)
+  const active=strip.querySelector('.active')
+  strip.scrollLeft=Math.max(0,active.offsetLeft+active.offsetWidth+35-strip.clientWidth)
+  const s=sessions.get(n.active)
+  place(s.el,{...r,y:r.y+34,h:Math.max(0,r.h-34)})
+  if(r.h>70&&r.w>80)s.fit.fit()
 }
 function track(move,done){
   document.body.classList.add('drag')
@@ -496,37 +655,32 @@ function dragTab(start,id,source){
     target=boxes.find(b=>x>=b.x&&x<b.x+b.w&&y>=b.y&&y<b.y+b.h)
     hint.hidden=true
     if(!target||target.g===source&&source.ids.length===1){target=null;return}
+    // The nearest edge with room for a new pane; the middle and the tab strip join the tabs.
     const u=(x-target.x)/target.w,v=(y-target.y)/target.h
-    const distances=[u,1-u,v,1-v]
-    const nearest=Math.min(...distances)
-    const merge=id!==GUI&&target.g.active!==GUI&&(nearest>.26||y-target.y<34)
-    edge=merge?4:distances.indexOf(nearest)
+    edge=y-target.y<34?null:[['x',false,u,'왼쪽'],['x',true,1-u,'오른쪽'],['y',false,v,'위'],['y',true,1-v,'아래']]
+      .filter(([axis,,far])=>far<.26&&target.room[axis]).sort((a,b)=>a[2]-b[2])[0]
+    if(!edge&&target.g===source){target=null;return}
     const rect={...target}
-    if(edge<4){
-      const dim=edge<2?'w':'h',pos=edge<2?'x':'y'
+    if(edge){
+      const [axis,after]=edge,dim=axis==='x'?'w':'h'
       rect[dim]/=2
-      if(edge%2)rect[pos]+=rect[dim]
+      if(after)rect[axis]+=rect[dim]
     }
     place(hint,rect);hint.hidden=false
-    hint.firstChild.textContent=['왼쪽','오른쪽','위','아래','탭으로 합치기'][edge]
+    hint.firstChild.textContent=edge?edge[3]:'탭으로 합치기'
   },ok=>{
     hint?.remove()
     if(!ok||!target)return
-    root=remove(root,id)
-    if(edge===4)target.g.ids.push(id)
-    else{
-      const fresh=group(id)
-      const pair=edge%2?[target.g,fresh]:[fresh,target.g]
-      root=replace(root,target.g,split(edge<2?'x':'y',...pair))
-    }
-    select(id)
+    detach(id)
+    if(edge)splitPane(target.g,id,edge[0],edge[1])
+    else{target.g.ids.push(id);select(id)}
   })
 }
 const refreshMail=initHistory(()=>sessions.get(focus)?.term.focus())
 $('project').onclick=()=>host.project(true)
 function cycle(step){
-  if(!root||!sessions.size||document.querySelector('dialog[open]'))return
-  const ids=leaves(root).flatMap(g=>g.ids).filter(id=>id!==GUI)
+  if(!sessions.size||document.querySelector('dialog[open]'))return
+  const ids=leaves(root).flatMap(g=>g.ids)
   select(ids[(ids.indexOf(focus)+step+ids.length)%ids.length])
 }
 host.cycle(cycle)
@@ -545,20 +699,14 @@ for(const dialog of document.querySelectorAll('dialog')){
       dialog.close('cancel')
   })
 }
-window.addEventListener('blur',()=>menu.open=false)
+window.addEventListener('blur',()=>{menu.open=false;$('paneMenu').hidePopover()})
 document.addEventListener('keydown',e=>{if(e.key==='Escape')menu.open=false})
 host.project(false).then(data=>{
-  project=data
-  $('folder').textContent=data.name
-  $('folder').title=data.root
-  if(data.coreError){
-    $('folder').textContent+=' · 기본 터미널'
-    $('folder').title+='\nHerdr Core를 사용할 수 없어 세션을 유지하지 않습니다. '+data.coreError
-  }
-  const ids=data.terminals?.length?data.terminals.map(n=>create(n)):[create()]
+  home=data.root;problem=data.coreError
+  next=data.last // before any new tab, so it gets no address the kept history uses
+  const ids=data.terminals?.length?data.terminals.map(n=>create(data.cwds[n]||home,n)):[create(home)]
   focus=ids[0]
-  root=split('x',group(...ids),group(GUI),.49)
+  root=pane(...ids)
   select(focus)
-  if(data.pipeline)toggle()
   window.onresize=draw
 })

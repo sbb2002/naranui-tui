@@ -31,6 +31,8 @@ function initHistory(restoreFocus){
     input_not_empty_or_unknown:'빈 입력창을 확인하지 못함',draft_not_excluded:'작성 중인 초안 확인 필요',
     editing:'입력 중',checking:'전송 준비 확인 중',check_recipient_input:'상대 입력창에서 확인 필요'
   }
+  // Two agents can share a name. The address tells them apart and can be searched.
+  const who=(name,id)=>id==='human'||name===id?name:name+' · '+id
   const theme=m=>{
     if(m.src==='human')return 'me'
     const name=m.agent||m.sender
@@ -55,13 +57,13 @@ function initHistory(restoreFocus){
     btn.title=bubble?'타임라인으로 전환':'말풍선으로 전환'
     btn.setAttribute('aria-label',btn.title)
   }
-  setView(localStorage.getItem('historyStyle'))
+  setView('bubble')
   $('mailView').onclick=()=>{
     const anchor=[...log.querySelectorAll('article')].find(a=>a.getBoundingClientRect().bottom>log.getBoundingClientRect().top)
     const bottom=log.scrollHeight-log.scrollTop-log.clientHeight<5
     const style=box.classList.contains('bubble')?'stream':'bubble'
     setView(style)
-    localStorage.setItem('historyStyle',style)
+    host.messages('view',style)
     if(bottom)log.scrollTop=log.scrollHeight
     else if(anchor)log.scrollTop=anchor.offsetTop
   }
@@ -88,9 +90,9 @@ function initHistory(restoreFocus){
       item.dataset.key=key(m)
       node(item,'div','avatar').innerHTML=icon(theme(m))
       const content=node(item,'div','content'),meta=node(content,'div','meta')
-      node(meta,'b','sender',m.sender).title=m.src
+      node(meta,'b','sender',who(m.sender,m.src))
       node(meta,'span','arrow').innerHTML=icon('arrow')
-      node(meta,'span','recipient',m.recipient).title=m.dst
+      node(meta,'span','recipient',who(m.recipient,m.dst))
       const message=node(content,'div','message')
       const text=node(message,'button','text',m.display)
       const stage=state(m)
@@ -219,6 +221,7 @@ function initHistory(restoreFocus){
       const data=await host.messages(op,value)
       if(token!==request||!box.open)return
       $('protocol').checked=data.enabled
+      if(first)setView(data.view)
       $('modeHint').textContent=data.enabled?'자동 포장':'일반 텍스트 그대로 전달'
       if(first||JSON.stringify(rows)!==JSON.stringify(data.history)){
         rows=data.history

@@ -3,7 +3,7 @@ const quit=require('./quit.cjs')
 const assert=require('node:assert/strict')
 const path=require('node:path')
 ;(async()=>{
-const app=await _electron.launch({executablePath:require('electron'),args:[path.resolve(__dirname,'..'),'--test-hidden','--project='+__dirname],timeout:15000})
+const app=await _electron.launch({executablePath:require('electron'),args:[path.resolve(__dirname,'..'),'--test-hidden','--project='+require('node:fs').mkdtempSync(path.join(require('node:os').tmpdir(),'nara-tabs-'))],timeout:15000})
 try{
  const p=await app.firstWindow()
  p.setDefaultTimeout(7000)
@@ -20,7 +20,7 @@ try{
  })
  assert.deepEqual(await dot(),['rgb(102, 170, 255)','none',false])
  await p.click('#gui')
- await p.getByText('아직 확정된 파이프라인이 없습니다.').waitFor()
+ await p.getByText('프로젝트로 이동하면 설계도가 표시됩니다.').waitFor()
  await p.click('#gui')
  await p.click('[data-session="1"]')
  await command('Start-Sleep -Seconds 2')

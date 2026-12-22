@@ -47,6 +47,7 @@ const profile=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'nara-history
   await p.click('#mail')
   await p.waitForSelector('#history article:nth-of-type(40)')
   assert.equal(await p.locator('#mailbox.bubble .me').count(),10)
+  assert.equal(await p.locator('#history article:nth-of-type(2) .meta').innerText().then(t=>t.replace(/\s+/g,' ').trim()),'Codex · n1 Claude · n2')
   await capture('bubbles')
   const top=()=>p.locator('#history').evaluate(el=>[el.getBoundingClientRect().top,el.scrollTop,el.clientHeight])
   const before=await top()

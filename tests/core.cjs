@@ -25,7 +25,7 @@ function place(name){
   return at
 }
 async function open({cwd,home}){
-  const app=await _electron.launch({executablePath:require('electron'),timeout:20000,args:[base,'--test-hidden','--project='+cwd],
+  const app=await _electron.launch({executablePath:require('electron'),timeout:20000,args:[base,'--test-hidden',...cwd?['--project='+cwd]:[]],
     env:{...process.env,NARANUI_BACKEND:'core',NARANUI_CORE_HOME:home,NARA_CANARY:'canary-9b1f'}})
   const main=await app.evaluate(()=>process.pid)
   const p=await app.firstWindow()
@@ -60,6 +60,25 @@ async function look(home){const c=core(home);await c.connect();const list=await 
 const alive=pid=>{try{process.kill(pid,0);return true}catch{return false}}
 
 const cases={
+  async 'kept terminals return without choosing the project'(){
+    const at=place('any'),other=path.join(at.cwd,'other')
+    fs.mkdirSync(other)
+    let t=await open(at)
+    await t.state(1,'idle')
+    await t.type(1,`cd '${other}'`)
+    await until('the new folder',()=>t.p.evaluate(dir=>sessions.get(1).cwd===dir,other))
+    await t.type(1,'Start-Sleep 90')
+    await t.state(1,'running')
+    await t.quit(2)
+    t=await open({home:at.home})
+    assert.deepEqual(await t.p.evaluate(()=>[...sessions].map(([id,s])=>[id,s.cwd])),[[1,other]])
+    await t.state(1,'running')
+    // The next window has nothing to bring back and starts in the home folder.
+    const u=await open({home:at.home})
+    await u.state(1,'idle')
+    assert.equal(await u.p.evaluate(()=>sessions.get(1).cwd),require('node:os').homedir())
+    await u.quit(1);await t.quit(1)
+  },
   async 'keep, restore, message, end'(){
     const at=place('keep')
     let t=await open(at),pid
@@ -171,6 +190,8 @@ const cases={
         // The repaint stops for a moment right after the old prompt.
         await t.p.evaluate(()=>new Promise(done=>{const s=sessions.get(1);s.repaint=true;s.term.write('\x1bcPS C:\\work>',done)}))
         assert.equal(await t.p.evaluate(()=>sessions.get(1).status),'starting')
+        // Take it away again, as the rest of the repaint would.
+        await t.p.evaluate(()=>new Promise(done=>sessions.get(1).term.write('\x1bcjobon\r\n',done)))
       }
       if(wait)await t.state(1,'running')
       await t.app.evaluate(({dialog,BrowserWindow})=>{
@@ -267,6 +288,54 @@ const cases={
       await t.type(2,'cls; nara send n1 "work three"')
       await t.has(1,'work three')
     }finally{await t.quit(1)}
+  },
+  async 'history stays with kept terminals'(){
+    const at=place('mail')
+    let t=await open(at)
+    const history=()=>t.p.evaluate(()=>host.messages().then(d=>d.history))
+    await t.state(1,'idle')
+    await second(t)
+    await t.type(2,'nara send n1 "remember me"')
+    await until('the message',async()=>(await history()).length===1)
+    await t.p.waitForFunction(()=>['done','idle'].includes(sessions.get(2).status))
+    await t.quit(2)
+    const files=()=>fs.readdirSync(at.home).filter(f=>f.startsWith('history-'))
+    // Nothing was busy, so no question was asked and everything ended: no copy may remain.
+    assert.deepEqual(files(),[])
+
+    t=await open(at)
+    await t.state(1,'idle')
+    await second(t)
+    await t.type(2,'nara send n1 "still waiting"; Start-Sleep 90')
+    await until('the message',async()=>(await history()).length===1)
+    await t.state(2,'running')
+    await t.quit(2)
+    assert.equal(files().length,1)
+    t=await open(at)
+    const [kept]=await until('the kept history',async()=>{const h=await history();return h.length&&h})
+    assert.deepEqual([kept.src,kept.dst,kept.display,kept.read],['n2','n1','still waiting',false])
+    assert(kept.at>0&&kept.sender)
+    assert.deepEqual(files(),[]) // read once
+    await t.type(1,'cls; nara inbox')
+    await t.has(1,'still waiting')
+    await t.type(1,'cls; nara send n2 "next one"')
+    await until('a second message',async()=>(await history()).length===2)
+    await t.p.click('.add')
+    assert.deepEqual(await t.p.evaluate(()=>[...sessions.keys()]),[1,2,3])
+    // Kept, but every program is gone by the next start: the history stays readable and its addresses are not reused.
+    await t.type(2,'Start-Sleep 90')
+    await t.state(2,'running')
+    await t.quit(2)
+    const {list,c}=await look(at.home)
+    for(const x of list)await c.call('terminal.kill',{terminal:x.address}).catch(()=>{}) // answers 'removed'
+    await until('no terminals',async()=>!(await c.list()).length)
+    c.closing=true;c.child.kill()
+    t=await open(at)
+    await t.p.waitForFunction(()=>sessions.size===1)
+    assert.deepEqual(await t.p.evaluate(()=>[...sessions.keys()]),[3])
+    assert.equal((await history()).length,2)
+    await t.quit(1)
+    assert.deepEqual(files(),[])
   },
   async 'two windows, one project'(){
     const at=place('slots')

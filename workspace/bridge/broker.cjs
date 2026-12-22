@@ -138,7 +138,8 @@ class Broker{
   }
   register(number){
     const id='n'+number
-    const peer={id,key:this.key(id),reported:'',revision:0,state:'starting',auto:'',label:'',override:'',messages:[],menus:0}
+    const peer={id,key:this.key(id),reported:'',revision:0,state:'starting',auto:'',label:'',override:'',messages:this.kept?.get(id)||[],menus:0}
+    this.kept?.delete(id)
     this.peers.set(id,peer)
     return {NARANUI_PIPE:this.pipe,NARANUI_ID:id,NARANUI_KEY:peer.key}
   }
@@ -149,6 +150,21 @@ class Broker{
   notify(peer){this.update(this.info(peer))}
   snapshot(){
     return {enabled:this.enabled,peers:[...this.peers.values()].map(p=>this.info(p)),history:this.history.map(m=>({...m,...this.presentation.get(m),reason:this.receipt(m).reason}))}
+  }
+  // Everything the next window needs to go on with the same terminals: history, unread messages and sequence numbers.
+  dump(){
+    const all=new Set([...this.history,...[...this.peers.values()].flatMap(p=>p.messages)])
+    return {seq:[...this.seq],messages:[...all].map(m=>({entry:m,show:this.presentation.get(m),recent:this.history.includes(m)}))}
+  }
+  // ids: terminals that are still running. Messages to any other stay in the history only.
+  restore({seq,messages},ids){
+    this.kept=new Map(ids.map(id=>[id,[]]))
+    this.seq=new Map(seq)
+    for(const {entry,show,recent} of messages){
+      this.presentation.set(entry,show)
+      if(recent)this.history.push(entry)
+      this.kept.get(entry.dst)?.push(entry)
+    }
   }
   async command(peer,action,args){
     const [arg,...rest]=args

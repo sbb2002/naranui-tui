@@ -540,6 +540,7 @@
     color: var(--ink-3);
     background: var(--bg);
     padding: 1px 6px;
+    max-width: calc(100% - 20px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     border-radius: 4px;
   }
 
@@ -1402,7 +1403,11 @@ function findNodeReferences(nodeId) {
 }
 
 /* Compute clean multi-path DAG layout for the active feature */
+// A tall pane is read downward, a wide one to the right. The whole pane counts, so opening the detail drawer does not turn the diagram.
+const isTall = () => innerHeight > innerWidth;
+
 function computeGraphLayout(feature, visiblePaths) {
+  const tall = isTall();
   const nodeIds = [];
   const nodeSet = new Set();
   const membership = new Map(); // nodeId -> Set<pathIdx>
@@ -1472,7 +1477,6 @@ function computeGraphLayout(feature, visiblePaths) {
     laneOf.set(id, groups.get(key));
   }
 
-  const NODE_W = 178;
   const NODE_H = 58;
   const COL_GAP = 54;
   const LANE_H = 132;
@@ -1481,6 +1485,9 @@ function computeGraphLayout(feature, visiblePaths) {
 
   const usedLanes = [...new Set(laneOf.values())].sort((a, b) => a - b);
   const laneRowIndex = new Map(usedLanes.map((l, i) => [l, i]));
+  // Side by side in a tall pane, lanes narrow down to 130 to stay in view.
+  const LANE_W = Math.max(130, Math.min(214, Math.floor(($("canvasWrap").clientWidth - 52) / usedLanes.length)));
+  const NODE_W = tall && visiblePaths.length > 1 ? LANE_W - 36 : 178;
 
   // Prevent collisions in same (col, lane)
   const cellCounts = new Map();
@@ -1494,15 +1501,15 @@ function computeGraphLayout(feature, visiblePaths) {
     const stackIdx = cellCounts.get(key) || 0;
     cellCounts.set(key, stackIdx + 1);
 
-    const x = PAD_X + c * (NODE_W + COL_GAP);
-    const y = PAD_Y + laneRowIndex.get(lane) * LANE_H + stackIdx * (NODE_H + 14);
+    const x = tall ? PAD_X + laneRowIndex.get(lane) * LANE_W + stackIdx * (NODE_W + 14) : PAD_X + c * (NODE_W + COL_GAP);
+    const y = tall ? PAD_Y + 6 + c * (NODE_H + COL_GAP) : PAD_Y + laneRowIndex.get(lane) * LANE_H + stackIdx * (NODE_H + 14);
     pos.set(id, { x, y, w: NODE_W, h: NODE_H, col: c, lane });
   }
 
-  const width = PAD_X * 2 + (maxCol + 1) * NODE_W + maxCol * COL_GAP;
-  const height = PAD_Y * 2 + usedLanes.length * LANE_H;
+  const width = tall ? PAD_X * 2 + usedLanes.length * LANE_W - 36 : PAD_X * 2 + (maxCol + 1) * NODE_W + maxCol * COL_GAP;
+  const height = tall ? PAD_Y * 2 + (maxCol + 1) * NODE_H + maxCol * COL_GAP : PAD_Y * 2 + usedLanes.length * LANE_H;
 
-  return { laneNames, nodeIds, membership, edges, pos, usedLanes, laneRowIndex, width, height, PAD_Y, LANE_H };
+  return { tall, PAD_X, LANE_W, laneNames, nodeIds, membership, edges, pos, usedLanes, laneRowIndex, width, height, PAD_Y, LANE_H };
 }
 
 function renderTopbar() {
@@ -1595,14 +1602,20 @@ function renderCanvas() {
   const stage = $("graphStage");
   stage.innerHTML = "";
   if (visiblePaths.length === 1) {
-    const cols = Math.max(1, Math.min(4, layout.nodeIds.length, Math.floor(($("canvasWrap").clientWidth + 12) / 230)));
+    // Fill the long side first and turn back at its end. A tall pane scrolls down rather than sideways.
+    const wrap = $("canvasWrap"), count = layout.nodeIds.length;
+    const across = Math.max(1, Math.min(count, Math.floor((wrap.clientWidth + 4) / 230)));
+    const down = Math.max(Math.ceil(count/across), Math.min(count, Math.floor((wrap.clientHeight + 16) / 122)));
+    const line = layout.tall ? down : across;
     layout.nodeIds.forEach((id,i) => {
-      const row = Math.floor(i/cols);
-      const col = row % 2 ? cols - 1 - i%cols : i%cols;
+      const turn = Math.floor(i/line);
+      const at = turn % 2 ? line - 1 - i%line : i%line;
+      const [col,row] = layout.tall ? [turn,at] : [at,turn];
       Object.assign(layout.pos.get(id), {x: 8 + col*230, y: 8 + row*122, step:i+1});
     });
-    layout.width = cols*230 - 36;
-    layout.height = Math.ceil(layout.nodeIds.length/cols)*122 - 48;
+    const turns = Math.ceil(count/line);
+    layout.width = (layout.tall ? turns : line)*230 - 36;
+    layout.height = (layout.tall ? line : turns)*122 - 48;
   }
   stage.style.width = layout.width + "px";
   stage.style.height = layout.height + "px";
@@ -1612,8 +1625,12 @@ function renderCanvas() {
     for (const lane of layout.usedLanes) {
       const band = document.createElement("div");
       band.className = "lane-band";
-      band.style.top = layout.PAD_Y + layout.laneRowIndex.get(lane) * layout.LANE_H - 18 + "px";
-      band.style.height = layout.LANE_H - 12 + "px";
+      if (layout.tall) Object.assign(band.style, {top: 0, bottom: 0, right: "auto",
+        left: layout.PAD_X + layout.laneRowIndex.get(lane) * layout.LANE_W - 12 + "px", width: layout.LANE_W - 12 + "px"});
+      else {
+        band.style.top = layout.PAD_Y + layout.laneRowIndex.get(lane) * layout.LANE_H - 18 + "px";
+        band.style.height = layout.LANE_H - 12 + "px";
+      }
       band.innerHTML = `<span class="lane-label">${escapeHtml(layout.laneNames[lane] || "경로")}</span>`;
       stage.appendChild(band);
     }
@@ -1663,23 +1680,26 @@ function renderCanvas() {
     edgePairSeen.set(k, seen + 1);
     const offset = total > 1 ? (seen - (total - 1) / 2) * 8 : 0;
 
-    const x1 = a.x + a.w;
-    const y1 = a.y + a.h / 2 + offset;
-    const x2 = b.x - 4;
-    const y2 = b.y + b.h / 2 + offset;
+    // x runs along the flow and y across it; at() turns them back for a tall pane.
+    const tall = layout.tall;
+    const at = (x, y) => tall ? `${y} ${x}` : `${x} ${y}`;
+    const x1 = tall ? a.y + a.h : a.x + a.w;
+    const y1 = (tall ? a.x + a.w / 2 : a.y + a.h / 2) + offset;
+    const x2 = (tall ? b.y : b.x) - 4;
+    const y2 = (tall ? b.x + b.w / 2 : b.y + b.h / 2) + offset;
 
     // Curve smoothly; if skipping columns (e.g. select -> synth), bow slightly to avoid crossing local node
     const span = b.col - a.col;
     const pathEl = document.createElementNS(svgNS, "path");
     let d;
     if (span > 1 && Math.abs(y1 - y2) < 10) {
-      const bow = e.pathIdx === 1 ? 56 : -56;
+      const bow = (e.pathIdx === 1 ? 56 : -56) * (tall ? 3.6 : 1); // clears a node, which is wider than high
       const mx = (x1 + x2) / 2;
-      d = `M ${x1} ${y1} Q ${mx} ${y1 + bow}, ${x2} ${y2}`;
+      d = `M ${at(x1, y1)} Q ${at(mx, y1 + bow)}, ${at(x2, y2)}`;
     } else {
       const cx1 = x1 + Math.max(26, (x2 - x1) * 0.45);
       const cx2 = x2 - Math.max(26, (x2 - x1) * 0.45);
-      d = `M ${x1} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${x2} ${y2}`;
+      d = `M ${at(x1, y1)} C ${at(cx1, y1)}, ${at(cx2, y2)}, ${at(x2, y2)}`;
     }
 
     const color = PATH_COLORS[e.pathIdx % PATH_COLORS.length];
@@ -1691,7 +1711,8 @@ function renderCanvas() {
     pathEl.setAttribute("opacity", "0.85");
     pathEl.setAttribute("marker-end", `url(#arrow-${e.pathIdx})`);
     if (visiblePaths.length === 1) {
-      const d = a.y !== b.y ? `M${a.x+a.w/2} ${a.y+a.h} V${b.y-4}`
+      const d = a.y < b.y ? `M${a.x+a.w/2} ${a.y+a.h} V${b.y-4}`
+        : a.y > b.y ? `M${a.x+a.w/2} ${a.y} V${b.y+b.h+4}`
         : a.x < b.x ? `M${a.x+a.w} ${a.y+a.h/2} H${b.x-4}`
         : `M${a.x} ${a.y+a.h/2} H${b.x+b.w+4}`;
       pathEl.setAttribute("d", d);
@@ -1716,6 +1737,7 @@ function renderCanvas() {
       (dimmed ? " dimmed" : "");
     card.style.left = p.x + "px";
     card.style.top = p.y + "px";
+    card.style.width = p.w + "px";
     card.dataset.nodeId = id;
     card.setAttribute("aria-pressed", id === state.selectedNodeId ? "true" : "false");
 
@@ -2099,10 +2121,11 @@ document.addEventListener("keydown", ev=>{
   }
   if (ev.target.matches("input,textarea,select") || ev.ctrlKey || ev.metaKey || ev.altKey) return;
   if (ev.key==="/") {ev.preventDefault();$("searchInput").focus();}
-  if (["ArrowLeft","ArrowRight"].includes(ev.key)) {
+  if (/^Arrow/.test(ev.key)) {
     const nodes = [...document.querySelectorAll(".graph-node")];
     const i = nodes.indexOf(document.activeElement);
-    const next = i<0 ? 0 : i+(ev.key==="ArrowRight"?1:-1);
+    if (i<0 && /Up|Down/.test(ev.key)) return; // scrolls
+    const next = i<0 ? 0 : i+(/Right|Down/.test(ev.key)?1:-1);
     if(nodes[next]) {ev.preventDefault();nodes[next].focus();}
   }
 });
@@ -2111,17 +2134,22 @@ if (location.hash === '#workspace') {
   window.addEventListener('message', e=>{
     if(e.source!==parent || !e.data?.pipeline)return;
     state.data=e.data.pipeline;
-    state.activeFeatureId=state.data.features[0].id;
+    // The same project may be sent again after its file changed: keep the place if it still exists.
+    const feature=state.data.features.find(f=>f.id===state.activeFeatureId)||state.data.features[0];
+    if(feature.id!==state.activeFeatureId||!feature.paths[state.activePathIndex]&&state.activePathIndex!==-1)state.activePathIndex=0;
+    state.activeFeatureId=feature.id;
+    if(!state.data.nodes[state.selectedNodeId])state.selectedNodeId=state.editingNoteId=null;
     renderAll();
     document.body.style.visibility='visible';
   });
   parent.postMessage('pipeline-ready','*');
 } else renderAll();
-let lastWidth = $("canvasWrap").clientWidth;
+const paneSize = () => $("canvasWrap").clientWidth + "x" + $("canvasWrap").clientHeight + isTall();
+let lastSize = paneSize();
 new ResizeObserver(()=>{
-  const width = $("canvasWrap").clientWidth;
-  if (width!==lastWidth) {
-    lastWidth = width;
+  const size = paneSize();
+  if (size!==lastSize) {
+    lastSize = size;
     const id = document.activeElement.dataset.nodeId;
     renderCanvas();
     if(id) [...document.querySelectorAll(".graph-node")].find(n=>n.dataset.nodeId===id)?.focus();
