@@ -1,0 +1,19 @@
+{
+  "name": "naranui",
+  "version": "0.1.6",
+  "private": true,
+  "main": "workspace/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node tests/bridge.cjs && node tests/delivery.cjs && node tests/submit.cjs && node tests/typing.cjs && node tests/close.cjs && node tests/alerts.cjs && node tests/tabs.cjs && node tests/workspace.cjs"
+  },
+  "dependencies": {
+    "@lydell/node-pty": "1.2.0-beta.19",
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/xterm": "6.0.0",
+    "electron": "45.8.2"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1"
+  }
+}

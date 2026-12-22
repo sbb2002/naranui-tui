@@ -1,0 +1,43 @@
+const net=require('node:net')
+function request(action,args){
+  const {NARANUI_PIPE:path,NARANUI_ID:id,NARANUI_KEY:key}=process.env
+  return new Promise((resolve,reject)=>{
+    if(!path||!key)return reject(Error('Run inside a NARANUI terminal'))
+    const socket=net.connect(path)
+    let data=''
+    socket.setEncoding('utf8')
+    socket.setTimeout(10000,()=>socket.destroy(Error('NARANUI timeout')))
+    socket.on('error',reject)
+    socket.on('connect',()=>socket.write(JSON.stringify({id,key,action,args})+'\n'))
+    socket.on('data',chunk=>{data+=chunk})
+    socket.on('end',()=>{
+      try{
+        const result=JSON.parse(data)
+        if(result.error)reject(Error(result.error))
+        else resolve(result)
+      }catch(e){reject(e)}
+    })
+  })
+}
+async function main([action,...args]){
+  if(!['ls','send','inbox','wait','status','name'].includes(action)){
+    console.log('nara ls | send n2 "message" | send n2 --file PATH | send n2 - (UTF-8 stdin) | inbox [--all] | wait [seconds] | status idle|running|done|needs|error|auto | name LABEL|auto')
+    return
+  }
+  if(action==='send'&&args[1]==='-')args[1]=require('node:fs').readFileSync(0,'utf8').trimEnd()
+  else if(action==='send'&&args[1]==='--file'){
+    if(!args[2])throw Error('Expected a UTF-8 file path')
+    args=[args[0],require('node:fs').readFileSync(args[2],'utf8').replace(/^\uFEFF/,'').trimEnd()]
+  }
+  if(action==='wait'){
+    const until=Date.now()+1000*Math.min(300,Math.max(1,Number(args[0])||30))
+    do{
+      const response=await request('inbox',[])
+      if(response.messages.length){console.log(JSON.stringify(response));return}
+      await new Promise(done=>setTimeout(done,600))
+    }while(Date.now()<until)
+    console.log('{"messages":[]}')
+  }else console.log(JSON.stringify(await request(action,args)))
+}
+if(require.main===module)main(process.argv.slice(2)).catch(err=>{console.error(err.message);process.exitCode=1})
+module.exports=request

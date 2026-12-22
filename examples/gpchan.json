@@ -1,0 +1,235 @@
+{
+  "name": "GPCHAN Records",
+  "baseline": "a10ec05",
+  "features": [
+    {
+      "id": "F-001",
+      "name": "노래 생성",
+      "question": "웹과 CLI가 새 곡을 만들 때 가사와 GPU는 어떻게 정할까?",
+      "paths": [
+        {
+          "label": "웹 · 로컬",
+          "steps": [
+            "submit",
+            "accept",
+            "worker",
+            "lock",
+            "dispatch",
+            "select",
+            "local",
+            "lyrics",
+            "compose",
+            "synth",
+            "store",
+            "collect"
+          ]
+        },
+        {
+          "label": "웹 · 대여",
+          "steps": [
+            "submit",
+            "accept",
+            "worker",
+            "lock",
+            "dispatch",
+            "select",
+            "lyrics",
+            "compose",
+            "synth",
+            "receive",
+            "collect"
+          ]
+        },
+        {
+          "label": "CLI · 로컬",
+          "steps": [
+            "launch",
+            "lock",
+            "dispatch",
+            "select",
+            "local",
+            "agent",
+            "compose",
+            "synth",
+            "store",
+            "verify",
+            "collect"
+          ]
+        },
+        {
+          "label": "CLI · 대여",
+          "steps": [
+            "launch",
+            "lock",
+            "dispatch",
+            "select",
+            "agent",
+            "compose",
+            "synth",
+            "receive",
+            "verify",
+            "collect"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "F-002",
+      "name": "중복 실행 방지",
+      "question": "브라우저와 CLI에서 동시에 요청하면 어디에서 거절될까?",
+      "paths": [
+        {
+          "label": "브라우저",
+          "steps": [
+            "submit",
+            "accept",
+            "worker",
+            "lock",
+            "dispatch"
+          ]
+        },
+        {
+          "label": "CLI",
+          "steps": [
+            "launch",
+            "lock",
+            "dispatch"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "F-003",
+      "name": "결과 보관 및 재생",
+      "question": "로컬 저장과 원격 회수의 근거가 어떻게 다를까?",
+      "paths": [
+        {
+          "label": "로컬",
+          "steps": [
+            "store",
+            "library",
+            "player"
+          ]
+        },
+        {
+          "label": "대여",
+          "steps": [
+            "receive",
+            "library",
+            "player"
+          ]
+        }
+      ]
+    }
+  ],
+  "nodes": {
+    "submit": [
+      "생성 버튼",
+      "web/app.js",
+      "~$('#create').onsubmit=",
+      "폼 입력을 모아 생성 요청을 보낸다."
+    ],
+    "accept": [
+      "요청 수락",
+      "webstudio.py",
+      "Handler.do_POST",
+      "웹에서 접근 거절은 403, 잘못된 입력은 400, 같은 서버가 이미 작업 중이면 409다. 수락 후 작업 스레드를 시작한다."
+    ],
+    "worker": [
+      "작업 스레드",
+      "webstudio.py",
+      "work",
+      "실행기 프로세스를 시작하고 진행 상태를 읽는다."
+    ],
+    "launch": [
+      "CLI 실행",
+      "records.py",
+      "launch",
+      "터미널에서 생성 실행기를 시작하고 결과를 확인한다."
+    ],
+    "lock": [
+      "프로세스 잠금",
+      "rental.py",
+      "~with (ROOT/\"runs\"/\"gpu.lock\").open",
+      "같은 gpu.lock을 쓰는 프로세스끼리 동시 진입을 막는다. 충돌하면 웹은 일반 중단 메시지, CLI는 GPU busy를 표시한다. 완료 뒤 재전송은 별개다."
+    ],
+    "dispatch": [
+      "실행기",
+      "rental.py",
+      "main",
+      "요청 종류에 따라 새 작업 또는 재개를 준비하고 실행 환경을 선택한다. fetch는 GPU 선택을 건너뛴다."
+    ],
+    "select": [
+      "GPU 선택",
+      "local_gpu.py",
+      "use_local",
+      "새 요청은 설정과 접속 파일에 따라 분기한다. 재개는 실행 ID의 접두사를 우선한다."
+    ],
+    "local": [
+      "로컬 작업",
+      "local_gpu.py",
+      "generate",
+      "작업별 폴더에서 가이드와 음원을 단계별로 생성하고 실행 기록을 남긴다."
+    ],
+    "synth": [
+      "음원 합성",
+      "sing.py",
+      "~result = generate_music(",
+      "음악 모델을 호출한다. 대여 실행의 source-*.tar.gz는 업로드용 묶음이다. 원격에서 풀린 코드와의 일치는 미검증이다."
+    ],
+    "store": [
+      "로컬 해시 목록",
+      "local_gpu.py",
+      "store_manifest",
+      "로컬에 있는 파일의 해시를 기록한다. 원격과 대조한 것은 아니다. 웹 진행 문구는 양쪽 모두 ‘로컬 저장 확인 완료’다."
+    ],
+    "receive": [
+      "원격 파일 회수",
+      "rental.py",
+      "receive",
+      "원격 해시와 대조한 뒤 확인한 파일을 저장한다. 웹 진행 문구는 양쪽 모두 ‘로컬 저장 확인 완료’다."
+    ],
+    "collect": [
+      "감상용 사본",
+      "webstudio.py",
+      "collect",
+      "검증 목록을 바탕으로 감상용 폴더에 음원과 가사를 복사한다."
+    ],
+    "library": [
+      "보관함 조회",
+      "webstudio.py",
+      "library",
+      "실행 폴더와 검증 목록에서 재생할 파일을 찾는다. 감상용 사본 폴더를 읽는 것은 아니다."
+    ],
+    "player": [
+      "곡 선택",
+      "web/app.js",
+      "~function choose(t){",
+      "사용자가 선택한 작업의 곡 정보와 버전을 표시한다."
+    ],
+    "lyrics": [
+      "웹 가사 준비",
+      "write_song.py",
+      "~song,brief=direct(request,ask)",
+      "주제·자동·수동 요청에 따라 가사를 준비한다."
+    ],
+    "agent": [
+      "제출 가사 사용",
+      "compose.py",
+      "~song=request[\"agent_song\"]",
+      "CLI에서 제출한 곡을 가져와 가사를 다시 쓰지 않고 편곡한다."
+    ],
+    "compose": [
+      "편곡과 가이드",
+      "compose.py",
+      "save",
+      "arrange로 마디별 코드를 정하고 곡과 계획, MIDI와 WAV 가이드를 저장한다."
+    ],
+    "verify": [
+      "CLI 검증",
+      "records.py",
+      "verify",
+      "현재 파일과 verified.json을 대조한다. 제출 가사가 있으면 계획과 비교한다. export가 켜지고 곡과 계획이 목록에 있어야 사본을 만든다."
+    ]
+  }
+}

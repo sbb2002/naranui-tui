@@ -1,0 +1,135 @@
+{
+  "name": "NARANUI",
+  "baseline": "",
+  "features": [
+    {
+      "id": "F-001",
+      "name": "터미널 상태",
+      "question": "실행 중인 에이전트와 작업 상태를 어떻게 구분할까?",
+      "paths": [
+        {
+          "label": "자동 감지",
+          "steps": [
+            "shell",
+            "scan",
+            "process",
+            "prompt",
+            "paint"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "F-002",
+      "name": "에이전트 통신",
+      "question": "메시지는 언제 상대 터미널에 들어갈까?",
+      "paths": [
+        {
+          "label": "A2A 켜짐",
+          "steps": [
+            "request",
+            "deliver",
+            "frame",
+            "flush"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "F-003",
+      "name": "설계도",
+      "question": "프로젝트를 열 때 어떤 설계도를 보여 줄까?",
+      "paths": [
+        {
+          "label": "프로젝트 열기",
+          "steps": [
+            "project",
+            "load",
+            "toggle",
+            "layout"
+          ]
+        }
+      ]
+    }
+  ],
+  "nodes": {
+    "shell": [
+      "셸 시작",
+      "workspace/main.cjs",
+      "~const proc=pty.spawn",
+      "프로젝트 폴더에 탭별 PowerShell을 연다."
+    ],
+    "scan": [
+      "프로세스 조회",
+      "workspace/bridge/broker.cjs",
+      "~async identify()",
+      "터미널이 준비된 뒤 셸 PID를 읽는다."
+    ],
+    "process": [
+      "에이전트 식별",
+      "workspace/bridge/agents.py",
+      "identify",
+      "셸의 자손 중 지원하는 실행 파일을 찾는다."
+    ],
+    "prompt": [
+      "작업 상태 판정",
+      "workspace/workspace.js",
+      "~function inspectPrompt",
+      "프롬프트와 승인 요청, 실행 신호를 구분한다."
+    ],
+    "paint": [
+      "탭 표시",
+      "workspace/workspace.js",
+      "~function paintStatus",
+      "이름과 상태, 대기 중인 메시지 수를 표시한다."
+    ],
+    "request": [
+      "명령 전송",
+      "workspace/bridge/client.cjs",
+      "~function request",
+      "탭의 로컬 파이프로 요청을 전송한다."
+    ],
+    "deliver": [
+      "수신자 확인",
+      "workspace/bridge/broker.cjs",
+      "~async deliver(",
+      "대상 세션과 본문을 검사한다."
+    ],
+    "frame": [
+      "프레임 검증",
+      "workspace/bridge/frame.py",
+      "pack",
+      "기존 프레임은 검증하고 일반 문장은 한 번 포장한다."
+    ],
+    "flush": [
+      "터미널 전달",
+      "workspace/bridge/broker.cjs",
+      "~async flush(",
+      "입력을 받을 수 있는 에이전트인지 다시 확인한다."
+    ],
+    "project": [
+      "프로젝트 확인",
+      "workspace/main.cjs",
+      "~ipcMain.handle('project'",
+      "시작 폴더나 직접 선택한 폴더를 사용한다."
+    ],
+    "load": [
+      "설계도 검사",
+      "workspace/project.cjs",
+      "~function project(root)",
+      "확정된 설계도 파일의 노드와 경로를 확인한다."
+    ],
+    "toggle": [
+      "표시 결정",
+      "workspace/workspace.js",
+      "~function toggle()",
+      "설계도가 있으면 그림을, 없으면 안내를 보여 준다."
+    ],
+    "layout": [
+      "창 배치",
+      "workspace/workspace.js",
+      "~function layout(",
+      "분할 비율에 맞게 터미널과 그래픽 창의 크기를 조절한다."
+    ]
+  }
+}

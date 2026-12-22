@@ -1,0 +1,200 @@
+{
+  "name": "NARANUI",
+  "baseline": "",
+  "features": [
+    {
+      "id": "F-001",
+      "name": "터미널 상태",
+      "question": "실행 중인 에이전트와 작업 상태를 어떻게 구분할까?",
+      "paths": [
+        {
+          "label": "자동 감지",
+          "steps": [
+            "shell",
+            "scan",
+            "process",
+            "prompt",
+            "paint"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "F-002",
+      "name": "에이전트 통신",
+      "question": "메시지는 언제 상대 터미널에 들어갈까?",
+      "paths": [
+        {
+          "label": "A2A 켜짐",
+          "steps": [
+            "request",
+            "deliver",
+            "frame",
+            "flush"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "F-003",
+      "name": "설계도",
+      "question": "프로젝트를 열 때 어떤 설계도를 보여 줄까?",
+      "paths": [
+        {
+          "label": "프로젝트 열기",
+          "steps": [
+            "project",
+            "load",
+            "toggle",
+            "layout"
+          ]
+        }
+      ]
+    }
+  ],
+  "nodes": {
+    "shell": {
+      "id": "shell",
+      "name": "셸 시작",
+      "file": "workspace/main.cjs",
+      "anchor": "~const proc=pty.spawn",
+      "note": "프로젝트 폴더에 탭별 PowerShell을 연다.",
+      "kind": "문자열",
+      "start": 60,
+      "end": 65,
+      "digest": "88e916282db8edc366a9dd2e556dff0403fd0fce05cad90d52f069e24e77f922"
+    },
+    "scan": {
+      "id": "scan",
+      "name": "프로세스 조회",
+      "file": "workspace/bridge/broker.cjs",
+      "anchor": "~async identify()",
+      "note": "터미널이 준비된 뒤 셸 PID를 읽는다.",
+      "kind": "문자열",
+      "start": 30,
+      "end": 35,
+      "digest": "de7f27ec4e207fd9bbce991b6727fc13ec4a2b079d43b89081a1a2320f355441"
+    },
+    "process": {
+      "id": "process",
+      "name": "에이전트 식별",
+      "file": "workspace/bridge/agents.py",
+      "anchor": "identify",
+      "note": "셸의 자손 중 지원하는 실행 파일을 찾는다.",
+      "kind": "AST",
+      "start": 36,
+      "end": 49,
+      "digest": "29ff427ca31cc53cf77af16307e81c214ba041235ade27b8c6afdcc2341074b5"
+    },
+    "prompt": {
+      "id": "prompt",
+      "name": "작업 상태 판정",
+      "file": "workspace/workspace.js",
+      "anchor": "~function inspectPrompt",
+      "note": "프롬프트와 승인 요청, 실행 신호를 구분한다.",
+      "kind": "문자열",
+      "start": 99,
+      "end": 104,
+      "digest": "d8402c19b045989606ca61ecefe1c6fbdf48b5b5523d6b83f57f8e613f951561"
+    },
+    "paint": {
+      "id": "paint",
+      "name": "탭 표시",
+      "file": "workspace/workspace.js",
+      "anchor": "~function paintStatus",
+      "note": "이름과 상태, 대기 중인 메시지 수를 표시한다.",
+      "kind": "문자열",
+      "start": 34,
+      "end": 39,
+      "digest": "1bb0b0e697c6df694d8449b7a216f840f58b421ce51c4960cdeeed68bd379863"
+    },
+    "request": {
+      "id": "request",
+      "name": "명령 전송",
+      "file": "workspace/bridge/client.cjs",
+      "anchor": "~function request",
+      "note": "탭의 로컬 파이프로 요청을 전송한다.",
+      "kind": "문자열",
+      "start": 1,
+      "end": 5,
+      "digest": "ef65b2de0af23d022bb0a0a0b6be8ac2ca5a06c1cee92fa7c99917330f441bc1"
+    },
+    "deliver": {
+      "id": "deliver",
+      "name": "수신자 확인",
+      "file": "workspace/bridge/broker.cjs",
+      "anchor": "~async deliver(",
+      "note": "대상 세션과 본문을 검사한다.",
+      "kind": "문자열",
+      "start": 144,
+      "end": 149,
+      "digest": "b4410960c6bf0cd82f85ae5167973a0d16cd5b18ebb225e2417dd3a44676bc2f"
+    },
+    "frame": {
+      "id": "frame",
+      "name": "프레임 검증",
+      "file": "workspace/bridge/frame.py",
+      "anchor": "pack",
+      "note": "기존 프레임은 검증하고 일반 문장은 한 번 포장한다.",
+      "kind": "AST",
+      "start": 10,
+      "end": 21,
+      "digest": "7430b6cc12654fccb69707914e2abf1eac85a46d5a69d070f96428ab7032f9c5"
+    },
+    "flush": {
+      "id": "flush",
+      "name": "터미널 전달",
+      "file": "workspace/bridge/broker.cjs",
+      "anchor": "~async flush(",
+      "note": "입력을 받을 수 있는 에이전트인지 다시 확인한다.",
+      "kind": "문자열",
+      "start": 48,
+      "end": 53,
+      "digest": "b4f85300b089dbec1bdb94934781b587b61d7030a45eeb975728cb1a7a2c0d37"
+    },
+    "project": {
+      "id": "project",
+      "name": "프로젝트 확인",
+      "file": "workspace/main.cjs",
+      "anchor": "~ipcMain.handle('project'",
+      "note": "시작 폴더나 직접 선택한 폴더를 사용한다.",
+      "kind": "문자열",
+      "start": 6,
+      "end": 11,
+      "digest": "dcb37cb3b22c1353725be1c9f27f03a1155ed010f0b9b9c42b91800c2e93bfd0"
+    },
+    "load": {
+      "id": "load",
+      "name": "설계도 검사",
+      "file": "workspace/project.cjs",
+      "anchor": "~function project(root)",
+      "note": "확정된 설계도 파일의 노드와 경로를 확인한다.",
+      "kind": "문자열",
+      "start": 3,
+      "end": 8,
+      "digest": "e3083d29d634fd2f21f95c1473bb62b5ad8a4022de7942535c8eaedfe2551f3d"
+    },
+    "toggle": {
+      "id": "toggle",
+      "name": "표시 결정",
+      "file": "workspace/workspace.js",
+      "anchor": "~function toggle()",
+      "note": "설계도가 있으면 그림을, 없으면 안내를 보여 준다.",
+      "kind": "문자열",
+      "start": 256,
+      "end": 261,
+      "digest": "35f1d3a215a950699b61484bdd0e0506d4466aa764d9ccd793e2b839d975a47c"
+    },
+    "layout": {
+      "id": "layout",
+      "name": "창 배치",
+      "file": "workspace/workspace.js",
+      "anchor": "~function layout(",
+      "note": "분할 비율에 맞게 터미널과 그래픽 창의 크기를 조절한다.",
+      "kind": "문자열",
+      "start": 347,
+      "end": 352,
+      "digest": "e570ea173f96e929ba723102dc57b975373cf3af20d6e010e974f1ab0be44a0f"
+    }
+  }
+}

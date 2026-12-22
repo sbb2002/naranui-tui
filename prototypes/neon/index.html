@@ -1,0 +1,2132 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NARANUI · 나란히 — 아키텍처 Pane 프로토타입 (Neon)</title>
+<style>
+  :root {
+    --bg: #f4f3ef;
+    --surface: #ffffff;
+    --surface-2: #faf9f6;
+    --surface-3: #efede7;
+    --ink: #17191e;
+    --ink-2: #4a505c;
+    --ink-3: #727988;
+    --border: #dcd9d0;
+    --border-strong: #beb9ab;
+
+    /* Epistemic palette: Observed (solid cobalt) vs Curated Hypothesis (dashed amber) */
+    --observed: #1d4ed8;
+    --observed-bg: #eff4ff;
+    --observed-border: #93b4fd;
+
+    --curated: #b45309;
+    --curated-bg: #fffbeb;
+    --curated-border: #f2c078;
+
+    --note: #0f766e;
+    --note-bg: #eefcf9;
+    --note-border: #7fd4c9;
+
+    --path-0: #0f766e;
+    --path-1: #6d28d9;
+    --path-shared: #334155;
+
+    --danger: #b91c1c;
+    --danger-bg: #fef2f2;
+
+    --radius: 10px;
+    --radius-sm: 6px;
+    --shadow-sm: 0 1px 2px rgba(23, 25, 30, 0.05);
+    --shadow-md: 0 6px 18px rgba(23, 25, 30, 0.08);
+    --font-sans: "Pretendard", "SUIT", "Malgun Gothic", "Apple SD Gothic Neo", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: "Cascadia Code", "JetBrains Mono", "Consolas", "D2Coding", ui-monospace, monospace;
+  }
+
+  [data-theme="dark"] {
+    --bg: #111318;
+    --surface: #181b22;
+    --surface-2: #1e222b;
+    --surface-3: #262b36;
+    --ink: #eceff4;
+    --ink-2: #b4bccb;
+    --ink-3: #828b9c;
+    --border: #2c3240;
+    --border-strong: #40485c;
+
+    --observed: #60a5fa;
+    --observed-bg: rgba(59, 130, 246, 0.14);
+    --observed-border: rgba(96, 165, 250, 0.45);
+
+    --curated: #f59e0b;
+    --curated-bg: rgba(245, 158, 11, 0.13);
+    --curated-border: rgba(245, 158, 11, 0.45);
+
+    --note: #2dd4bf;
+    --note-bg: rgba(45, 212, 191, 0.12);
+    --note-border: rgba(45, 212, 191, 0.4);
+
+    --path-0: #2dd4bf;
+    --path-1: #a78bfa;
+    --path-shared: #94a3b8;
+
+    --danger: #f87171;
+    --danger-bg: rgba(248, 113, 113, 0.14);
+    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+    --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 13.5px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button, input, textarea, select {
+    font-family: inherit;
+    font-size: inherit;
+    color: inherit;
+  }
+
+  .app {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* Top bar */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+
+  .brand-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 7px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-size: 15px;
+  }
+  .brand-sub {
+    font-weight: 500;
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--ink-2);
+    white-space: nowrap;
+  }
+  .pill.observed {
+    border-color: var(--observed-border);
+    background: var(--observed-bg);
+    color: var(--observed);
+  }
+  .pill.curated {
+    border-style: dashed;
+    border-color: var(--curated-border);
+    background: var(--curated-bg);
+    color: var(--curated);
+  }
+  .pill.note {
+    border-color: var(--note-border);
+    background: var(--note-bg);
+    color: var(--note);
+  }
+
+  .top-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .search-input {
+    width: 210px;
+    padding: 5px 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    font-size: 12.5px;
+    outline: none;
+  }
+  .search-input:focus {
+    border-color: var(--observed);
+    background: var(--surface);
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .btn:hover { background: var(--surface-3); border-color: var(--border-strong); }
+  .btn.primary {
+    background: var(--observed);
+    border-color: var(--observed);
+    color: #fff;
+  }
+  .btn.primary:hover { filter: brightness(1.06); }
+  .btn.danger {
+    color: var(--danger);
+    border-color: transparent;
+    background: transparent;
+  }
+  .btn.danger:hover { background: var(--danger-bg); }
+
+  /* 3-column workspace */
+  .workspace {
+    display: grid;
+    grid-template-columns: 270px minmax(0, 1fr) 370px;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  @media (max-width: 1120px) {
+    .workspace {
+      grid-template-columns: 230px minmax(0, 1fr) 320px;
+    }
+  }
+  @media (max-width: 880px) {
+    .app { height: auto; overflow: visible; }
+    .workspace {
+      grid-template-columns: 1fr;
+      overflow: visible;
+    }
+  }
+
+  .pane {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+  }
+  .pane:last-child { border-right: none; }
+
+  .pane-header {
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-2);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .pane-title {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--ink-2);
+    text-transform: uppercase;
+  }
+  .pane-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px;
+  }
+
+  /* Left Pane: Features & All Blocks */
+  .section-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink-3);
+    margin: 4px 0 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .feature-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .feature-card {
+    text-align: left;
+    width: 100%;
+    padding: 10px 11px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    cursor: pointer;
+    transition: border-color 0.14s, background 0.14s, box-shadow 0.14s;
+  }
+  .feature-card:hover {
+    border-color: var(--border-strong);
+    background: var(--surface-2);
+  }
+  .feature-card.active {
+    border-color: var(--observed);
+    background: var(--observed-bg);
+    box-shadow: var(--shadow-sm);
+  }
+  .feature-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 4px;
+  }
+  .feature-id {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--observed);
+  }
+  .feature-name {
+    font-weight: 700;
+    font-size: 13.5px;
+    color: var(--ink);
+  }
+  .feature-q {
+    font-size: 12px;
+    color: var(--ink-2);
+    line-height: 1.4;
+  }
+  .feature-paths-mini {
+    display: flex;
+    gap: 5px;
+    margin-top: 7px;
+    flex-wrap: wrap;
+  }
+  .mini-tag {
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 4px;
+    border: 1px dashed var(--curated-border);
+    background: var(--curated-bg);
+    color: var(--curated);
+  }
+
+  .node-index-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .node-index-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    width: 100%;
+    padding: 6px 8px;
+    border-radius: var(--radius-sm);
+    border: 1px solid transparent;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    font-size: 12.5px;
+  }
+  .node-index-item:hover { background: var(--surface-2); border-color: var(--border); }
+  .node-index-item.active {
+    background: var(--observed-bg);
+    border-color: var(--observed-border);
+    font-weight: 600;
+  }
+  .node-index-item.dimmed { opacity: 0.42; }
+  .node-index-left {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .node-index-file {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--ink-3);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .node-index-badges {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .kind-chip {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 4px;
+    border: 1px solid var(--observed-border);
+    color: var(--observed);
+    background: var(--observed-bg);
+  }
+  .note-dot {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: var(--note-bg);
+    border: 1px solid var(--note-border);
+    color: var(--note);
+  }
+
+  /* Center Pane: Canvas */
+  .center-pane {
+    background: var(--bg);
+  }
+  .canvas-toolbar {
+    padding: 10px 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .canvas-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .canvas-question {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .path-filter-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .filter-chip.active {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--surface);
+  }
+  .swatch {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  .legend-bar {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding: 7px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    font-size: 11.5px;
+    color: var(--ink-2);
+  }
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .legend-solid {
+    width: 18px;
+    height: 11px;
+    border-radius: 3px;
+    border: 2px solid var(--observed);
+    background: var(--observed-bg);
+  }
+  .legend-dashed {
+    width: 24px;
+    height: 0;
+    border-top: 2px dashed var(--curated);
+  }
+  .legend-note {
+    width: 12px;
+    height: 12px;
+    border-radius: 999px;
+    border: 1.5px solid var(--note);
+    background: var(--note-bg);
+  }
+
+  .canvas-stage-wrap {
+    flex: 1;
+    overflow: auto;
+    position: relative;
+    background-image: radial-gradient(var(--border) 1px, transparent 1px);
+    background-size: 20px 20px;
+    padding: 20px;
+  }
+
+  .graph-stage {
+    position: relative;
+    min-height: 360px;
+    margin: 0 auto;
+  }
+
+  .graph-svg {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: visible;
+  }
+
+  .lane-band {
+    position: absolute;
+    left: 0;
+    right: 0;
+    border-radius: var(--radius);
+    border: 1px dashed var(--border);
+    background: rgba(128, 128, 128, 0.03);
+    pointer-events: none;
+  }
+  .lane-label {
+    position: absolute;
+    left: 10px;
+    top: 6px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    color: var(--ink-3);
+    background: var(--bg);
+    padding: 1px 6px;
+    border-radius: 4px;
+  }
+
+  .graph-node {
+    position: absolute;
+    width: 178px;
+    padding: 9px 10px;
+    border-radius: var(--radius);
+    border: 2px solid var(--observed-border);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    text-align: left;
+    cursor: pointer;
+    transition: transform 0.12s, box-shadow 0.12s, border-color 0.12s, opacity 0.15s;
+  }
+  .graph-node:hover, .graph-node:focus-visible {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+    border-color: var(--observed);
+    outline: none;
+  }
+  .graph-node.selected {
+    border-color: var(--observed);
+    background: var(--observed-bg);
+    box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.18), var(--shadow-md);
+  }
+  .graph-node.dimmed {
+    opacity: 0.32;
+  }
+  .graph-node-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    margin-bottom: 4px;
+  }
+  .graph-node-id {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--ink-3);
+  }
+  .graph-node-name {
+    font-weight: 700;
+    font-size: 13px;
+    color: var(--ink);
+    margin-bottom: 3px;
+  }
+  .graph-node-file {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--ink-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .graph-node-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    margin-top: 6px;
+    padding-top: 5px;
+    border-top: 1px solid var(--border);
+    font-size: 10.5px;
+    color: var(--ink-3);
+  }
+  .path-dots {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+  }
+
+  /* Bottom hover/focus status bar */
+  .hover-bar {
+    padding: 9px 16px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 12px;
+    min-height: 38px;
+  }
+  .hover-summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .hover-text {
+    color: var(--ink-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .kbd-hint {
+    font-size: 11px;
+    color: var(--ink-3);
+    white-space: nowrap;
+  }
+
+  /* Right Pane: Inspector */
+  .inspector-head {
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .inspector-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .inspector-name {
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .inspector-sub {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--ink-2);
+    word-break: break-all;
+  }
+
+  .card {
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    padding: 11px 12px;
+    margin-bottom: 12px;
+  }
+  .card.observed-card {
+    border-left: 4px solid var(--observed);
+  }
+  .card.curated-card {
+    border-style: dashed;
+    border-left: 4px solid var(--curated);
+    background: var(--curated-bg);
+  }
+  .card.note-card {
+    border-left: 4px solid var(--note);
+  }
+
+  .card-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 11.5px;
+    font-weight: 800;
+    margin-bottom: 8px;
+  }
+  .card.observed-card .card-title { color: var(--observed); }
+  .card.curated-card .card-title { color: var(--curated); }
+  .card.note-card .card-title { color: var(--note); }
+
+  .kv-grid {
+    display: grid;
+    grid-template-columns: 74px minmax(0, 1fr);
+    gap: 5px 8px;
+    font-size: 12px;
+  }
+  .kv-key {
+    color: var(--ink-3);
+    font-weight: 600;
+  }
+  .kv-val {
+    color: var(--ink);
+    word-break: break-all;
+  }
+  .mono {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+  }
+
+  .caveat-box {
+    margin-top: 9px;
+    padding: 7px 9px;
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    font-size: 11.5px;
+    color: var(--ink-2);
+  }
+
+  .curated-note-text {
+    font-size: 12.5px;
+    color: var(--ink);
+    margin: 0 0 9px;
+  }
+
+  .ref-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .ref-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 7px 8px;
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    border: 1px dashed var(--curated-border);
+  }
+  .ref-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .ref-nav {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+    font-size: 11px;
+    color: var(--ink-2);
+  }
+  .step-btn {
+    padding: 2px 6px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .step-btn:hover { border-color: var(--observed); color: var(--observed); }
+
+  /* Notes UI */
+  .note-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .note-item {
+    padding: 8px 9px;
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  .note-item.resolved {
+    opacity: 0.72;
+  }
+  .note-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 5px;
+    font-size: 11px;
+  }
+  .note-author {
+    font-weight: 700;
+    color: var(--note);
+  }
+  .note-body {
+    font-size: 12.5px;
+    color: var(--ink);
+    white-space: pre-wrap;
+    word-break: break-word;
+    margin-bottom: 6px;
+  }
+  .note-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .note-form {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+  }
+  .note-textarea {
+    width: 100%;
+    min-height: 66px;
+    resize: vertical;
+    padding: 7px 9px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    font-size: 12.5px;
+    outline: none;
+  }
+  .note-textarea:focus { border-color: var(--note); }
+  .note-form-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .note-select {
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    font-size: 12px;
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 18px;
+    right: 18px;
+    padding: 8px 13px;
+    border-radius: var(--radius-sm);
+    background: var(--ink);
+    color: var(--surface);
+    font-size: 12px;
+    font-weight: 600;
+    box-shadow: var(--shadow-md);
+    opacity: 0;
+    transform: translateY(8px);
+    pointer-events: none;
+    transition: opacity 0.16s, transform 0.16s;
+    z-index: 50;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  .empty-text {
+    font-size: 12px;
+    color: var(--ink-3);
+    margin: 4px 0 8px;
+  }
+  /* Focused explorer */
+  [hidden]{display:none!important}
+  .app{height:100dvh;overflow:hidden}
+  .workspace{grid-template-columns:minmax(0,1fr);overflow:hidden;position:relative}
+  .workspace:has(#drawer:not([hidden])){grid-template-columns:minmax(0,1fr) 365px}
+  .topbar{padding:14px 24px}
+  .feature-list{display:flex;flex-flow:row wrap;gap:4px;margin:0}
+  .feature-card,.feature-card.active{width:auto;padding:9px 14px;font-size:14px;font-weight:600;border:0;box-shadow:none;color:var(--ink-2);background:transparent}
+  .feature-card:hover{background:var(--surface-2)}
+  .feature-card.active{background:var(--note-bg);color:var(--note)}
+  .top-actions{position:relative}
+  .search-input{width:150px}
+  .tools-list,#results{position:absolute;top:calc(100% + 8px);right:0;z-index:20;border:1px solid var(--border);background:var(--surface);box-shadow:var(--shadow-md);padding:12px;border-radius:12px;max-height:60vh;overflow:auto}
+  .tools-list{display:grid;gap:8px;width:210px}
+  #results{width:min(320px,90vw)}
+  .tools-list small{color:var(--ink-2)}
+  .canvas-toolbar{padding:14px 24px}
+  .canvas-question{font-size:12px;color:var(--ink-2);font-weight:500}
+  .canvas-stage-wrap{display:flex;padding:16px;background-color:var(--bg)}
+  .graph-stage{margin:auto;flex:none;min-height:0}
+  .graph-node{display:flex;justify-content:center;align-items:center;gap:10px;border:1px solid var(--border-strong);height:58px;font-size:14px;font-weight:650;color:var(--ink)}
+  .graph-node small{font:12px var(--font-mono);color:var(--note)}
+  .graph-node i{position:absolute;right:7px;top:7px;background:var(--note);width:6px;height:6px;border-radius:50%}
+  .hover-bar{justify-content:center;min-height:54px;line-height:1.6;text-align:center;color:var(--ink-2);font-size:13px;white-space:normal}
+  #drawer{min-width:0;box-shadow:var(--shadow-md);z-index:5}
+  #drawer summary{cursor:pointer;color:var(--ink-2);font-size:13px;font-weight:600}
+  #drawer .inspector-head p{font-size:14px;line-height:1.6;margin-bottom:0}
+  #drawer details[open] summary{margin-bottom:14px}
+  @media(max-width:900px){
+    .workspace:has(#drawer:not([hidden])){grid-template-columns:minmax(0,1fr)}
+    #drawer{position:absolute;inset:0 0 0 auto;width:min(365px,100vw)}
+    .feature-list{order:3;width:100%;justify-content:center}
+    .topbar,.canvas-toolbar{padding:8px 12px}
+    .feature-card,.feature-card.active{padding:7px;font-size:13px}
+    .search-input{width:105px}
+    #projectBadge{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Top Workspace Header -->
+  <header class="topbar">
+    <div class="brand-group">
+      <div class="brand">
+        <span>NARANUI · 나란히</span>
+      </div>
+      <span id="projectBadge" class="pill"></span>
+    </div>
+    <nav class="feature-list" id="featureList" aria-label="기능"></nav>
+    <div class="top-actions">
+      <input id="searchInput" class="search-input" type="search" placeholder="블록 검색  /" aria-label="블록 검색">
+      <div id="results" hidden><div id="nodeIndexList" class="node-index-list"></div></div>
+      <details id="tools"><summary class="btn" aria-label="더 보기">•••</summary>
+        <div class="tools-list">
+          <button class="btn" onclick="$('fileInput').click()">지도 불러오기</button>
+          <input id="fileInput" type="file" accept=".json,application/json" hidden>
+          <button class="btn" id="copyNotesBtn">메모 JSON 복사</button>
+          <button class="btn" id="themeBtn"></button>
+          <small id="totalNotesBadge"></small><small id="baselineBadge"></small>
+        </div>
+      </details>
+    </div>
+  </header>
+  <main class="workspace">
+    <!-- Center Pane: Architecture / Path Canvas -->
+    <section class="pane center-pane" aria-label="경로 및 구조 캔버스">
+      <div class="canvas-toolbar">
+        <div class="canvas-title-row">
+          <div class="canvas-question" id="canvasQuestion"></div>
+          <div class="path-filter-bar" id="pathFilterBar"></div>
+        </div>
+      </div>
+
+      <div class="canvas-stage-wrap" id="canvasWrap">
+        <div class="graph-stage" id="graphStage"></div>
+      </div>
+
+      <div class="hover-bar" aria-live="polite">
+        <span id="hoverText"></span>
+      </div>
+    </section>
+    <aside class="pane" id="drawer" hidden aria-label="블록 상세">
+      <div class="pane-header"><span id="selectedIdLabel" class="mono"></span>
+        <button class="btn" id="closeDrawer" aria-label="상세 닫기">닫기 ×</button>
+      </div>
+      <div class="pane-scroll" id="inspectorBody"></div>
+    </aside>
+  </main>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+// Embedded offline sample from NARANUI/.dev/local/gpchan.json (no network required)
+const SAMPLE_DATA = {
+  "name": "GPCHAN Records",
+  "baseline": "a10ec05",
+  "features": [
+    {
+      "id": "F-001",
+      "name": "노래 생성",
+      "question": "웹과 CLI가 새 곡을 만들 때 가사와 GPU는 어떻게 정할까?",
+      "paths": [
+        {
+          "label": "웹 · 로컬",
+          "steps": [
+            "submit",
+            "accept",
+            "worker",
+            "lock",
+            "dispatch",
+            "select",
+            "local",
+            "lyrics",
+            "compose",
+            "synth",
+            "store",
+            "collect"
+          ]
+        },
+        {
+          "label": "웹 · 대여",
+          "steps": [
+            "submit",
+            "accept",
+            "worker",
+            "lock",
+            "dispatch",
+            "select",
+            "lyrics",
+            "compose",
+            "synth",
+            "receive",
+            "collect"
+          ]
+        },
+        {
+          "label": "CLI · 로컬",
+          "steps": [
+            "launch",
+            "lock",
+            "dispatch",
+            "select",
+            "local",
+            "agent",
+            "compose",
+            "synth",
+            "store",
+            "verify",
+            "collect"
+          ]
+        },
+        {
+          "label": "CLI · 대여",
+          "steps": [
+            "launch",
+            "lock",
+            "dispatch",
+            "select",
+            "agent",
+            "compose",
+            "synth",
+            "receive",
+            "verify",
+            "collect"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "F-002",
+      "name": "중복 실행 방지",
+      "question": "브라우저와 CLI에서 동시에 요청하면 어디에서 거절될까?",
+      "paths": [
+        {
+          "label": "브라우저",
+          "steps": [
+            "submit",
+            "accept",
+            "worker",
+            "lock",
+            "dispatch"
+          ]
+        },
+        {
+          "label": "CLI",
+          "steps": [
+            "launch",
+            "lock",
+            "dispatch"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "F-003",
+      "name": "결과 보관 및 재생",
+      "question": "로컬 저장과 원격 회수의 근거가 어떻게 다를까?",
+      "paths": [
+        {
+          "label": "로컬",
+          "steps": [
+            "store",
+            "library",
+            "player"
+          ]
+        },
+        {
+          "label": "대여",
+          "steps": [
+            "receive",
+            "library",
+            "player"
+          ]
+        }
+      ]
+    }
+  ],
+  "nodes": {
+    "submit": {
+      "id": "submit",
+      "name": "생성 버튼",
+      "file": "web/app.js",
+      "anchor": "~$('#create').onsubmit=",
+      "note": "폼 입력을 모아 생성 요청을 보낸다.",
+      "kind": "문자열",
+      "start": 161,
+      "end": 165,
+      "digest": "b1e64a1e306da55aabf6a266abac3b41b8662d9f01c0d88cf6af9aa2f6e9d4ed"
+    },
+    "accept": {
+      "id": "accept",
+      "name": "요청 수락",
+      "file": "webstudio.py",
+      "anchor": "Handler.do_POST",
+      "note": "웹에서 접근 거절은 403, 잘못된 입력은 400, 같은 서버가 이미 작업 중이면 409다. 수락 후 작업 스레드를 시작한다.",
+      "kind": "AST",
+      "start": 149,
+      "end": 171,
+      "digest": "5fd76006b3d827f13ada0d98cc10d45028889aa49ad7859cdaa47ea3b4b43dfc"
+    },
+    "worker": {
+      "id": "worker",
+      "name": "작업 스레드",
+      "file": "webstudio.py",
+      "anchor": "work",
+      "note": "실행기 프로세스를 시작하고 진행 상태를 읽는다.",
+      "kind": "AST",
+      "start": 76,
+      "end": 110,
+      "digest": "dd5cc7b8a20a782351ed4b7ba806e90510b3d399e8e398ae0ff16fbc477dc8ea"
+    },
+    "launch": {
+      "id": "launch",
+      "name": "CLI 실행",
+      "file": "records.py",
+      "anchor": "launch",
+      "note": "터미널에서 생성 실행기를 시작하고 결과를 확인한다.",
+      "kind": "AST",
+      "start": 48,
+      "end": 70,
+      "digest": "5a320de60aefce118f48afc0cb4f558294508b0f8fa6e3087ed0cbdc1e2e0b78"
+    },
+    "lock": {
+      "id": "lock",
+      "name": "프로세스 잠금",
+      "file": "rental.py",
+      "anchor": "~with (ROOT/\"runs\"/\"gpu.lock\").open",
+      "note": "같은 gpu.lock을 쓰는 프로세스끼리 동시 진입을 막는다. 충돌하면 웹은 일반 중단 메시지, CLI는 GPU busy를 표시한다. 완료 뒤 재전송은 별개다.",
+      "kind": "문자열",
+      "start": 180,
+      "end": 185,
+      "digest": "a3819a826b48d13a2b8ba894faf26c8dca77b666456ebdfa001c26d6edaae23b"
+    },
+    "dispatch": {
+      "id": "dispatch",
+      "name": "실행기",
+      "file": "rental.py",
+      "anchor": "main",
+      "note": "요청 종류에 따라 새 작업 또는 재개를 준비하고 실행 환경을 선택한다. fetch는 GPU 선택을 건너뛴다.",
+      "kind": "AST",
+      "start": 85,
+      "end": 178,
+      "digest": "7b22ca338cbdfed40d6dea5ed64738faa9256a08493e921459afb301cba3e6a0"
+    },
+    "select": {
+      "id": "select",
+      "name": "GPU 선택",
+      "file": "local_gpu.py",
+      "anchor": "use_local",
+      "note": "새 요청은 설정과 접속 파일에 따라 분기한다. 재개는 실행 ID의 접두사를 우선한다.",
+      "kind": "AST",
+      "start": 18,
+      "end": 24,
+      "digest": "7732ec2e57c61a5327c87d896cafdff8b19f02e1a0ca280f5e848370bad81f53"
+    },
+    "local": {
+      "id": "local",
+      "name": "로컬 작업",
+      "file": "local_gpu.py",
+      "anchor": "generate",
+      "note": "작업별 폴더에서 가이드와 음원을 단계별로 생성하고 실행 기록을 남긴다.",
+      "kind": "AST",
+      "start": 43,
+      "end": 75,
+      "digest": "9b582e0bc8fda428c3fc61066ca2a297834c82abc60f1e852ced94357fa73094"
+    },
+    "synth": {
+      "id": "synth",
+      "name": "음원 합성",
+      "file": "sing.py",
+      "anchor": "~result = generate_music(",
+      "note": "음악 모델을 호출한다. 대여 실행의 source-*.tar.gz는 업로드용 묶음이다. 원격에서 풀린 코드와의 일치는 미검증이다.",
+      "kind": "문자열",
+      "start": 63,
+      "end": 68,
+      "digest": "d8e2e9f7ba97da10d5e27af1626bd8f34bf94fe9ce172971c5e36682b6b79cea"
+    },
+    "store": {
+      "id": "store",
+      "name": "로컬 해시 목록",
+      "file": "local_gpu.py",
+      "anchor": "store_manifest",
+      "note": "로컬에 있는 파일의 해시를 기록한다. 원격과 대조한 것은 아니다. 웹 진행 문구는 양쪽 모두 ‘로컬 저장 확인 완료’다.",
+      "kind": "AST",
+      "start": 34,
+      "end": 41,
+      "digest": "a797c4501322c2688cc663cce75f8a168e23f91b4c84c5bb4dc3561cc4375b17"
+    },
+    "receive": {
+      "id": "receive",
+      "name": "원격 파일 회수",
+      "file": "rental.py",
+      "anchor": "receive",
+      "note": "원격 해시와 대조한 뒤 확인한 파일을 저장한다. 웹 진행 문구는 양쪽 모두 ‘로컬 저장 확인 완료’다.",
+      "kind": "AST",
+      "start": 60,
+      "end": 83,
+      "digest": "3d26fe2d19c95497908752ef8c08216a691703acf92c676204730b37990ed9bb"
+    },
+    "collect": {
+      "id": "collect",
+      "name": "감상용 사본",
+      "file": "webstudio.py",
+      "anchor": "collect",
+      "note": "검증 목록을 바탕으로 감상용 폴더에 음원과 가사를 복사한다.",
+      "kind": "AST",
+      "start": 55,
+      "end": 74,
+      "digest": "8364a7cb5683d6ba6b70770c13128ba1e9b62950e63789693078ec90223e0d09"
+    },
+    "library": {
+      "id": "library",
+      "name": "보관함 조회",
+      "file": "webstudio.py",
+      "anchor": "library",
+      "note": "실행 폴더와 검증 목록에서 재생할 파일을 찾는다. 감상용 사본 폴더를 읽는 것은 아니다.",
+      "kind": "AST",
+      "start": 24,
+      "end": 53,
+      "digest": "8201ae28170ce79c23ca1feed0dd16d8c28bb5e6aba70fcdb6e76d19ab201297"
+    },
+    "player": {
+      "id": "player",
+      "name": "곡 선택",
+      "file": "web/app.js",
+      "anchor": "~function choose(t){",
+      "note": "사용자가 선택한 작업의 곡 정보와 버전을 표시한다.",
+      "kind": "문자열",
+      "start": 95,
+      "end": 100,
+      "digest": "6f0ba296e517d45b947d014779a291003b519a5b431a64613ce2dbdc7884d7bc"
+    },
+    "lyrics": {
+      "id": "lyrics",
+      "name": "웹 가사 준비",
+      "file": "write_song.py",
+      "anchor": "~song,brief=direct(request,ask)",
+      "note": "주제·자동·수동 요청에 따라 가사를 준비한다.",
+      "kind": "문자열",
+      "start": 66,
+      "end": 71,
+      "digest": "ec9442a80fc69d2cc38c9f31de373cac810ad7d07599054ea73329426690dbcb"
+    },
+    "agent": {
+      "id": "agent",
+      "name": "제출 가사 사용",
+      "file": "compose.py",
+      "anchor": "~song=request[\"agent_song\"]",
+      "note": "CLI에서 제출한 곡을 가져와 가사를 다시 쓰지 않고 편곡한다.",
+      "kind": "문자열",
+      "start": 144,
+      "end": 149,
+      "digest": "3d8a4f51b00fd1a9c2ec282e3414cb14477fcfb86ba0903583a3c8fea9302f02"
+    },
+    "compose": {
+      "id": "compose",
+      "name": "편곡과 가이드",
+      "file": "compose.py",
+      "anchor": "save",
+      "note": "arrange로 마디별 코드를 정하고 곡과 계획, MIDI와 WAV 가이드를 저장한다.",
+      "kind": "AST",
+      "start": 133,
+      "end": 140,
+      "digest": "749beef082d4ae811844cb200060ec882ff72f2b26a1a44823590d74ed5b7525"
+    },
+    "verify": {
+      "id": "verify",
+      "name": "CLI 검증",
+      "file": "records.py",
+      "anchor": "verify",
+      "note": "현재 파일과 verified.json을 대조한다. 제출 가사가 있으면 계획과 비교한다. export가 켜지고 곡과 계획이 목록에 있어야 사본을 만든다.",
+      "kind": "AST",
+      "start": 16,
+      "end": 46,
+      "digest": "402220e0e869f7d43cf60cf9ef2875dd463947f2106490ed082fb001656941d8"
+    }
+  }
+};
+
+// Initial in-memory notes (editable & ephemeral; illustrates 02-design.md §3)
+const INITIAL_NOTES = {
+  lock: [
+    {
+      id: "N-001",
+      author: "사람",
+      body: "생성 버튼을 두 번 눌러도 GPU 작업이 동시에 두 번 시작되면 안 됨. 같은 요청 재시도 방지와 전체 GPU 잠금을 구분해 확인 필요.",
+      status: "open",
+      updatedAt: "메모리 내 예시"
+    }
+  ],
+  synth: [
+    {
+      id: "N-002",
+      author: "에이전트",
+      body: "로컬 sing.py의 호출 위치는 문자열 탐색으로 확인했으나, 대여 서버에 실제 전송된 스냅샷과의 일치는 런타임 매니페스트로 별도 검증해야 함.",
+      status: "open",
+      updatedAt: "메모리 내 예시"
+    }
+  ]
+};
+
+const PATH_COLORS = ["var(--path-0)", "var(--path-1)", "#d97706", "#db2777"];
+
+const state = {
+  data: structuredClone(SAMPLE_DATA),
+  activeFeatureId: SAMPLE_DATA.features[0].id,
+  activePathIndex: 0, // -1 = all paths in feature
+  selectedNodeId: null,
+  hoveredNodeId: null,
+  searchQuery: "",
+  notes: structuredClone(INITIAL_NOTES),
+  nextNoteSeq: 3,
+  editingNoteId: null,
+  theme: "light"
+};
+
+const $ = (id) => document.getElementById(id);
+
+function showToast(msg) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => el.classList.remove("show"), 2000);
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function getActiveFeature() {
+  return state.data.features.find((f) => f.id === state.activeFeatureId) || state.data.features[0];
+}
+
+function getVisiblePaths(feature) {
+  if (state.activePathIndex === -1) {
+    return feature.paths.map((p, idx) => ({ ...p, idx }));
+  }
+  const p = feature.paths[state.activePathIndex];
+  return p ? [{ ...p, idx: state.activePathIndex }] : [];
+}
+
+function getNodeNotes(nodeId) {
+  return state.notes[nodeId] || [];
+}
+
+function getTotalNoteCount() {
+  return Object.values(state.notes).reduce((sum, list) => sum + list.length, 0);
+}
+
+function matchesSearch(node) {
+  const q = state.searchQuery.trim().toLowerCase();
+  if (!q) return true;
+  const hay = [node.id, node.name, node.file, node.anchor, node.note, node.kind]
+    .join(" ")
+    .toLowerCase();
+  return hay.includes(q);
+}
+
+function findNodeReferences(nodeId) {
+  const refs = [];
+  for (const feat of state.data.features) {
+    feat.paths.forEach((p, pathIdx) => {
+      const stepIdx = p.steps.indexOf(nodeId);
+      if (stepIdx !== -1) {
+        refs.push({
+          featureId: feat.id,
+          featureName: feat.name,
+          pathIdx,
+          pathLabel: p.label,
+          stepIdx,
+          totalSteps: p.steps.length,
+          prevId: stepIdx > 0 ? p.steps[stepIdx - 1] : null,
+          nextId: stepIdx < p.steps.length - 1 ? p.steps[stepIdx + 1] : null
+        });
+      }
+    });
+  }
+  return refs;
+}
+
+/* Compute clean multi-path DAG layout for the active feature */
+function computeGraphLayout(feature, visiblePaths) {
+  const nodeIds = [];
+  const nodeSet = new Set();
+  const membership = new Map(); // nodeId -> Set<pathIdx>
+  const edges = []; // { from, to, pathIdx, label }
+  const outMap = new Map();
+  const inMap = new Map();
+
+  for (const p of visiblePaths) {
+    for (let i = 0; i < p.steps.length; i++) {
+      const id = p.steps[i];
+      if (!state.data.nodes[id]) continue;
+      if (!nodeSet.has(id)) {
+        nodeSet.add(id);
+        nodeIds.push(id);
+        membership.set(id, new Set());
+        outMap.set(id, new Set());
+        inMap.set(id, new Set());
+      }
+      membership.get(id).add(p.idx);
+      if (i > 0) {
+        const prev = p.steps[i - 1];
+        if (state.data.nodes[prev]) {
+          edges.push({ from: prev, to: id, pathIdx: p.idx, label: p.label });
+          outMap.get(prev).add(id);
+          inMap.get(id).add(prev);
+        }
+      }
+    }
+  }
+
+  // Longest-path column assignment (handles branches & merges cleanly)
+  const col = new Map();
+  for (const id of nodeIds) col.set(id, 0);
+  for (let iter = 0; iter < nodeIds.length; iter++) {
+    let changed = false;
+    for (const e of edges) {
+      const nextCol = col.get(e.from) + 1;
+      if (nextCol > col.get(e.to)) {
+        col.set(e.to, nextCol);
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+
+  // Pull isolated source nodes forward so short branches align neatly before merge (e.g., CLI launch -> lock)
+  for (const id of nodeIds) {
+    if (inMap.get(id).size === 0 && outMap.get(id).size > 0) {
+      const minTarget = Math.min(...[...outMap.get(id)].map((t) => col.get(t)));
+      if (minTarget - 1 > col.get(id)) {
+        col.set(id, minTarget - 1);
+      }
+    }
+  }
+
+  // Separate branches with different path memberships, even in four-way comparisons.
+  const groups = new Map();
+  const laneOf = new Map();
+  const laneNames = [];
+  for (const id of nodeIds) {
+    const paths = visiblePaths.filter(p => membership.get(id).has(p.idx));
+    const key = paths.map(p => p.idx).join(",");
+    if (!groups.has(key)) {
+      groups.set(key, groups.size);
+      laneNames.push(paths.length === visiblePaths.length ? "전체 경로 공통" : paths.map(p => p.label).join(" / "));
+    }
+    laneOf.set(id, groups.get(key));
+  }
+
+  const NODE_W = 178;
+  const NODE_H = 58;
+  const COL_GAP = 54;
+  const LANE_H = 132;
+  const PAD_X = 28;
+  const PAD_Y = 34;
+
+  const usedLanes = [...new Set(laneOf.values())].sort((a, b) => a - b);
+  const laneRowIndex = new Map(usedLanes.map((l, i) => [l, i]));
+
+  // Prevent collisions in same (col, lane)
+  const cellCounts = new Map();
+  const pos = new Map();
+  let maxCol = 0;
+  for (const id of nodeIds) {
+    const c = col.get(id);
+    if (c > maxCol) maxCol = c;
+    const lane = laneOf.get(id);
+    const key = `${c}:${lane}`;
+    const stackIdx = cellCounts.get(key) || 0;
+    cellCounts.set(key, stackIdx + 1);
+
+    const x = PAD_X + c * (NODE_W + COL_GAP);
+    const y = PAD_Y + laneRowIndex.get(lane) * LANE_H + stackIdx * (NODE_H + 14);
+    pos.set(id, { x, y, w: NODE_W, h: NODE_H, col: c, lane });
+  }
+
+  const width = PAD_X * 2 + (maxCol + 1) * NODE_W + maxCol * COL_GAP;
+  const height = PAD_Y * 2 + usedLanes.length * LANE_H;
+
+  return { laneNames, nodeIds, membership, edges, pos, usedLanes, laneRowIndex, width, height, PAD_Y, LANE_H };
+}
+
+function renderTopbar() {
+  $("projectBadge").textContent = state.data.name || "프로젝트";
+  $("baselineBadge").textContent = `기준 커밋 ${state.data.baseline || "미지정"}`;
+  $("totalNotesBadge").textContent = `메모 ${getTotalNoteCount()}건 · 메모리 내`;
+  $("themeBtn").textContent = state.theme === "dark" ? "라이트 모드" : "다크 모드";
+}
+
+function renderLeftPane() {
+  const features = state.data.features;
+  const fList = $("featureList");
+  fList.innerHTML = "";
+  for (const f of features) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "feature-card" + (f.id === state.activeFeatureId ? " active" : "");
+    btn.textContent = f.name;
+    btn.title = f.question;
+    btn.setAttribute("aria-pressed", f.id === state.activeFeatureId);
+    btn.addEventListener("click", () => {
+      state.activeFeatureId = f.id;
+      changePath(0);
+    });
+    fList.appendChild(btn);
+  }
+
+  const activeFeature = getActiveFeature();
+  const inFeatureSet = new Set(activeFeature.paths.flatMap((p) => p.steps));
+  const nodes = Object.values(state.data.nodes);
+  const nList = $("nodeIndexList");
+  nList.innerHTML = "";
+  $("results").hidden = !state.searchQuery.trim();
+  for (const n of nodes) {
+    if (!matchesSearch(n)) continue;
+    const notes = getNodeNotes(n.id);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className =
+      "node-index-item" +
+      (n.id === state.selectedNodeId ? " active" : "") +
+      (!inFeatureSet.has(n.id) ? " dimmed" : "");
+    btn.innerHTML = `
+      <span class="node-index-left">
+        <span>${escapeHtml(n.name)}</span>
+        <span class="node-index-file">${escapeHtml(n.file)}</span>
+      </span>
+      <span class="node-index-badges">
+        ${notes.length ? `<span class="note-dot" title="메모리 내 메모 ${notes.length}건">✎ ${notes.length}</span>` : ""}
+        <span class="kind-chip">${escapeHtml(n.kind)}</span>
+      </span>
+    `;
+    btn.addEventListener("click", () => selectNodeAndEnsureFeature(n.id));
+    btn.addEventListener("mouseenter", () => setHoverNode(n.id));
+    btn.addEventListener("mouseleave", () => setHoverNode(null));
+    nList.appendChild(btn);
+  }
+}
+
+function renderCanvas() {
+  const feature = getActiveFeature();
+  $("canvasQuestion").textContent = "정적 설계도 · 실행 미확인";
+
+  // Path filter bar
+  const filterBar = $("pathFilterBar");
+  filterBar.innerHTML = "";
+
+  const allBtn = document.createElement("button");
+  allBtn.type = "button";
+  allBtn.className = "filter-chip" + (state.activePathIndex === -1 ? " active" : "");
+  allBtn.textContent = `전체 비교`;
+  allBtn.addEventListener("click", () => {
+    changePath(-1);
+  });
+  filterBar.appendChild(allBtn);
+
+  feature.paths.forEach((p, idx) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "filter-chip" + (state.activePathIndex === idx ? " active" : "");
+    b.innerHTML = `<span class="swatch" style="background:${PATH_COLORS[idx % PATH_COLORS.length]}"></span>${escapeHtml(p.label)}`;
+    b.addEventListener("click", () => {
+      changePath(idx);
+    });
+    filterBar.appendChild(b);
+  });
+
+  const visiblePaths = getVisiblePaths(feature);
+  const layout = computeGraphLayout(feature, visiblePaths);
+  const stage = $("graphStage");
+  stage.innerHTML = "";
+  if (visiblePaths.length === 1) {
+    const cols = Math.max(1, Math.min(4, layout.nodeIds.length, Math.floor(($("canvasWrap").clientWidth + 12) / 230)));
+    layout.nodeIds.forEach((id,i) => {
+      const row = Math.floor(i/cols);
+      const col = row % 2 ? cols - 1 - i%cols : i%cols;
+      Object.assign(layout.pos.get(id), {x: 8 + col*230, y: 8 + row*122, step:i+1});
+    });
+    layout.width = cols*230 - 36;
+    layout.height = Math.ceil(layout.nodeIds.length/cols)*122 - 48;
+  }
+  stage.style.width = layout.width + "px";
+  stage.style.height = layout.height + "px";
+
+  // Lane background bands (visualizing shared vs branching curated paths)
+  if (visiblePaths.length > 1) {
+    for (const lane of layout.usedLanes) {
+      const band = document.createElement("div");
+      band.className = "lane-band";
+      band.style.top = layout.PAD_Y + layout.laneRowIndex.get(lane) * layout.LANE_H - 18 + "px";
+      band.style.height = layout.LANE_H - 12 + "px";
+      band.innerHTML = `<span class="lane-label">${escapeHtml(layout.laneNames[lane] || "경로")}</span>`;
+      stage.appendChild(band);
+    }
+  }
+
+  // SVG dashed edges (Curated Paths = Hypothesis)
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("class", "graph-svg");
+  svg.setAttribute("width", layout.width);
+  svg.setAttribute("height", layout.height);
+
+  const defs = document.createElementNS(svgNS, "defs");
+  visiblePaths.forEach((p) => {
+    const marker = document.createElementNS(svgNS, "marker");
+    marker.setAttribute("id", `arrow-${p.idx}`);
+    marker.setAttribute("viewBox", "0 0 10 10");
+    marker.setAttribute("refX", "8");
+    marker.setAttribute("refY", "5");
+    marker.setAttribute("markerWidth", "6");
+    marker.setAttribute("markerHeight", "6");
+    marker.setAttribute("orient", "auto-start-reverse");
+    const poly = document.createElementNS(svgNS, "path");
+    poly.setAttribute("d", "M 0 1.5 L 8.5 5 L 0 8.5 z");
+    poly.setAttribute("fill", PATH_COLORS[p.idx % PATH_COLORS.length]);
+    marker.appendChild(poly);
+    defs.appendChild(marker);
+  });
+  svg.appendChild(defs);
+
+  // Deduplicate overlapping identical edges slightly by offsetting y
+  const edgePairCount = new Map();
+  for (const e of layout.edges) {
+    const k = `${e.from}->${e.to}`;
+    edgePairCount.set(k, (edgePairCount.get(k) || 0) + 1);
+  }
+  const edgePairSeen = new Map();
+
+  for (const e of layout.edges) {
+    const a = layout.pos.get(e.from);
+    const b = layout.pos.get(e.to);
+    if (!a || !b) continue;
+
+    const k = `${e.from}->${e.to}`;
+    const total = edgePairCount.get(k);
+    const seen = edgePairSeen.get(k) || 0;
+    edgePairSeen.set(k, seen + 1);
+    const offset = total > 1 ? (seen - (total - 1) / 2) * 8 : 0;
+
+    const x1 = a.x + a.w;
+    const y1 = a.y + a.h / 2 + offset;
+    const x2 = b.x - 4;
+    const y2 = b.y + b.h / 2 + offset;
+
+    // Curve smoothly; if skipping columns (e.g. select -> synth), bow slightly to avoid crossing local node
+    const span = b.col - a.col;
+    const pathEl = document.createElementNS(svgNS, "path");
+    let d;
+    if (span > 1 && Math.abs(y1 - y2) < 10) {
+      const bow = e.pathIdx === 1 ? 56 : -56;
+      const mx = (x1 + x2) / 2;
+      d = `M ${x1} ${y1} Q ${mx} ${y1 + bow}, ${x2} ${y2}`;
+    } else {
+      const cx1 = x1 + Math.max(26, (x2 - x1) * 0.45);
+      const cx2 = x2 - Math.max(26, (x2 - x1) * 0.45);
+      d = `M ${x1} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${x2} ${y2}`;
+    }
+
+    const color = PATH_COLORS[e.pathIdx % PATH_COLORS.length];
+    pathEl.setAttribute("d", d);
+    pathEl.setAttribute("fill", "none");
+    pathEl.setAttribute("stroke", color);
+    pathEl.setAttribute("stroke-width", "2.2");
+    pathEl.setAttribute("stroke-dasharray", "6 4"); // Dashed = curated hypothesis path
+    pathEl.setAttribute("opacity", "0.85");
+    pathEl.setAttribute("marker-end", `url(#arrow-${e.pathIdx})`);
+    if (visiblePaths.length === 1) {
+      const d = a.y !== b.y ? `M${a.x+a.w/2} ${a.y+a.h} V${b.y-4}`
+        : a.x < b.x ? `M${a.x+a.w} ${a.y+a.h/2} H${b.x-4}`
+        : `M${a.x} ${a.y+a.h/2} H${b.x+b.w+4}`;
+      pathEl.setAttribute("d", d);
+    }
+    svg.appendChild(pathEl);
+  }
+  stage.appendChild(svg);
+
+  // Render Observed Node Cards
+  for (const id of layout.nodeIds) {
+    const node = state.data.nodes[id];
+    const p = layout.pos.get(id);
+    const notes = getNodeNotes(id);
+    const paths = [...layout.membership.get(id)];
+    const dimmed = !matchesSearch(node);
+
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className =
+      "graph-node" +
+      (id === state.selectedNodeId ? " selected" : "") +
+      (dimmed ? " dimmed" : "");
+    card.style.left = p.x + "px";
+    card.style.top = p.y + "px";
+    card.dataset.nodeId = id;
+    card.setAttribute("aria-pressed", id === state.selectedNodeId ? "true" : "false");
+
+    card.textContent = node.name;
+    if (p.step) card.insertAdjacentHTML("afterbegin", `<small>${String(p.step).padStart(2,"0")}</small>`);
+    if (notes.length) card.insertAdjacentHTML("beforeend", '<i title="메모 있음"></i>');
+    card.addEventListener("click", () => selectNodeAndEnsureFeature(id));
+    card.addEventListener("mouseenter", () => setHoverNode(id));
+    card.addEventListener("focus", () => setHoverNode(id));
+    card.addEventListener("mouseleave", () => setHoverNode(null));
+    card.addEventListener("blur", () => setHoverNode(null));
+
+    stage.appendChild(card);
+  }
+}
+
+function setHoverNode(nodeId) {
+  state.hoveredNodeId = nodeId;
+  $("hoverText").textContent = nodeId ? state.data.nodes[nodeId].note : "블록에 커서를 올려 요약 보기 · 클릭해서 상세 열기";
+}
+
+function renderInspector() {
+  $("drawer").hidden = !state.selectedNodeId;
+  if (!state.selectedNodeId) return;
+  const node = state.data.nodes[state.selectedNodeId];
+  const body = $("inspectorBody");
+  if (!node) {
+    $("selectedIdLabel").textContent = "-";
+    body.innerHTML = `<p class="empty-text">왼쪽 목록이나 캔버스에서 블록을 선택하세요.</p>`;
+    return;
+  }
+
+  $("selectedIdLabel").textContent = `#${node.id}`;
+  const refs = findNodeReferences(node.id);
+  const notes = getNodeNotes(node.id);
+  const isStringAnchor = node.kind === "문자열" || String(node.anchor).startsWith("~");
+
+  body.innerHTML = `
+    <div class="inspector-head">
+      <div class="inspector-title-row">
+        <div class="inspector-name">${escapeHtml(node.name)}</div>
+        <span class="pill observed">${escapeHtml(node.kind)} 관측</span>
+      </div>
+      <div class="inspector-sub">${escapeHtml(node.file)} · ${node.start}–${node.end}줄 (탐색 힌트)</div>
+      <p>${escapeHtml(node.note)}</p>
+    </div>
+
+    <!-- 1. Observed Facts -->
+    <details class="card observed-card"><summary>소스 위치와 해시</summary>
+      <div class="kv-grid">
+        <div class="kv-key">파일 경로</div>
+        <div class="kv-val mono">${escapeHtml(node.file)}</div>
+
+        <div class="kv-key">탐색 기준</div>
+        <div class="kv-val mono">${escapeHtml(node.anchor)}</div>
+
+        <div class="kv-key">추출 방식</div>
+        <div class="kv-val">${isStringAnchor ? "문자열 일치 탐색 (물결표 기준)" : "Python AST 구문 트리 탐색"}</div>
+
+        <div class="kv-key">줄 범위</div>
+        <div class="kv-val mono">${node.start}–${node.end}줄 <span style="color:var(--ink-3)">(탐색 힌트)</span></div>
+
+        <div class="kv-key">SHA-256</div>
+        <div class="kv-val mono">
+          <span>${escapeHtml(node.digest.slice(0, 20))}…</span>
+          <button type="button" class="step-btn" id="copyDigestBtn" style="margin-left:4px">복사</button>
+        </div>
+      </div>
+    </details>
+    <details class="card curated-card"><summary>관련 경로 ${refs.length}개</summary>
+      <div class="ref-list" id="refList"></div>
+    </details>
+    <!-- 3. Editable In-Memory Notes -->
+    <section class="card note-card" aria-label="메모리 내 편집 메모">
+      <div class="card-title">
+        <span>메모 · 새로고침 시 삭제</span>
+        <span>${notes.length}건</span>
+      </div>
+      <div class="note-list" id="noteList"></div>
+      <form class="note-form" id="noteForm">
+        <textarea id="newNoteBody" class="note-textarea" placeholder="이 블록에 대한 질문, 설계 메모, 검증 조건을 적어 보세요. (Ctrl+Enter 저장)"></textarea>
+        <div class="note-form-row">
+          <select id="newNoteAuthor" class="note-select" aria-label="작성자 구분">
+            <option value="사람">작성자: 사람</option>
+            <option value="에이전트">작성자: 에이전트</option>
+            <option value="질문">구분: 확인 질문</option>
+          </select>
+          <button type="submit" class="btn primary">메모 추가</button>
+        </div>
+      </form>
+    </section>
+  `;
+
+  // Copy digest button
+  $("copyDigestBtn").addEventListener("click", () => {
+    copyText(node.digest, "SHA-256 해시를 복사했습니다.");
+  });
+
+  // Render reverse references (feature & path step jumps)
+  const refList = $("refList");
+  if (!refs.length) {
+    refList.innerHTML = `<div class="empty-text">현재 정의된 기능 경로에 포함되지 않은 블록입니다.</div>`;
+  } else {
+    for (const r of refs) {
+      const item = document.createElement("div");
+      item.className = "ref-item";
+      item.innerHTML = `
+        <div class="ref-top">
+          <span>${escapeHtml(r.featureId)} ${escapeHtml(r.featureName)} · ${escapeHtml(r.pathLabel)}</span>
+          <span class="mono" style="font-size:11px;color:var(--curated)">${r.stepIdx + 1} / ${r.totalSteps} 단계</span>
+        </div>
+        <div class="ref-nav">
+          <button type="button" class="step-btn" data-jump-feat="${escapeHtml(r.featureId)}" data-jump-path="${r.pathIdx}">이 경로 보기</button>
+          ${r.prevId ? `<button type="button" class="step-btn" data-jump-node="${escapeHtml(r.prevId)}">← 이전: ${escapeHtml(state.data.nodes[r.prevId]?.name || r.prevId)}</button>` : `<span>시작 단계</span>`}
+          ${r.nextId ? `<button type="button" class="step-btn" data-jump-node="${escapeHtml(r.nextId)}">다음: ${escapeHtml(state.data.nodes[r.nextId]?.name || r.nextId)} →</button>` : `<span>마지막 단계</span>`}
+        </div>
+      `;
+      item.querySelector("[data-jump-feat]")?.addEventListener("click", () => {
+        state.activeFeatureId = r.featureId;
+        state.activePathIndex = r.pathIdx;
+        renderAll();
+      });
+      item.querySelectorAll("[data-jump-node]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.activeFeatureId = r.featureId;
+          state.activePathIndex = r.pathIdx;
+          state.selectedNodeId = btn.dataset.jumpNode;
+          renderAll();
+        });
+      });
+      refList.appendChild(item);
+    }
+  }
+
+  // Render editable in-memory notes
+  renderNotesList(node.id);
+
+  // Add note handler
+  const form = $("noteForm");
+  const ta = $("newNoteBody");
+  form.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const text = ta.value.trim();
+    if (!text) return;
+    if (!state.notes[node.id]) state.notes[node.id] = [];
+    const now = new Date();
+    const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    state.notes[node.id].push({
+      id: `N-${String(state.nextNoteSeq++).padStart(3, "0")}`,
+      author: $("newNoteAuthor").value,
+      body: text,
+      status: "open",
+      updatedAt: `${hhmm} 메모리 저장`
+    });
+    ta.value = "";
+    renderAll();
+    showToast("메모리 내 메모를 추가했습니다.");
+  });
+
+  ta.addEventListener("keydown", (ev) => {
+    if ((ev.ctrlKey || ev.metaKey) && ev.key === "Enter") {
+      form.requestSubmit();
+    }
+  });
+}
+
+function renderNotesList(nodeId) {
+  const listEl = $("noteList");
+  const notes = getNodeNotes(nodeId);
+  listEl.innerHTML = "";
+
+  if (!notes.length) {
+    listEl.innerHTML = `<div class="empty-text">아직 이 블록에 붙은 메모가 없습니다. (새로고침 전까지 메모리에 유지됩니다)</div>`;
+    return;
+  }
+
+  for (const note of notes) {
+    const item = document.createElement("div");
+    item.className = "note-item" + (note.status === "resolved" ? " resolved" : "");
+
+    if (state.editingNoteId === note.id) {
+      item.innerHTML = `
+        <div class="note-meta">
+          <span class="note-author">${escapeHtml(note.id)} · ${escapeHtml(note.author)} 편집 중</span>
+          <span style="color:var(--ink-3)">${escapeHtml(note.updatedAt)}</span>
+        </div>
+        <textarea class="note-textarea" id="editArea-${escapeHtml(note.id)}">${escapeHtml(note.body)}</textarea>
+        <div class="note-actions" style="margin-top:6px">
+          <button type="button" class="btn primary" data-save="${escapeHtml(note.id)}">저장</button>
+          <button type="button" class="btn" data-cancel>취소</button>
+        </div>
+      `;
+      item.querySelector("[data-save]").addEventListener("click", () => {
+        const val = item.querySelector("textarea").value.trim();
+        if (!val) return;
+        note.body = val;
+        const now = new Date();
+        note.updatedAt = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")} 수정`;
+        state.editingNoteId = null;
+        renderAll();
+        showToast("메모를 수정했습니다.");
+      });
+      item.querySelector("[data-cancel]").addEventListener("click", () => {
+        state.editingNoteId = null;
+        renderNotesList(nodeId);
+      });
+    } else {
+      item.innerHTML = `
+        <div class="note-meta">
+          <span class="note-author">${escapeHtml(note.id)} · ${escapeHtml(note.author)}</span>
+          <span style="color:var(--ink-3)">${note.status === "resolved" ? "해결됨" : "열림"} · ${escapeHtml(note.updatedAt)}</span>
+        </div>
+        <div class="note-body">${escapeHtml(note.body)}</div>
+        <div class="note-actions">
+          <button type="button" class="step-btn" data-toggle>${note.status === "resolved" ? "다시 열기" : "해결 표시"}</button>
+          <button type="button" class="step-btn" data-edit>편집</button>
+          <button type="button" class="btn danger" style="padding:2px 6px;font-size:11px" data-del>삭제</button>
+        </div>
+      `;
+      item.querySelector("[data-toggle]").addEventListener("click", () => {
+        note.status = note.status === "resolved" ? "open" : "resolved";
+        renderAll();
+      });
+      item.querySelector("[data-edit]").addEventListener("click", () => {
+        state.editingNoteId = note.id;
+        renderNotesList(nodeId);
+      });
+      item.querySelector("[data-del]").addEventListener("click", () => {
+        state.notes[nodeId] = state.notes[nodeId].filter((x) => x.id !== note.id);
+        renderAll();
+        showToast("메모를 삭제했습니다.");
+      });
+    }
+    listEl.appendChild(item);
+  }
+}
+
+function resetSearch() {
+  state.searchQuery = $("searchInput").value = "";
+  $("results").hidden = true;
+}
+function changePath(index) {
+  state.activePathIndex = index;
+  state.selectedNodeId = state.editingNoteId = null;
+  resetSearch();
+  renderAll();
+  $("canvasWrap").scrollTo(0,0);
+}
+function selectNodeAndEnsureFeature(nodeId) {
+  resetSearch();
+  state.selectedNodeId = nodeId;
+  state.editingNoteId = null;
+  if (!getVisiblePaths(getActiveFeature()).some(p=>p.steps.includes(nodeId))) {
+    const owner = state.data.features.find(f => f.paths.some(p=>p.steps.includes(nodeId)));
+    if (owner) {
+      state.activeFeatureId = owner.id;
+      state.activePathIndex = owner.paths.findIndex(p=>p.steps.includes(nodeId));
+    }
+  }
+  renderAll();
+  $("inspectorBody").scrollTop = 0;
+  $("closeDrawer").focus();
+}
+
+function copyText(text, successMsg) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(
+      () => showToast(successMsg),
+      () => fallbackCopy(text, successMsg)
+    );
+  } else {
+    fallbackCopy(text, successMsg);
+  }
+}
+
+function fallbackCopy(text, successMsg) {
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  try {
+    document.execCommand("copy");
+    showToast(successMsg);
+  } catch {
+    showToast("복사에 실패했습니다.");
+  }
+  ta.remove();
+}
+
+function renderAll() {
+  renderTopbar();
+  renderLeftPane();
+  renderInspector();
+  renderCanvas();
+  setHoverNode(null);
+  document.querySelector(".graph-node.selected")?.scrollIntoView({block:"nearest",inline:"nearest"});
+}
+
+/* Event wiring */
+$("searchInput").addEventListener("input", (ev) => {
+  state.searchQuery = ev.target.value;
+  renderLeftPane();
+  renderCanvas();
+});
+
+$("themeBtn").addEventListener("click", () => {
+  state.theme = state.theme === "light" ? "dark" : "light";
+  document.documentElement.dataset.theme = state.theme;
+  renderTopbar();
+});
+
+$("copyNotesBtn").addEventListener("click", () => {
+  const payload = {
+    project: state.data.name,
+    baseline: state.data.baseline,
+    scope: "in-memory-prototype",
+    notes: state.notes
+  };
+  copyText(JSON.stringify(payload, null, 2), "메모리 내 메모 JSON을 복사했습니다.");
+});
+
+$("fileInput").addEventListener("change", (ev) => {
+  const file = ev.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(String(reader.result));
+      if (!parsed || !Array.isArray(parsed.features) || typeof parsed.nodes !== "object") {
+        throw new Error("features 배열과 nodes 객체가 필요합니다.");
+      }
+      if (!parsed.features.length || !parsed.nodes || Array.isArray(parsed.nodes) ||
+          Object.entries(parsed.nodes).some(([key,n]) => !n || n.id !== key ||
+            !Number.isInteger(n.start) || !Number.isInteger(n.end) || !/^[a-f0-9]{64}$/.test(n.digest)) ||
+          parsed.features.some(f => !f.paths.length || f.paths.some(p =>
+            !p.steps.length || p.steps.some(k => !Object.hasOwn(parsed.nodes,k))))) {
+        throw new Error("위치가 확인된 탐색기 JSON을 선택하세요.");
+      }
+      if (getTotalNoteCount() && !confirm("지도를 바꾸면 현재 메모가 지워집니다. 계속할까요?")) return;
+      state.notes = {};
+      state.data = parsed;
+      state.activeFeatureId = parsed.features[0]?.id || "";
+      state.activePathIndex = 0;
+      state.selectedNodeId = null;
+      resetSearch();
+      state.editingNoteId = null;
+      renderAll();
+      showToast(`${file.name} 파일을 메모리로 불러왔습니다.`);
+    } catch (err) {
+      showToast(`JSON 오류: ${err.message}`);
+    }
+  };
+  reader.onerror = () => showToast("파일을 읽을 수 없습니다. 접근 권한을 확인하세요.");
+  reader.readAsText(file, "utf-8");
+  ev.target.value = "";
+});
+
+function closeDrawer() {
+  const id = state.selectedNodeId;
+  state.selectedNodeId = state.editingNoteId = null;
+  renderAll();
+  [...document.querySelectorAll(".graph-node")].find(el=>el.dataset.nodeId===id)?.focus();
+}
+$("closeDrawer").onclick = closeDrawer;
+document.addEventListener("click", e=>{
+  if (!e.target.closest("#tools")) $("tools").open = false;
+  if (!e.target.closest(".top-actions") && state.searchQuery) {
+    resetSearch();
+    renderCanvas();
+  }
+});
+document.addEventListener("keydown", ev=>{
+  if(ev.key==="Escape") {
+    if ($("tools").open) $("tools").open=false;
+    else if (state.searchQuery) {resetSearch(); renderCanvas();}
+    else if (state.selectedNodeId) closeDrawer();
+    else document.activeElement.blur();
+    return;
+  }
+  if (ev.target.matches("input,textarea,select") || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if (ev.key==="/") {ev.preventDefault();$("searchInput").focus();}
+  if (["ArrowLeft","ArrowRight"].includes(ev.key)) {
+    const nodes = [...document.querySelectorAll(".graph-node")];
+    const i = nodes.indexOf(document.activeElement);
+    const next = i<0 ? 0 : i+(ev.key==="ArrowRight"?1:-1);
+    if(nodes[next]) {ev.preventDefault();nodes[next].focus();}
+  }
+});
+if (location.hash === '#workspace') {
+  document.body.style.visibility='hidden';
+  window.addEventListener('message', e=>{
+    if(e.source!==parent || !e.data?.pipeline)return;
+    state.data=e.data.pipeline;
+    state.activeFeatureId=state.data.features[0].id;
+    renderAll();
+    document.body.style.visibility='visible';
+  });
+  parent.postMessage('pipeline-ready','*');
+} else renderAll();
+let lastWidth = $("canvasWrap").clientWidth;
+new ResizeObserver(()=>{
+  const width = $("canvasWrap").clientWidth;
+  if (width!==lastWidth) {
+    lastWidth = width;
+    const id = document.activeElement.dataset.nodeId;
+    renderCanvas();
+    if(id) [...document.querySelectorAll(".graph-node")].find(n=>n.dataset.nodeId===id)?.focus();
+  }
+}).observe($("canvasWrap"));
+</script>
+</body>
+</html>
