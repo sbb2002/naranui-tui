@@ -1080,10 +1080,18 @@
     border-color:var(--note-border);background:var(--note-bg);color:var(--note);
   }
 
-  /* Diamond branch indicator & COMPLETE A/B terminal cells (visual-only) */
+  /* Diagram flowchart: route boxes, SVG diamond, aligned 종료 terminals, and SVG branch curves */
   .route{align-items:stretch}
   .flow-arrow{align-self:center}
-  .route-title{display:flex;flex-direction:column;justify-content:center;gap:3px}
+  .route-box{display:flex;align-items:stretch;gap:0;flex:none}
+  .compare .route{padding:0;background:none;border:0;border-radius:0;align-items:center}
+  .compare .route-box{
+    padding:12px;border-radius:14px;
+    border:1.5px solid color-mix(in srgb,var(--route) 48%,var(--border-strong));
+    background:color-mix(in srgb,var(--route) 6%,var(--surface-2));
+    box-shadow:var(--shadow-sm);
+  }
+  .route-title{display:flex;flex-direction:column;justify-content:center;gap:4px;margin-right:10px}
   .route-role{
     display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;
     padding:1px 6px;border-radius:999px;width:fit-content;
@@ -1092,85 +1100,75 @@
   .route-role.primary{border-color:var(--observed-border);background:var(--observed-bg);color:var(--observed)}
   .route-role.fallback{border-style:dashed;border-color:var(--curated-border);background:var(--curated-bg);color:var(--curated)}
   .flow-diamond{
-    position:relative;flex:none;display:inline-flex;align-items:center;gap:6px;
-    padding:6px 10px;margin-right:2px;border-radius:10px;
-    border:1.5px dashed var(--curated-border);background:var(--curated-bg);color:var(--curated);
-    font-size:11.5px;font-weight:700;align-self:center;max-width:140px;
+    position:relative;flex:none;width:88px;height:64px;
+    display:flex;align-items:center;justify-content:center;align-self:center;
+    color:var(--curated);font-size:11px;font-weight:750;text-align:center;
   }
-  .flow-diamond .diamond-icon{
-    width:14px;height:14px;flex:none;transform:rotate(45deg);
-    border:2px solid var(--curated);background:var(--surface);border-radius:2px;
+  .flow-diamond .diamond-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+  .flow-diamond .diamond-svg polygon{
+    fill:var(--curated-bg);stroke:var(--curated);stroke-width:2;stroke-linejoin:round;
   }
-  .flow-diamond span{overflow-wrap:anywhere;line-height:1.25}
-  .branch-connector,.end-connector{
-    position:relative;display:block;flex:none;width:20px;height:2px;margin-inline:3px;
+  .flow-diamond span{position:relative;z-index:1;padding:0 12px;line-height:1.15;max-width:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .end-connector{
+    position:relative;display:block;flex:none;width:22px;height:2px;margin-inline:3px;
     align-self:center;background:var(--route);
   }
-  .branch-connector{background:repeating-linear-gradient(90deg,var(--curated) 0 4px,transparent 4px 7px)}
+  .end-connector.route-end-line{flex:1 1 24px;min-width:24px;width:auto}
   .end-connector:after{
     content:"";position:absolute;right:1px;top:-4px;border:solid var(--route);
     border-width:2px 2px 0 0;transform:rotate(45deg);width:8px;height:8px;
   }
   .flow-terminal{
     flex:none;display:flex;align-items:center;justify-content:center;gap:7px;
-    min-width:122px;min-height:58px;padding:10px 14px;border-radius:999px;
+    min-width:112px;min-height:58px;padding:10px 14px;border-radius:999px;
     border:2px solid color-mix(in srgb,var(--light,#8a99ac) 65%,var(--border-strong));
     background:color-mix(in srgb,var(--light,#8a99ac) 14%,var(--surface));
     color:var(--ink);font-size:12px;font-weight:800;letter-spacing:0.04em;
     font-family:var(--font-mono);white-space:nowrap;
   }
-  .compare .flow-terminal{margin-left:auto}
   .flow-terminal small{font-weight:700;opacity:0.85}
+
+  .graph-stage.compare{
+    position:relative;display:flex;flex-direction:column;align-items:stretch;
+    width:max-content;gap:56px;
+    padding:12px 16px 12px var(--arch-left,72px);
+  }
+  .flow-svg{
+    position:absolute;inset:0;width:100%;height:100%;
+    pointer-events:none;overflow:visible;z-index:2;
+  }
+  .flow-curve{fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  .flow-curve-label rect{fill:var(--surface);stroke-width:1.3}
+  .flow-curve-label text{
+    font-family:var(--font-sans);font-size:11px;font-weight:700;
+    fill:var(--ink);text-anchor:middle;dominant-baseline:central;
+  }
 
   @media(orientation:portrait){
     .graph-stage{align-items:stretch}
+    .graph-stage.compare{
+      flex-direction:row;align-items:stretch;width:max-content;gap:58px;
+      padding:var(--arch-top,64px) 16px 12px 16px;
+    }
     .route{align-items:center}
-    .flow-diamond{margin-right:0;margin-bottom:2px;max-width:100%;justify-content:center}
-    .branch-connector,.end-connector{width:2px;height:18px;margin-inline:0;margin-block:3px}
-    .branch-connector{background:repeating-linear-gradient(180deg,var(--curated) 0 4px,transparent 4px 7px)}
+    .compare .route{flex:none;width:208px;min-width:208px;max-width:208px}
+    .route-box{flex-direction:column;align-items:center;width:100%}
+    .compare .route-box{padding:11px}
+    .route-title{margin-right:0;margin-bottom:10px;width:100%;border-left:3px solid var(--route);padding:3px 8px}
+    .end-connector{width:2px;height:20px;margin-inline:0;margin-block:3px}
+    .end-connector.route-end-line{flex:1 1 20px;min-height:20px;height:auto;min-width:0;width:2px}
     .end-connector:after{top:auto;bottom:1px;right:-4px;transform:rotate(135deg)}
     .flow-terminal{width:100%;min-width:0;min-height:46px;padding:8px 10px;border-radius:12px}
-    .compare .flow-terminal{margin-left:0;margin-top:auto}
   }
 
-  /* Merged diamond & end-block flowchart */
-  .merged-route{align-items:center;gap:0}
-  .merge-fork{display:flex;align-items:center;gap:0;flex:none}
-  .merge-branches{
-    display:flex;flex-direction:column;gap:10px;
-    padding:8px 10px;border-radius:12px;
-    border:1px dashed var(--border-strong);
-    background:color-mix(in srgb,var(--surface-2) 65%,transparent);
-  }
-  .merge-branch{
-    display:flex;align-items:center;gap:0;min-height:46px;
-    padding:4px 6px;border-radius:9px;
-    border-left:3px solid var(--route,var(--observed));
-    background:color-mix(in srgb,var(--route,var(--observed)) 6%,transparent);
-  }
-  .branch-label{
-    flex:none;display:inline-flex;flex-direction:column;gap:2px;
-    min-width:74px;max-width:118px;margin-right:8px;
-    font-size:11px;font-weight:700;color:var(--ink-2);overflow-wrap:anywhere;
-  }
-  .branch-bypass{
-    flex:1;min-width:72px;height:2px;margin-inline:4px;
-    background:repeating-linear-gradient(90deg,var(--route,var(--border-strong)) 0 5px,transparent 5px 9px);
-    position:relative;
-  }
-  .branch-bypass:after{
-    content:"직통";position:absolute;left:50%;top:-9px;transform:translateX(-50%);
-    font-size:10px;font-weight:600;color:var(--ink-3);background:var(--bg);padding:0 4px;
-  }
-
-  /* Canvas pan/zoom/fit menu bar */
+  /* Canvas pan/zoom/fit menu bar (top-left of canvas area, translucent at rest) */
   .center-pane{position:relative}
   .canvas-stage-wrap{padding:0!important;overflow:hidden;position:relative}
   #canvasWrap.can-pan{cursor:grab}
   #canvasWrap.panning{cursor:grabbing}
   .graph-stage{transform-origin:0 0;margin:0}
   .canvas-menu{
-    position:absolute;left:12px;bottom:12px;z-index:4;
+    position:absolute;left:12px;top:10px;z-index:4;
     display:inline-flex;align-items:center;gap:3px;padding:4px;
     border-radius:10px;border:1px solid var(--border-strong);
     background:color-mix(in srgb,var(--surface) 92%,transparent);
@@ -1206,13 +1204,6 @@
     }
     #drawerHandle:before{width:38px;height:4px}
     #drawer.expanded{width:100%;height:100%;max-height:100%;border-radius:0}
-    .merged-route{flex-direction:column;align-items:center;width:max-content}
-    .merge-fork{flex-direction:column;align-items:center}
-    .merge-branches{flex-direction:row;align-items:stretch;gap:8px;padding:8px}
-    .merge-branch{flex-direction:column;align-items:center;min-width:136px;border-left:0;border-top:3px solid var(--route,var(--observed));padding:6px}
-    .branch-label{margin-right:0;margin-bottom:6px;align-items:center;text-align:center;max-width:160px}
-    .branch-bypass{width:2px;min-width:0;min-height:48px;height:auto;margin-inline:0;margin-block:4px;background:repeating-linear-gradient(180deg,var(--route,var(--border-strong)) 0 5px,transparent 5px 9px)}
-    .branch-bypass:after{left:50%;top:50%;transform:translate(-50%,-50%)}
   }
   @media(prefers-reduced-motion:reduce){
     .working,.graph-node.working,#goalToggle.live,.lamp{animation:none!important}
@@ -1289,13 +1280,13 @@
 
       <div class="canvas-stage-wrap can-pan" id="canvasWrap">
         <div class="graph-stage" id="graphStage"></div>
-      </div>
-      <div class="canvas-menu" role="toolbar" aria-label="캔버스 보기 도구">
-        <button type="button" class="btn" id="fitBtn" title="화면에 맞추기 (원래대로)">맞춤</button>
-        <span class="sep" aria-hidden="true"></span>
-        <button type="button" class="btn" id="zoomOutBtn" aria-label="축소" title="축소">−</button>
-        <button type="button" class="btn" id="zoomResetBtn" aria-label="원래대로" title="맞춤 상태로 복귀">100%</button>
-        <button type="button" class="btn" id="zoomInBtn" aria-label="확대" title="확대">+</button>
+        <div class="canvas-menu" role="toolbar" aria-label="캔버스 보기 도구">
+          <button type="button" class="btn" id="fitBtn" title="화면에 맞추기 (원래대로)">맞춤</button>
+          <span class="sep" aria-hidden="true"></span>
+          <button type="button" class="btn" id="zoomOutBtn" aria-label="축소" title="축소">−</button>
+          <button type="button" class="btn" id="zoomResetBtn" aria-label="원래대로" title="맞춤 상태로 복귀">100%</button>
+          <button type="button" class="btn" id="zoomInBtn" aria-label="확대" title="확대">+</button>
+        </div>
       </div>
 
     </section>
@@ -1788,7 +1779,7 @@ const state = {
   theme: "light"
 };
 
-const viewState = { zoom: 1, panX: 0, panY: 0, userMoved: false };
+const viewState = { zoom: 1, panX: 0, panY: 0, userMoved: false, lastPortrait: null };
 
 function applyCanvasTransform() {
   const stage = $("graphStage");
@@ -1813,22 +1804,33 @@ function fitCanvas(force = false) {
   const wrap = $("canvasWrap");
   const stage = $("graphStage");
   if (!wrap || !stage) return;
+  const portrait = window.matchMedia("(orientation: portrait)").matches;
+  const orientChanged = viewState.lastPortrait !== null && viewState.lastPortrait !== portrait;
+  viewState.lastPortrait = portrait;
   if (!force && viewState.userMoved) {
-    applyCanvasTransform();
+    if (orientChanged && stage.classList.contains("compare")) {
+      const prev = stage.style.transform;
+      stage.style.transform = "";
+      drawFlowCurves();
+      stage.style.transform = prev;
+    } else {
+      applyCanvasTransform();
+    }
     return;
   }
   const cw = wrap.clientWidth;
   const ch = wrap.clientHeight;
   if (cw < 40 || ch < 40) return;
   stage.style.transform = "";
+  if (stage.classList.contains("compare")) drawFlowCurves();
   const sw = Math.max(stage.scrollWidth, stage.offsetWidth);
   const sh = Math.max(stage.scrollHeight, stage.offsetHeight);
   if (!sw || !sh) return;
   const padX = Math.max(16, Math.min(28, Math.floor(cw * 0.04)));
-  const padTop = Math.max(16, Math.min(28, Math.floor(ch * 0.04)));
+  const padBottom = Math.max(16, Math.min(28, Math.floor(ch * 0.04)));
   const menuEl = document.querySelector(".canvas-menu");
   const menuReserve = menuEl ? menuEl.offsetHeight + 20 : 0;
-  const padBottom = Math.max(padTop, menuReserve);
+  const padTop = Math.max(padBottom, menuReserve);
   const availW = Math.max(40, cw - padX * 2);
   const availH = Math.max(40, ch - padTop - padBottom);
   const ratio = Math.min(availW / sw, availH / sh, 1);
@@ -2130,46 +2132,6 @@ function pathAggregateStatus(steps) {
   return ['blocked', 'working', 'review', 'proof', 'planned', 'done'].find((k) => states.includes(k)) || 'planned';
 }
 
-function planMergedFlow(visiblePaths) {
-  if (visiblePaths.length < 2) return null;
-  for (const p of visiblePaths) {
-    if (new Set(p.steps).size !== p.steps.length) return null;
-  }
-  const counts = new Map();
-  for (const p of visiblePaths) {
-    for (const id of p.steps) counts.set(id, (counts.get(id) || 0) + 1);
-  }
-  // Reject partial overlaps (node shared by some paths but not all) so every block is drawn once.
-  for (const c of counts.values()) {
-    if (c > 1 && c < visiblePaths.length) return null;
-  }
-  const common = visiblePaths[0].steps.filter((id) => counts.get(id) === visiblePaths.length);
-  for (const p of visiblePaths) {
-    let prev = -1;
-    for (const id of common) {
-      const idx = p.steps.indexOf(id);
-      if (idx <= prev) return null;
-      prev = idx;
-    }
-  }
-  const segments = [];
-  const cursors = visiblePaths.map(() => 0);
-  for (let ai = 0; ai <= common.length; ai++) {
-    const anchor = ai < common.length ? common[ai] : null;
-    const branches = visiblePaths.map((p, pi) => {
-      const end = anchor ? p.steps.indexOf(anchor) : p.steps.length;
-      const slice = p.steps.slice(cursors[pi], end);
-      cursors[pi] = anchor ? end + 1 : end;
-      return { path: p, steps: slice };
-    });
-    if (branches.some((b) => b.steps.length > 0)) {
-      segments.push({ type: 'fork', branches });
-    }
-    if (anchor) segments.push({ type: 'node', id: anchor });
-  }
-  return segments;
-}
-
 function buildNodeCard(id, position, stepNum, isAgain = false) {
   const node = state.data.nodes[id];
   const st = statusOf(node);
@@ -2205,9 +2167,9 @@ function buildNodeCard(id, position, stepNum, isAgain = false) {
   return card;
 }
 
-function buildTerminal(steps) {
+function buildTerminal(steps, stretchLine = false) {
   const endConn = document.createElement('span');
-  endConn.className = 'end-connector';
+  endConn.className = 'end-connector' + (stretchLine ? ' route-end-line' : '');
   endConn.setAttribute('aria-hidden', 'true');
   const terminal = document.createElement('div');
   const laneStatus = pathAggregateStatus(steps);
@@ -2216,6 +2178,161 @@ function buildTerminal(steps) {
   terminal.setAttribute('aria-label', '종료 · ' + lamps[laneStatus]);
   terminal.append(lamp(laneStatus), document.createTextNode('종료'));
   return [endConn, terminal];
+}
+
+function buildDiamond(label) {
+  const diamond = document.createElement('div');
+  diamond.className = 'flow-diamond';
+  diamond.setAttribute('aria-label', '분기 조건: ' + label);
+  diamond.innerHTML = `<svg class="diamond-svg" viewBox="0 0 88 64" aria-hidden="true"><polygon points="44,3 85,32 44,61 3,32"/></svg><span>${escapeHtml(label)}</span>`;
+  return diamond;
+}
+
+function drawFlowCurves() {
+  const stage = $('graphStage');
+  if (!stage || !stage.classList.contains('compare')) return;
+  const oldSvg = stage.querySelector(':scope > .flow-svg');
+  if (oldSvg) oldSvg.remove();
+  const diamond = stage.querySelector('.flow-diamond');
+  const lanes = [...stage.querySelectorAll(':scope > .route')];
+  if (!diamond || lanes.length < 2) return;
+
+  const extraCount = lanes.length - 1;
+  const portrait = window.matchMedia('(orientation: portrait)').matches;
+  const sRect = stage.getBoundingClientRect();
+  if (!sRect.width || !sRect.height) return;
+
+  const localRect = (el) => {
+    const r = el.getBoundingClientRect();
+    return {
+      l: r.left - sRect.left,
+      r: r.right - sRect.left,
+      t: r.top - sRect.top,
+      b: r.bottom - sRect.top,
+      cx: (r.left + r.right) / 2 - sRect.left,
+      cy: (r.top + r.bottom) / 2 - sRect.top
+    };
+  };
+
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('class', 'flow-svg');
+  svg.setAttribute('aria-hidden', 'true');
+  const defs = document.createElementNS(NS, 'defs');
+  svg.appendChild(defs);
+
+  const d = localRect(diamond);
+  const b0 = localRect(lanes[0].querySelector('.route-box'));
+  const b1 = localRect(lanes[1].querySelector('.route-box'));
+
+  for (let k = 1; k < lanes.length; k++) {
+    const lane = lanes[k];
+    const targetBox = lane.querySelector('.route-box');
+    if (!targetBox) continue;
+    const tb = localRect(targetBox);
+    const color = getComputedStyle(lane).getPropertyValue('--route').trim() || '#6d28d9';
+    const markerId = 'flowArrow-' + k;
+    const marker = document.createElementNS(NS, 'marker');
+    marker.setAttribute('id', markerId);
+    marker.setAttribute('viewBox', '0 0 10 10');
+    marker.setAttribute('refX', '9');
+    marker.setAttribute('refY', '5');
+    marker.setAttribute('markerWidth', '7');
+    marker.setAttribute('markerHeight', '7');
+    marker.setAttribute('orient', 'auto');
+    const poly = document.createElementNS(NS, 'path');
+    poly.setAttribute('d', 'M 1 1.5 L 9 5 L 1 8.5');
+    poly.setAttribute('fill', 'none');
+    poly.setAttribute('stroke', color);
+    poly.setAttribute('stroke-width', '1.8');
+    poly.setAttribute('stroke-linecap', 'round');
+    poly.setAttribute('stroke-linejoin', 'round');
+    marker.appendChild(poly);
+    defs.appendChild(marker);
+
+    let pathD = '', lx = 0, ly = 0;
+    if (portrait) {
+      const sx = d.r - 2;
+      const sy = d.cy;
+      const ex = tb.cx;
+      const ey = tb.t;
+      const midGutter = (b0.r + b1.l) / 2;
+      const offset = (k - 1 - (extraCount - 1) / 2) * 14;
+      const gutterX = Math.max(b0.r + 10, Math.min(b1.l - 10, midGutter + offset));
+      const archY = Math.max(16, 18 + (extraCount - k) * 26);
+      const r1 = Math.min(14, Math.abs(gutterX - sx) / 2.2, Math.abs(sy - archY) / 2.2);
+      const r2 = Math.min(14, Math.abs(ex - gutterX) / 2.2, Math.abs(sy - archY) / 2.2);
+      const r3 = Math.min(14, Math.abs(ex - gutterX) / 2.2, Math.abs(ey - archY) / 2.2);
+      pathD = [
+        `M ${sx.toFixed(1)} ${sy.toFixed(1)}`,
+        `L ${(gutterX - r1).toFixed(1)} ${sy.toFixed(1)}`,
+        `Q ${gutterX.toFixed(1)} ${sy.toFixed(1)} ${gutterX.toFixed(1)} ${(sy - r1).toFixed(1)}`,
+        `L ${gutterX.toFixed(1)} ${(archY + r2).toFixed(1)}`,
+        `Q ${gutterX.toFixed(1)} ${archY.toFixed(1)} ${(gutterX + r2).toFixed(1)} ${archY.toFixed(1)}`,
+        `L ${(ex - r3).toFixed(1)} ${archY.toFixed(1)}`,
+        `Q ${ex.toFixed(1)} ${archY.toFixed(1)} ${ex.toFixed(1)} ${(archY + r3).toFixed(1)}`,
+        `L ${ex.toFixed(1)} ${ey.toFixed(1)}`
+      ].join(' ');
+      lx = (gutterX + ex) / 2;
+      ly = archY;
+    } else {
+      const sx = d.cx;
+      const sy = d.b - 2;
+      const ex = tb.l;
+      const ey = tb.cy;
+      const row0Bottom = Math.max(b0.b, d.b);
+      const midGutter = (row0Bottom + b1.t) / 2;
+      const offset = (k - 1 - (extraCount - 1) / 2) * 14;
+      const gutterY = Math.max(row0Bottom + 10, Math.min(b1.t - 10, midGutter + offset));
+      const archX = Math.max(16, 18 + (extraCount - k) * 26);
+      const r1 = Math.min(14, Math.abs(gutterY - sy) / 2.2, Math.abs(sx - archX) / 2.2);
+      const r2 = Math.min(14, Math.abs(sx - archX) / 2.2, Math.abs(ey - gutterY) / 2.2);
+      const r3 = Math.min(14, Math.abs(ex - archX) / 2.2, Math.abs(ey - gutterY) / 2.2);
+      pathD = [
+        `M ${sx.toFixed(1)} ${sy.toFixed(1)}`,
+        `L ${sx.toFixed(1)} ${(gutterY - r1).toFixed(1)}`,
+        `Q ${sx.toFixed(1)} ${gutterY.toFixed(1)} ${(sx - r1).toFixed(1)} ${gutterY.toFixed(1)}`,
+        `L ${(archX + r2).toFixed(1)} ${gutterY.toFixed(1)}`,
+        `Q ${archX.toFixed(1)} ${gutterY.toFixed(1)} ${archX.toFixed(1)} ${(gutterY + r2).toFixed(1)}`,
+        `L ${archX.toFixed(1)} ${(ey - r3).toFixed(1)}`,
+        `Q ${archX.toFixed(1)} ${ey.toFixed(1)} ${(archX + r3).toFixed(1)} ${ey.toFixed(1)}`,
+        `L ${ex.toFixed(1)} ${ey.toFixed(1)}`
+      ].join(' ');
+      lx = Math.min(sx - 44, Math.max(archX + 70, b0.l + 90 + (k - 1) * 140));
+      ly = gutterY;
+    }
+
+    const pEl = document.createElementNS(NS, 'path');
+    pEl.setAttribute('class', 'flow-curve');
+    pEl.setAttribute('d', pathD);
+    pEl.setAttribute('stroke', color);
+    pEl.setAttribute('marker-end', `url(#${markerId})`);
+    pEl.dataset.toPath = lane.dataset.pathIndex;
+    svg.appendChild(pEl);
+
+    const labelText = lane.dataset.curveLabel || '';
+    if (labelText) {
+      const display = labelText.length > 16 ? labelText.slice(0, 15) + '…' : labelText;
+      const g = document.createElementNS(NS, 'g');
+      g.setAttribute('class', 'flow-curve-label');
+      const pillW = Math.max(46, display.length * 9 + 16);
+      const pillH = 20;
+      const rect = document.createElementNS(NS, 'rect');
+      rect.setAttribute('x', (lx - pillW / 2).toFixed(1));
+      rect.setAttribute('y', (ly - pillH / 2).toFixed(1));
+      rect.setAttribute('width', pillW.toFixed(1));
+      rect.setAttribute('height', String(pillH));
+      rect.setAttribute('rx', '10');
+      rect.setAttribute('stroke', color);
+      const txt = document.createElementNS(NS, 'text');
+      txt.setAttribute('x', lx.toFixed(1));
+      txt.setAttribute('y', ly.toFixed(1));
+      txt.textContent = display;
+      g.append(rect, txt);
+      svg.appendChild(g);
+    }
+  }
+  stage.appendChild(svg);
 }
 
 function renderCanvas() {
@@ -2258,136 +2375,70 @@ function renderCanvas() {
   const visiblePaths = getVisiblePaths(feature);
   const stage=$('graphStage');
   stage.replaceChildren();
-  const mergedPlan = visiblePaths.length > 1 ? planMergedFlow(visiblePaths) : null;
-  stage.classList.toggle('compare', visiblePaths.length > 1);
-  stage.classList.toggle('merged', !!mergedPlan);
-
-  if (mergedPlan) {
-    const lane = document.createElement('div');
-    lane.className = 'route merged-route';
-    lane.dataset.merged = 'true';
-    lane.style.setProperty('--route', 'var(--path-shared)');
-    lane.setAttribute('role', 'group');
-    lane.setAttribute('aria-label', feature.name + ' 통합 흐름');
-    let stepSeq = 0;
-    mergedPlan.forEach((seg, si) => {
-      if (si > 0) {
-        const arrow = document.createElement('span');
-        arrow.className = 'flow-arrow';
-        arrow.setAttribute('aria-hidden', 'true');
-        lane.append(arrow);
-      }
-      if (seg.type === 'node') {
-        stepSeq++;
-        lane.append(buildNodeCard(seg.id, 'm-' + stepSeq, null, false));
-      } else {
-        const fork = document.createElement('div');
-        fork.className = 'merge-fork';
-        const fallbackBranch = seg.branches.find((b) => inferPathRole(b.path, b.path.idx, feature.paths.length) === 'fallback' || b.path.when);
-        const diamond = document.createElement('div');
-        diamond.className = 'flow-diamond';
-        const condText = fallbackBranch?.path.when || '분기';
-        diamond.setAttribute('aria-label', '분기 조건: ' + condText);
-        diamond.innerHTML = `<span class="diamond-icon" aria-hidden="true"></span><span>${escapeHtml(condText)}</span>`;
-        const conn = document.createElement('span');
-        conn.className = 'branch-connector';
-        conn.setAttribute('aria-hidden', 'true');
-        const branchesEl = document.createElement('div');
-        branchesEl.className = 'merge-branches';
-        seg.branches.forEach((b) => {
-          const role = inferPathRole(b.path, b.path.idx, feature.paths.length);
-          const br = document.createElement('div');
-          br.className = 'merge-branch';
-          br.dataset.pathIndex = String(b.path.idx);
-          if (role) br.dataset.role = role;
-          br.style.setProperty('--route', PATH_COLORS[b.path.idx % PATH_COLORS.length]);
-          const lbl = document.createElement('div');
-          lbl.className = 'branch-label';
-          const nameEl = document.createElement('span');
-          nameEl.textContent = b.path.label;
-          lbl.append(nameEl);
-          if (role) {
-            const rTag = document.createElement('span');
-            rTag.className = 'route-role ' + role;
-            rTag.textContent = role === 'primary' ? '기본' : (b.path.when || '폴백');
-            lbl.append(rTag);
-          }
-          br.append(lbl);
-          if (!b.steps.length) {
-            const bypass = document.createElement('span');
-            bypass.className = 'branch-bypass';
-            bypass.setAttribute('aria-label', '직통');
-            br.append(bypass);
-          } else {
-            b.steps.forEach((id, bi) => {
-              if (bi > 0) {
-                const a = document.createElement('span');
-                a.className = 'flow-arrow';
-                a.setAttribute('aria-hidden', 'true');
-                br.append(a);
-              }
-              const posIdx = b.path.steps.indexOf(id);
-              br.append(buildNodeCard(id, b.path.idx + '-' + posIdx, null, false));
-            });
-          }
-          branchesEl.append(br);
-        });
-        fork.append(diamond, conn, branchesEl);
-        lane.append(fork);
-      }
-    });
-    const allSteps = [...new Set(visiblePaths.flatMap((p) => p.steps))];
-    lane.append(...buildTerminal(allSteps));
-    stage.append(lane);
+  const isCompare = visiblePaths.length > 1;
+  stage.classList.toggle('compare', isCompare);
+  if (isCompare) {
+    const extraCount = visiblePaths.length - 1;
+    stage.style.setProperty('--arch-top', (54 + Math.max(0, extraCount - 1) * 26) + 'px');
+    stage.style.setProperty('--arch-left', (58 + Math.max(0, extraCount - 1) * 26) + 'px');
   } else {
-    visiblePaths.forEach((path)=>{
-      const lane=document.createElement('div');
-      lane.className='route';
-      lane.style.setProperty('--route',PATH_COLORS[path.idx%PATH_COLORS.length]);
-      lane.setAttribute('role','group');
-      lane.setAttribute('aria-label',path.label);
-      const role = inferPathRole(path, path.idx, feature.paths.length);
-      if(role)lane.dataset.role=role;
-      if(visiblePaths.length>1){
-        const heading=document.createElement('div');
-        heading.className='route-title';
-        const labelEl=document.createElement('span');
-        labelEl.textContent=path.label;
-        heading.append(labelEl);
-        if(role){
-          const roleTag=document.createElement('span');
-          roleTag.className='route-role '+role;
-          roleTag.textContent=role==='primary'?'기본':'폴백';
-          heading.append(roleTag);
-        }
-        lane.append(heading);
-      }
-      if(role==='fallback' || path.when){
-        const diamond=document.createElement('div');
-        diamond.className='flow-diamond';
-        diamond.setAttribute('aria-label','분기 조건: '+(path.when||'폴백'));
-        diamond.innerHTML=`<span class="diamond-icon" aria-hidden="true"></span><span>${escapeHtml(path.when||'폴백 분기')}</span>`;
-        const conn=document.createElement('span');
-        conn.className='branch-connector';
-        conn.setAttribute('aria-hidden','true');
-        lane.append(diamond,conn);
-      }
-      const seen=new Set();
-      path.steps.forEach((id,i)=>{
-        if(i){
-          const arrow=document.createElement('span');
-          arrow.className='flow-arrow';
-          arrow.setAttribute('aria-hidden','true');
-          lane.append(arrow);
-        }
-        const card = buildNodeCard(id, path.idx + '-' + i, i + 1, seen.has(id));
-        seen.add(id);
-        lane.append(card);
-      });
-      lane.append(...buildTerminal(path.steps));
-      stage.append(lane);
-    });
+    stage.style.removeProperty('--arch-top');
+    stage.style.removeProperty('--arch-left');
   }
+
+  visiblePaths.forEach((path, laneIdx)=>{
+    const lane=document.createElement('div');
+    lane.className='route';
+    lane.dataset.pathIndex=String(path.idx);
+    lane.dataset.lane=String(laneIdx);
+    lane.dataset.curveLabel=path.when || path.label;
+    lane.style.setProperty('--route',PATH_COLORS[path.idx%PATH_COLORS.length]);
+    lane.setAttribute('role','group');
+    lane.setAttribute('aria-label',path.label);
+    const role = inferPathRole(path, path.idx, feature.paths.length);
+    if(role)lane.dataset.role=role;
+
+    const box = document.createElement('div');
+    box.className = 'route-box';
+    if(isCompare){
+      const heading=document.createElement('div');
+      heading.className='route-title';
+      const labelEl=document.createElement('span');
+      labelEl.textContent=path.label;
+      heading.append(labelEl);
+      if(role){
+        const roleTag=document.createElement('span');
+        roleTag.className='route-role '+role;
+        roleTag.textContent=role==='primary'?'기본':'폴백';
+        heading.append(roleTag);
+      }
+      box.append(heading);
+    }
+    const seen=new Set();
+    path.steps.forEach((id,i)=>{
+      if(i){
+        const arrow=document.createElement('span');
+        arrow.className='flow-arrow';
+        arrow.setAttribute('aria-hidden','true');
+        box.append(arrow);
+      }
+      const card = buildNodeCard(id, path.idx + '-' + i, i + 1, seen.has(id));
+      seen.add(id);
+      box.append(card);
+    });
+    lane.append(box);
+
+    if (isCompare && laneIdx === 0) {
+      const toDiamond = document.createElement('span');
+      toDiamond.className = 'end-connector';
+      toDiamond.setAttribute('aria-hidden', 'true');
+      const condShort = visiblePaths.length === 2 ? '분기' : '조건';
+      lane.append(toDiamond, buildDiamond(condShort), ...buildTerminal(path.steps, true));
+    } else {
+      lane.append(...buildTerminal(path.steps, isCompare));
+    }
+    stage.append(lane);
+  });
   fitCanvas(false);
 }
 function renderInspector() {

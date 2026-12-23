@@ -71,9 +71,11 @@ const data={
     await page.click('.filter-chip:first-child')
     await inspect(true,paths)
     assert.equal(await page.locator('.graph-node.working').count(),2)
-    assert.equal(await page.locator('.flow-diamond').count(),2)
+    assert.equal(await page.locator('.flow-diamond').count(),1)
+    assert.equal(await page.locator('.flow-curve').count(),2)
     assert.equal(await page.locator('.flow-terminal').count(),3)
-    // Separated fallback lanes end with '종료' aligned at bottom with equal height
+    assert.equal(await page.locator('.route[data-path-index]').count(),3)
+    // All paths (including repeated-step paths) end with '종료' aligned at bottom with equal height
     const portTerms=await page.locator('.flow-terminal').evaluateAll(els=>els.map(e=>({text:e.textContent.trim(),...e.getBoundingClientRect().toJSON()})))
     assert.equal(portTerms[0].text,'종료')
     assert.equal(portTerms[1].text,'종료')
@@ -82,38 +84,55 @@ const data={
     await inspect(false,paths)
     const landTerms=await page.locator('.flow-terminal').evaluateAll(els=>els.map(e=>({text:e.textContent.trim(),...e.getBoundingClientRect().toJSON()})))
     assert.ok(Math.abs(landTerms[0].right-landTerms[1].right)<=2&&Math.abs(landTerms[0].height-landTerms[1].height)<=2,JSON.stringify(landTerms))
-    // Merged flow check + 0 off-screen blocks across 480x900 and 1000x480 for all 3 tabs x (primary, all)
+    // 0 off-screen blocks, 0 menu overlaps, top-left menu, and SVG curve contact across 480x900 & 1000x480 x 3 tabs x (primary, all)
     for(const [w,h] of [[480,900],[1000,480]]){
       await page.setViewportSize({width:w,height:h})
+      const tall=h>w
       for(let fi=0;fi<data.features.length;fi++){
         await page.locator('.feature-card').nth(fi).click()
         for(const all of [false,true]){
           await page.locator('.filter-chip').nth(all?0:1).click()
           await page.waitForTimeout(80)
-          const {off,overlap}=await page.evaluate(()=>{
+          const metrics=await page.evaluate((tall)=>{
             const c=document.querySelector('#canvasWrap').getBoundingClientRect()
             const m=document.querySelector('.canvas-menu').getBoundingClientRect()
-            const els=[...document.querySelectorAll('.graph-node,.flow-terminal,.flow-diamond')]
-            return {
-              off:els.filter(e=>{
-                const r=e.getBoundingClientRect()
-                return r.left<c.left-1||r.right>c.right+1||r.top<c.top-1||r.bottom>c.bottom+1
-              }).length,
-              overlap:els.filter(e=>{
-                const r=e.getBoundingClientRect()
-                return r.left<m.right&&m.left<r.right&&r.top<m.bottom&&m.top<r.bottom
-              }).length
+            const els=[...document.querySelectorAll('.graph-node,.flow-terminal,.flow-diamond,.route-box')]
+            const off=els.filter(e=>{
+              const r=e.getBoundingClientRect()
+              return r.left<c.left-1||r.right>c.right+1||r.top<c.top-1||r.bottom>c.bottom+1
+            }).length
+            const overlap=els.filter(e=>{
+              const r=e.getBoundingClientRect()
+              return r.left<m.right&&m.left<r.right&&r.top<m.bottom&&m.top<r.bottom
+            }).length
+            const menuTopLeft=(m.top-c.top)<40&&(m.left-c.left)<40
+            const curves=[...document.querySelectorAll('.flow-curve')].map(p=>{
+              const ctm=p.getScreenCTM()
+              const pt=(len)=>{const s=p.getPointAtLength(len);return {x:s.x*ctm.a+s.y*ctm.c+ctm.e,y:s.x*ctm.b+s.y*ctm.d+ctm.f}}
+              const s=pt(0),e=pt(p.getTotalLength())
+              const d=document.querySelector('.flow-diamond').getBoundingClientRect()
+              const target=document.querySelector(`.route[data-path-index="${p.dataset.toPath}"] .route-box`).getBoundingClientRect()
+              const expS=tall?{x:d.right,y:(d.top+d.bottom)/2}:{x:(d.left+d.right)/2,y:d.bottom}
+              const expE=tall?{x:(target.left+target.right)/2,y:target.top}:{x:target.left,y:(target.top+target.bottom)/2}
+              return {
+                startDist:Math.hypot(s.x-expS.x,s.y-expS.y),
+                endDist:Math.hypot(e.x-expE.x,e.y-expE.y)
+              }
+            })
+            return {off,overlap,menuTopLeft,curves,routes:document.querySelectorAll('.route[data-path-index]').length,nums:document.querySelectorAll('.graph-node small').length,nodes:document.querySelectorAll('.graph-node').length}
+          },tall)
+          assert.equal(metrics.off,0,`off-screen blocks at ${w}x${h} feat=${fi} all=${all}`)
+          assert.equal(metrics.overlap,0,`menu overlaps block at ${w}x${h} feat=${fi} all=${all}`)
+          assert.equal(metrics.menuTopLeft,true,`menu not top-left at ${w}x${h}`)
+          assert.equal(metrics.nums,metrics.nodes,`step numbers missing at ${w}x${h} feat=${fi} all=${all}`)
+          if(all){
+            const expectedPaths=data.features[fi].paths.length
+            assert.equal(metrics.routes,expectedPaths)
+            assert.equal(metrics.curves.length,expectedPaths-1)
+            for(const cv of metrics.curves){
+              assert.ok(cv.startDist<=4,`curve start missed diamond: ${JSON.stringify(cv)}`)
+              assert.ok(cv.endDist<=4,`curve end missed box entry: ${JSON.stringify(cv)}`)
             }
-          })
-          assert.equal(off,0,`off-screen blocks at ${w}x${h} feat=${fi} all=${all}`)
-          assert.equal(overlap,0,`menu overlaps block at ${w}x${h} feat=${fi} all=${all}`)
-          if(fi===1&&all){
-            assert.equal(await page.locator('.merged-route').count(),1)
-            assert.equal(await page.locator('.merged-route .graph-node small').count(),0)
-            assert.equal(await page.locator('.flow-terminal').count(),1)
-            assert.ok(await page.locator('.flow-diamond').count()>=1)
-            // Common blocks b, c, d drawn once each
-            for(const id of ['b','c','d'])assert.equal(await page.locator(`.graph-node[data-node-id=${id}]`).count(),1)
           }
         }
       }
