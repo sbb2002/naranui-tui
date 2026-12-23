@@ -38,11 +38,13 @@ function paintMode(){
   button.setAttribute('aria-pressed',String(on))
   button.toggleAttribute('data-wait',!!notice&&s.notice!=='submitted')
   button.textContent='나란히 '+(on?'ON':'OFF')+(notice?' · '+notice:'')
+  $('useDefaults').hidden=!s?.pinned
   $('level').disabled=button.disabled||!on
   $('level').value=s?.level||'L2'
   $('scope').textContent={L1:'지정한 단위만 수행',L2:'설계와 범위 합의 후 구현',L3:'목표와 제약 안에서 구현과 검증 위임',L4:'최종 목표까지 자율 진행 · 승인 범위 유지'}[$('level').value]
   button.title='n'+focus+' · 이 터미널의 단계별 안내 전환. 빈 입력창에 지침을 자동 전송합니다. 응답을 확인한 뒤 요청하세요.'
 }
+$('useDefaults').onclick=()=>host.shell('defaults',focus)
 $('level').onchange=e=>host.shell('level',focus,e.target.value)
 $('workflow').onclick=()=>{
   const s=sessions.get(focus)
@@ -83,7 +85,7 @@ host.peer(info=>{
   if(info.offline){s.ready=false;clearTimeout(s.settle);s.settle=null}
   const was=s.reported||''
   s.reported=info.reported||''
-  Object.assign(s,{level:info.level,mode:info.mode,notice:info.notice,name:info.name,auto:info.auto,agent:info.agent,override:info.override,unread:info.unread})
+  Object.assign(s,{pinned:info.pinned,level:info.level,mode:info.mode,notice:info.notice,name:info.name,auto:info.auto,agent:info.agent,override:info.override,unread:info.unread})
   if(changed){
     clearTimeout(s.settle);s.settle=null
     s.dirty=!!info.auto&&!!s.dirty;s.ready=false;s.launch=''
@@ -346,6 +348,10 @@ host.output((id,text,ended)=>{
     },1500)
   }
   s.term.write(text)
+  if(ended==='normal'&&[...sessions.values()].every(t=>t===s||t.ended)){
+    for(const n of [...sessions.keys()])disposeTab(n)
+    return
+  }
   if(ended){s.override='';status(id,ended==='error'?'error':'ended');s.ended=true;paintStatus(id);s.term.write('\r\n[세션 종료]')}
 })
 async function paste(id){
@@ -392,7 +398,9 @@ function detach(id){
   if(!g.ids.length)root=replace(root,g,null)
   return g
 }
+let activeSent
 function mark(id){
+  if(id&&activeSent!==id){activeSent=id;host.shell('active',id)}
   focus=id
   paintMode()
   for(const strip of desk.querySelectorAll('.strip'))strip.classList.toggle('focus',strip.dataset.active===String(id))
@@ -444,7 +452,7 @@ async function follow(){
   $('folder').textContent=(data?.name||(dir||'').split(/[\\/]/).filter(Boolean).pop()||'')+(problem?' · 기본 터미널':'')
   $('folder').title=(dir||'')+(problem?'\nHerdr Core를 사용할 수 없어 세션을 유지하지 않습니다. '+problem:'')
   // Opens by itself once per project; after that the user's choice stays.
-  if(data?.pipeline&&!opened.has(data.root)){
+  if((data?.pipeline||data?.error)&&!opened.has(data.root)){
     opened.add(data.root)
     if(!visible)return toggle()
   }
@@ -476,6 +484,7 @@ function atPrompt(s){
   return !s.auto&&!s.ended&&!s.composing&&['idle','done'].includes(s.status)&&rowText(b,b.baseY+b.cursorY)==='PS '+s.cwd+'>'
 }
 function toggle(){
+  if(!sessions.size)return
   visible=!visible
   draw()
   if(!visible)sessions.get(focus)?.term.focus()
@@ -551,7 +560,7 @@ function disposeTab(id){
   host.shell('close',id)
   s.term.dispose();s.el.remove();sessions.delete(id)
   const g=detach(id)
-  if(!sessions.size){focus=null;draw();return follow()}
+  if(!sessions.size)return landing()
   select(id!==focus?focus:g.active??leaves(root)[0].active)
 }
 function place(el,{x,y,w,h}){
@@ -598,12 +607,6 @@ function layout(all){
       mode.big=mode.ratio>=.5?'term':'plan'
       draw()
     })
-  }
-  $('empty')?.remove()
-  if(!sessions.size){
-    const empty=element('','button')
-    empty.id='empty';empty.textContent='＋ 새 터미널 열기';empty.onclick=()=>add()
-    place(empty,{x:term.x+term.w/2-75,y:term.y+term.h/2-22,w:150,h:44})
   }
   if(root)divide(root,term)
 }
@@ -751,7 +754,24 @@ function dragTab(start,id,source){
   })
 }
 const refreshMail=initHistory(()=>sessions.get(focus)?.term.focus())
-$('project').onclick=()=>host.project(true)
+const launch=initLauncher(host,dir=>{
+  home=dir
+  document.body.classList.remove('landing')
+  add(null,dir)
+})
+function landing(){
+  focus=null
+  root=null
+  visible=false
+  plan={}
+  plans.splice(0,plans.length,plan)
+  opened.clear()
+  $('folder').textContent=$('folder').title=''
+  document.body.classList.add('landing')
+  draw()
+  launch(false)
+}
+$('project').onclick=()=>launch(!!sessions.size)
 function cycle(step){
   if(!sessions.size||document.querySelector('dialog[open]'))return
   const ids=leaves(root).flatMap(g=>g.ids)
@@ -769,7 +789,7 @@ document.addEventListener('keydown',e=>{
 for(const dialog of document.querySelectorAll('dialog')){
   dialog.addEventListener('click',e=>{
     const r=dialog.getBoundingClientRect()
-    if(e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))
+    if(dialog.id!=='launcher'&&e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))
       dialog.close('cancel')
   })
 }
@@ -778,7 +798,14 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')menu.open=false})
 // Refresh the selected design even while the agent has not returned to its shell.
 let reading=false
 setInterval(async()=>{
-  if(reading||document.hidden||!visible||!plan.root||plan.missing)return
+  if(reading||document.hidden||!sessions.size)return
+  // When an agent creates the first file, the shell may not return to its prompt.
+  if(!visible&&!opened.has(plans[0].root)&&sessions.get(focus)?.agent){
+    reading=true
+    try{await follow()}finally{reading=false}
+    return
+  }
+  if(!visible||!plan.root||plan.missing)return
   reading=true
   const current=plan,dir=current.root
   try{
@@ -790,9 +817,10 @@ host.messages().then(data=>setTheme(data.theme==='light'?'light':'dark'))
 host.project(false).then(data=>{
   home=data.root;problem=data.coreError
   next=data.last // before any new tab, so it gets no address the kept history uses
+  window.onresize=draw
+  if(data.landing)return landing()
   const ids=data.terminals?.length?data.terminals.map(n=>create(data.cwds[n]||home,n)):[create(home)]
-  focus=ids[0]
+  focus=ids.includes(data.activeTab)?data.activeTab:ids[0]
   root=pane(...ids)
   select(focus)
-  window.onresize=draw
 })

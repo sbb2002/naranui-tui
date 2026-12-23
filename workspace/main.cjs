@@ -5,24 +5,43 @@ const pty=require('@lydell/node-pty')
 const base=resolve(__dirname,'..')
 let root=app.getPath('home'),chosen=false
 const {design,usable}=require('./project.cjs')
+const projects=require('./setup.cjs')
+let selection=null,activeTab
+// Only a directory picked in this window can be initialized. The renderer never supplies a write path.
+ipcMain.handle('setup',async(e,action,options)=>{
+  if(!win||e.senderFrame!==win.webContents.mainFrame)return
+  try{
+    if(['open','create','convert'].includes(action)){
+      const title={open:'프로젝트 열기',create:'새 프로젝트를 만들 상위 폴더',convert:'나란히로 전환할 폴더'}[action]
+      const {filePaths}=await dialog.showOpenDialog(win,{title,properties:['openDirectory']})
+      if(!filePaths.length)return {cancelled:true}
+      selection=null
+      const dir=projects.local(filePaths[0])
+      const info=action==='convert'?projects.inspect(dir):{root:dir}
+      selection={action,dir}
+      return info
+    }
+    if(action!=='finish'||!selection)throw Error('폴더를 다시 선택하세요.')
+    const {action:kind,dir}=selection
+    const result=kind==='open'?{root:dir}:projects.setup(dir,{...options,create:kind==='create'})
+    selection=null
+    if(options?.newWindow){
+      require('node:child_process').spawn(process.execPath,[base,'--project='+result.root],{
+        cwd:base,detached:true,stdio:'ignore',windowsHide:true
+      }).unref()
+    }else root=result.root
+    return result
+  }catch(error){return {error:error.message}}
+})
 ipcMain.handle('project',async(e,choose)=>{
   if(!win||e.senderFrame!==win.webContents.mainFrame)return
-  if(!choose){
-    await ready
-    return {root,cwds,terminals:restored,last,coreError}
-  }
-  const {filePaths}=await dialog.showOpenDialog(win,{properties:['openDirectory']})
-  if(!filePaths.length)return
-  const dir=filePaths[0]
-  // Leave current terminals running in their original window.
-  require('node:child_process').spawn(process.execPath,[base,'--project='+dir],{
-    cwd:base,detached:true,stdio:'ignore',windowsHide:true
-  }).unref()
+  await ready
+  return {root,cwds,terminals:restored,last,coreError,activeTab,landing:!chosen&&!restored.length}
 })
 // The 설계도 of the project around a folder. With pick, the user chooses the folder.
 ipcMain.handle('plan',async(e,dir,pick)=>{
   if(!win||e.senderFrame!==win.webContents.mainFrame)return
-  if(!pick)return design(dir)
+  if(!pick)return design(dir,root)
   const {filePaths}=await dialog.showOpenDialog(win,{title:'설계도를 볼 프로젝트 폴더',defaultPath:usable(dir)?dirname(dir):root,properties:['openDirectory']})
   if(filePaths.length)return {data:design(filePaths[0]),dir:filePaths[0],name:basename(filePaths[0])}
 })
@@ -144,6 +163,11 @@ function loadMail(){
     fs.unlinkSync(mail)
     broker.restore(data,restored.map(n=>'n'+n))
     cwds=data.cwds||{}
+    activeTab=data.activeTab
+    if(!chosen&&restored.length){
+      const prior=data.root||cwds[activeTab]||cwds[restored[0]]
+      if(usable(prior))root=prior
+    }
     // A new tab must not take the address of an ended one that the history still names.
     last=Math.max(0,...broker.history.flatMap(m=>[m.src,m.dst]).map(id=>Number(id.slice(1))||0))
   }catch(error){console.error(error)}
@@ -176,7 +200,9 @@ ipcMain.on('shell',(e,op,id,a,b)=>{
       const pathKey=Object.keys(process.env).find(k=>k.toLowerCase()==='path')||'Path'
       own[pathKey]=join(__dirname,'bridge')+';'+process.env[pathKey]
       const args=['-NoLogo','-NoProfile'],cwd=usable(a)?a:root
-      broker.peers.get('n'+id).cwd=cwd
+      const opening=broker.peers.get('n'+id)
+      opening.cwd=cwd
+      workflow.applyDefaults(opening,projects.defaults(cwd,root))
       const proc=core?core.open(id,{argv:[powershell(),...args,'-NoExit','-Command',CLEAN+';'+HOOK],cwd,env:own}):
         pty.spawn(powershell(),[...args,'-NoExit','-Command',HOOK],{cwd,cols:80,rows:24,env:{...process.env,...own}})
       shells.set(id,proc)
@@ -195,6 +221,7 @@ ipcMain.on('shell',(e,op,id,a,b)=>{
   if(!shell)return
   const peer=broker.peers.get('n'+id)
   if(op==='level'&&workflow.levels.includes(a)){
+    peer.levelPinned=true
     workflow.setLevel(peer,a)
     broker.update({...broker.info(peer),probe:true})
     broker.flush(peer)
@@ -205,7 +232,16 @@ ipcMain.on('shell',(e,op,id,a,b)=>{
     // Done becomes Idle when the user looks at the tab. The prompt is still just as ready.
     if(!['idle','done'].includes(a))peer.ready=false
   }
-  if(op==='cwd'&&usable(a))peer.cwd=a
+  if(op==='active')activeTab=id
+  if(op==='defaults'||op==='cwd'&&usable(a)){
+    if(op==='cwd')peer.cwd=a
+    if(op==='defaults')peer.modePinned=peer.levelPinned=false
+    if(op==='defaults'||!peer.agent){
+      workflow.applyDefaults(peer,projects.defaults(peer.cwd,root))
+      broker.notify(peer)
+      if(op==='defaults')broker.flush(peer)
+    }
+  }
   if(op==='gate'&&typeof a==='string')peer.gate=a
   if(op==='menu'){peer.ready=false;peer.menus++}
   if(op==='ack'&&peer.override==='done'){peer.override='';peer.state='idle';broker.notify(peer)}
@@ -261,9 +297,9 @@ app.whenReady().then(()=>{
     const working=peers.filter(p=>[p.state,p.override].some(s=>['running','needs'].includes(s))||
       p.state==='starting'&&restored.includes(Number(p.id.slice(1)))).length
     const agents=core?peers.filter(p=>p.auto).length:0
-    const choice=!working&&!agents?1:await ask({
+    const choice=!working&&!agents&&!(core&&shells.size)?1:await ask({
       buttons:core?['취소','모두 종료','유지하고 닫기']:['취소','종료'],
-      message:working?`작업 중인 터미널 ${working}개가 있습니다.`:`에이전트가 열린 터미널 ${agents}개가 있습니다.`,
+      message:working?`작업 중인 터미널 ${working}개가 있습니다.`:agents?`에이전트가 열린 터미널 ${agents}개가 있습니다.`:`터미널 ${shells.size}개를 다음 실행에 이어서 사용할까요?`,
       detail:core?'이 창의 모든 탭에 적용됩니다.\n모두 종료 · 실행 중인 작업과 에이전트 대화가 끝납니다.\n유지하고 닫기 · 계속 실행되고, 앱을 다시 열 때 전송 기록과 함께 이어집니다.':'창을 닫으면 실행 중인 작업이 모두 끝납니다.'})
     if(!choice)return
     keep=choice===2
@@ -285,7 +321,7 @@ app.whenReady().then(()=>{
   win.on('closed',async()=>{
     await ready
     if(!core)for(const shell of shells.values())shell.kill()
-    if(keep&&mail)try{fs.writeFileSync(mail,JSON.stringify({...broker.dump(),cwds:Object.fromEntries([...broker.peers.values()].map(p=>[p.id.slice(1),p.cwd]))}))}catch(error){console.error(error)}
+    if(keep&&mail)try{fs.writeFileSync(mail,JSON.stringify({...broker.dump(),root,activeTab,cwds:Object.fromEntries([...broker.peers.values()].map(p=>[p.id.slice(1),p.cwd]))}))}catch(error){console.error(error)}
     shells.clear();broker.close()
     await Promise.race([core?.close(),new Promise(resolve=>setTimeout(resolve,3000))])
     app.exit()

@@ -50,7 +50,11 @@ async function idle(){
   const t=await open()
   try{
     await t.close()
-    assert(await t.gone(),'idle window must close without asking')
+    if(process.env.NARANUI_BACKEND!=='native'){
+      assert.equal(await t.count(),1)
+      await t.answer(1)
+    }
+    assert(await t.gone(),'idle window should close after terminal decision')
   }finally{await t.quit()}
 }
 Promise.all([busy(),idle()]).then(()=>console.log('PASS close confirmation'))

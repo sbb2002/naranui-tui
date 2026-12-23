@@ -1,0 +1,75 @@
+function initLauncher(host,start){
+  const by=id=>document.getElementById(id)
+  const dialog=by('launcher'),form=by('projectForm')
+  let kind='',busy=false,newWindow=false,selected=false
+  function reset(){
+    form.reset()
+    selected=false
+    by('choices').hidden=false
+    by('projectOptions').hidden=true
+    by('projectError').textContent=''
+    by('launchTitle').textContent=newWindow?'프로젝트 · 새 창':'프로젝트 시작'
+  }
+  function show(other){
+    if(dialog.open)return
+    newWindow=other
+    reset()
+    by('cancelProject').hidden=!other
+    if(other)dialog.showModal()
+    else dialog.show()
+  }
+  async function run(job){
+    if(busy)return
+    busy=form.inert=true
+    by('projectError').textContent=''
+    try{await job()}
+    catch(e){by('projectError').textContent=e.message}
+    finally{busy=form.inert=false}
+  }
+  async function finish(){
+    if(!selected)throw Error('찾아보기에서 폴더를 다시 선택하세요.')
+    const result=await host.setup('finish',{
+      newWindow,name:by('projectName').value.trim(),enabled:by('enabled').checked,
+      level:by('defaultLevel').value,goal:by('projectGoal').value,
+      constraints:by('constraints').value,
+      selected:Array.from(form.querySelectorAll('[name=agent]:checked'),x=>x.value)
+    })
+    if(result.error)throw Error(result.error)
+    dialog.close()
+    if(!newWindow)start(result.root)
+  }
+  async function browse(action){
+    const info=await host.setup(action)
+    if(info.error){
+      selected=false
+      throw Error(info.error)
+    }
+    if(info.cancelled)return
+    selected=true
+    kind=action
+    if(kind==='open')return finish()
+    const create=kind==='create'
+    by('choices').hidden=true
+    by('projectOptions').hidden=false
+    by('launchTitle').textContent=create?'새 프로젝트':'기존 프로젝트 전환'
+    by('nameRow').hidden=!create
+    by('projectName').required=create
+    by('projectPath').textContent=(create?'상위 폴더 · ':'대상 폴더 · ')+info.root
+    by('goalRow').hidden=!!info.hasPlan
+    by('constraintRow').hidden=!!info.current
+    by('enabled').disabled=by('defaultLevel').disabled=!!info.current
+    by('enabled').checked=info.current?.enabled??true
+    by('defaultLevel').value=info.current?.defaultLevel||'L2'
+    by('finishProject').textContent=create?'생성하고 열기':'전환하고 열기'
+    by('projectHelp').textContent=(create?'목표가 정해지면 구현 전에 설계도 초안을 구체화하세요.':
+      '기존 .dev 파일과 설정은 보존하며 선택한 지침의 나란히 영역만 추가 또는 갱신합니다.')+
+      (info.warning?' 기존 설계도 확인 필요 · '+info.warning:'')
+  }
+  for(const btn of form.querySelectorAll('[data-project]'))btn.onclick=()=>run(()=>browse(btn.dataset.project))
+  by('browse').onclick=()=>run(()=>browse(kind))
+  by('backProject').onclick=reset
+  by('cancelProject').onclick=()=>dialog.close()
+  dialog.oncancel=e=>{if(!newWindow||busy)e.preventDefault()}
+  form.onsubmit=e=>{e.preventDefault();run(finish)}
+  return show
+}

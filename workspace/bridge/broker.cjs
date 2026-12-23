@@ -147,6 +147,8 @@ class Broker{
     const saved=this.savedModes?.get(id)
     peer.level=mode.levels.includes(saved?.level)?saved.level:'L2'
     peer.mode=saved?.mode!==false
+    peer.modePinned=saved?.modePinned??!!saved
+    peer.levelPinned=saved?.levelPinned??!!saved?.level
     peer.guide=saved?.guide
     this.savedModes?.delete(id)
     this.peers.set(id,peer)
@@ -163,7 +165,7 @@ class Broker{
   // Everything the next window needs to go on with the same terminals: history, unread messages and sequence numbers.
   dump(){
     const all=new Set([...this.history,...[...this.peers.values()].flatMap(p=>p.messages)])
-    const modes=[...this.peers.values()].map(({id,mode,guide,level})=>[id,{mode,guide,level}])
+    const modes=[...this.peers.values()].map(({id,mode,guide,level,modePinned,levelPinned})=>[id,{mode,guide,level,modePinned,levelPinned}])
     return {modes,seq:[...this.seq],messages:[...all].map(m=>({entry:m,show:this.presentation.get(m),recent:this.history.includes(m)}))}
   }
   // ids: terminals that are still running. Messages to any other stay in the history only.
@@ -183,6 +185,7 @@ class Broker{
       case 'mode':
         ensure(args.length<=1&&(!args.length||['on','off'].includes(arg)),'nara [on|off]')
         if(arg){
+          peer.modePinned=true
           mode.setMode(peer,arg==='on')
           this.update({...this.info(peer),probe:true})
           this.flush(peer)

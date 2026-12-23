@@ -1007,6 +1007,7 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<script src="pipeline.js"></script>
 <script>
 // Embedded offline sample from NARANUI/.dev/local/gpchan.json (no network required)
 const SAMPLE_DATA = {
@@ -2160,18 +2161,7 @@ $("fileInput").addEventListener("change", (ev) => {
   const reader = new FileReader();
   reader.onload = () => {
     try {
-      const parsed = JSON.parse(String(reader.result));
-      if (!parsed || !Array.isArray(parsed.features) || typeof parsed.nodes !== "object") {
-        throw new Error("features 배열과 nodes 객체가 필요합니다.");
-      }
-      if (!parsed.features.length || !parsed.nodes || Array.isArray(parsed.nodes) ||
-          Object.entries(parsed.nodes).some(([key,n]) => !n || n.id !== key || !n.name || typeof n.note !== "string" ||
-            (["file","anchor","start","end","digest"].some(k=>Object.hasOwn(n,k)) ?
-              (!n.file || !n.anchor || !Number.isInteger(n.start) || !Number.isInteger(n.end) || !/^[a-f0-9]{64}$/.test(n.digest)) : !progressLabel(n))) ||
-          parsed.features.some(f => !f.paths.length || f.paths.some(p =>
-            !p.steps.length || p.steps.some(k => !Object.hasOwn(parsed.nodes,k))))) {
-        throw new Error("진행 상태 또는 소스 위치가 있는 탐색기 JSON을 선택하세요.");
-      }
+      const parsed = NaraPipeline.validate(JSON.parse(String(reader.result).replace(/^\uFEFF/,'')));
       if (getTotalNoteCount() && !confirm("지도를 바꾸면 현재 메모가 지워집니다. 계속할까요?")) return;
       state.notes = {};
       $("openProject").hidden=true;

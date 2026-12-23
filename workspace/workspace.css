@@ -104,3 +104,30 @@ body[data-theme=light] .handle:hover{background:#138675}
 #caption{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #viewer img{display:block;max-width:90vw;max-height:76vh;margin:auto}
 body[data-theme=light] #viewer{background:white;color:#24344b}
+
+#launcher{width:min(520px,94vw);padding:26px;max-height:calc(100vh - 68px);overflow:auto;box-shadow:0 18px 60px #0004}
+#launcher:not(:modal){position:fixed;z-index:5;inset:46px 0 0;margin:auto}
+#launcher [hidden],header button[hidden]{display:none}
+#launcher h1{font-size:21px;letter-spacing:-.6px;margin:0}
+#launcher .launchTop,#launcher .launchActions,#launcher .defaults,#launcher .location{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#launcher .launchTop{margin-bottom:20px}
+#launcher #cancelProject{font-size:22px;padding:2px 9px}
+#choices,#projectOptions{display:grid;gap:12px}
+#choices button,#launcher fieldset,#launcher input:not([type=checkbox]),#launcher select{border:1px solid #495571;border-radius:9px;background:#171e2b;color:inherit;font:inherit}
+#choices button{display:grid;text-align:left;gap:6px;padding:16px 18px;white-space:normal}
+#choices b{font-size:15px}
+#choices span,#projectHelp,#projectPath{font-size:12px;line-height:1.6;color:#aebdd4}
+#projectHelp{margin:0}
+#launcher #choices button:hover,#launcher #choices button:focus-visible{border-color:#4bc7a6;background:#28433f;color:white}
+#launcher input:not([type=checkbox]){display:block;margin-top:6px;width:100%;padding:9px}
+#launcher input{accent-color:#38ac8d}
+#launcher select{padding:7px}
+#launcher fieldset{display:flex;gap:14px;padding:12px}
+#projectPath{overflow-wrap:anywhere;user-select:text}
+#launcher #finishProject{background:#7de4ca;color:#102e28;font-weight:700;padding:10px 16px}
+#projectError:not(:empty){display:block;margin-top:12px;color:#ffac91;overflow-wrap:anywhere}
+body[data-theme=light] #launcher,body[data-theme=light] #launcher :is(#choices button,fieldset,input,select){background:#fff;color:#223650;border-color:#cedbe9}
+body[data-theme=light] #launcher :is(b,button,#projectPath,#projectHelp,#choices span){color:#234968}
+body[data-theme=light] #launcher #choices button:hover{background:#e7f7f3}
+body[data-theme=light] #launcher #projectError{color:#a02a19}
+body.landing #desk{background:radial-gradient(ellipse at center,#43879420,transparent 70%)}

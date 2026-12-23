@@ -1,0 +1,83 @@
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os')
+const assert=require('node:assert/strict')
+const {pathToFileURL}=require('node:url')
+const {chromium}=require('playwright-core')
+const projects=require('../workspace/setup.cjs')
+const {design}=require('../workspace/project.cjs')
+;(async()=>{
+  const browser=await chromium.launch({channel:'chrome',headless:true})
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'nara-launch-'))
+  try{
+    const errors=[],page=await browser.newPage({viewport:{width:980,height:720}})
+    page.on('pageerror',e=>{errors.push(e);console.error(e)})
+    page.setDefaultTimeout(6500)
+    let action,chosen=temp
+    await page.exposeFunction('browseProject',(op,options)=>{
+      if(op!=='finish'){
+        action=op
+        if(!chosen)return {cancelled:true}
+        return op==='convert'?projects.inspect(chosen):{root:chosen}
+      }
+      if(action==='open')return {root:chosen}
+      return projects.setup(chosen,{...options,create:action==='create'})
+    })
+    await page.exposeFunction('loadPlan',dir=>design(dir))
+    await page.addInitScript(temp=>{
+      window.openedTabs=[]
+      window.host={
+        setup:window.browseProject,plan:window.loadPlan,project:async()=>location.hash==='#restore'?
+          {root:temp,last:0,terminals:[2,5],activeTab:5,cwds:{2:temp,5:temp+'/Demo'}}:
+          {root:temp,last:0,landing:true,terminals:[]},
+        output(fn){window.output=fn},toggle(){},cycle(){},reveal(){},peer(){},
+        messages:async()=>({theme:'dark',history:[],peers:[]}),
+        shell(op,id,dir){if(op==='open')window.openedTabs.push([id,dir])}
+      }
+    },temp)
+    const url=pathToFileURL(path.join(__dirname,'../workspace/index.html')).href
+    await page.goto(url)
+    await page.waitForSelector('#launcher')
+    if(process.env.NARA_SCREENSHOT)await page.screenshot({path:process.env.NARA_SCREENSHOT})
+    assert.deepEqual(await page.evaluate(()=>openedTabs),[])
+    chosen=null
+    await page.click('[data-project=open]')
+    assert.ok(await page.isVisible('#launcher'))
+    chosen=temp
+    await page.click('[data-project=open]')
+    await page.waitForSelector('[data-session="1"]')
+    assert.deepEqual(await page.evaluate(()=>openedTabs),[[1,temp]])
+    assert.equal(await page.locator('iframe.plan').count(),0)
+    assert.deepEqual(fs.readdirSync(temp),[])
+    await page.click('[data-tab="1"] .end')
+    await page.click('#confirmClose [value=close]')
+    await page.waitForSelector('#launcher')
+    await page.click('[data-project=create]')
+    await page.fill('#projectName','Demo')
+    await page.fill('#projectGoal','Explore')
+    await page.selectOption('#defaultLevel','L4')
+    await page.uncheck('[value="GEMINI.md"]')
+    if(process.env.NARA_FORM)await page.screenshot({path:process.env.NARA_FORM})
+    await page.click('#finishProject')
+    const frame=page.frameLocator('iframe.plan:visible')
+    await frame.locator('#goal').waitFor()
+    assert.equal(await frame.locator('#goal').textContent(),'Explore')
+    const folder=path.join(temp,'Demo')
+    assert.equal(projects.defaults(folder).defaultLevel,'L4')
+    assert.ok(!fs.existsSync(path.join(folder,'GEMINI.md')))
+    await page.evaluate(()=>output(2,'','normal'))
+    await page.waitForSelector('#launcher')
+    chosen=folder
+    await page.click('[data-project=convert]')
+    assert.ok(await page.isDisabled('#defaultLevel'))
+    await page.click('#finishProject')
+    await frame.locator('#goal').waitFor()
+    assert.ok(fs.existsSync(path.join(folder,'GEMINI.md')))
+    await page.goto(url+'#restore')
+    await page.reload()
+    await page.waitForSelector('[data-active="5"]')
+    await frame.locator('#goal').waitFor()
+    assert.ok(!await page.isVisible('#launcher'))
+    assert.deepEqual(await page.evaluate(()=>openedTabs.map(x=>x[0])),[2,5])
+    assert.deepEqual(errors,[])
+    console.log('PASS no initial shell, cancel, folder, close, new, exit, convert, restore focused tab')
+  }finally{await browser.close();fs.rmSync(temp,{force:true,recursive:true})}
+})()

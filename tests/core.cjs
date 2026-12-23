@@ -30,7 +30,7 @@ async function open({cwd,home}){
   const main=await app.evaluate(()=>process.pid)
   const p=await app.firstWindow()
   p.setDefaultTimeout(15000)
-  await p.waitForSelector('[data-tab]')
+  await p.waitForSelector('[data-tab],#launcher[open]')
   const t={app,p,main,
     text:id=>p.evaluate(id=>{const b=sessions.get(id)?.term.buffer.active;return b?Array.from({length:b.length},(_,i)=>b.getLine(i).translateToString(true)).join('\n'):''},id),
     state:(id,v)=>p.waitForSelector(`[data-tab="${id}"][data-status=${v}]`),
@@ -73,10 +73,10 @@ const cases={
     t=await open({home:at.home})
     assert.deepEqual(await t.p.evaluate(()=>[...sessions].map(([id,s])=>[id,s.cwd])),[[1,other]])
     await t.state(1,'running')
-    // The next window has nothing to bring back and starts in the home folder.
+    // No other detached terminal exists, so another window starts at the chooser.
     const u=await open({home:at.home})
-    await u.state(1,'idle')
-    assert.equal(await u.p.evaluate(()=>sessions.get(1).cwd),require('node:os').homedir())
+    assert.equal(await u.p.evaluate(()=>sessions.size),0)
+    assert.ok(await u.p.isVisible('#launcher'))
     await u.quit(1);await t.quit(1)
   },
   async 'keep, restore, message, end'(){
@@ -302,9 +302,9 @@ const cases={
     await t.type(2,'nara send n1 "remember me"')
     await until('the message',async()=>(await history()).length===1)
     await t.p.waitForFunction(()=>['done','idle'].includes(sessions.get(2).status))
-    await t.quit(2)
+    await t.quit(1)
     const files=()=>fs.readdirSync(at.home).filter(f=>f.startsWith('history-'))
-    // Nothing was busy, so no question was asked and everything ended: no copy may remain.
+    // Explicit termination must leave no history copy.
     assert.deepEqual(files(),[])
 
     t=await open(at)

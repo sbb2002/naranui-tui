@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="workspace.css"><link rel="stylesheet" href="history.css"></head>
 <body>
 <header><strong><i>∥</i> NARANUI</strong>
-<button id="project" title="프로젝트 열기 · 새 창" aria-label="프로젝트 열기 · 새 창"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z M3 10h18"/></svg></button><span id="folder"></span>
+<button id="project" title="프로젝트 열기 또는 만들기" aria-label="프로젝트 열기 또는 만들기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z M3 10h18"/></svg></button><span id="folder"></span>
 <div class="space"></div>
 <details><summary title="설정" aria-label="설정">⚙</summary><section>
 <b>현재 터미널</b>
@@ -16,7 +16,7 @@
 <option value="L1">L1 · 보조</option><option value="L2" selected>L2 · 협업</option>
 <option value="L3">L3 · 위임</option><option value="L4">L4 · 자율</option>
 </select></label>
-<small id="scope"></small>
+<small id="scope"></small><button id="useDefaults" hidden>프로젝트 기본 설정으로 복귀</button>
 <button id="preview">결과 이미지 열기…</button>
 <input id="images" type="file" multiple accept="image/png,image/jpeg,image/webp" hidden>
 <b>창 배치</b>
@@ -27,7 +27,38 @@
 <div class="modeRow" role="group" aria-label="위치반전"><span>위치반전</span><button data-mode="first plan">ON</button><button data-mode="first term">OFF</button></div>
 <small>터미널을 우클릭하거나 탭을 끌어 나눌 수 있습니다</small>
 </section></details></header>
-<dialog id="viewer" aria-label="결과 이미지">
+<dialog id="launcher" aria-labelledby="launchTitle">
+  <form id="projectForm">
+    <div class="launchTop"><h1 id="launchTitle">프로젝트 시작</h1><button type="button" id="cancelProject" aria-label="닫기">×</button></div>
+    <div id="choices">
+      <button type="button" data-project="open"><b>프로젝트 열기</b><span>폴더를 선택해 터미널과 기존 설계도를 엽니다.</span></button>
+      <button type="button" data-project="create"><b>새 프로젝트</b><span>새 폴더에 개발 지침과 설계도 초안을 만듭니다.</span></button>
+      <button type="button" data-project="convert"><b>기존 프로젝트 전환</b><span>기존 파일을 유지하고 나란히 문서를 추가합니다.</span></button>
+    </div>
+    <div id="projectOptions" hidden>
+      <label id="nameRow">프로젝트 이름<input id="projectName" maxlength="100" autocomplete="off"></label>
+      <div class="location"><output id="projectPath"></output><button type="button" id="browse">찾아보기…</button></div>
+      <label id="goalRow">최종 목표 · 선택<input id="projectGoal" maxlength="500" placeholder="완성되면 무엇을 할 수 있나요?"></label>
+      <label id="constraintRow">제약 사항 · 선택<input id="constraints" maxlength="4000" placeholder="실행 환경, 비용, 승인 지점 등"></label>
+      <div class="defaults">
+        <label><input type="checkbox" id="enabled" checked> 나란히 개발 절차</label>
+        <label>기본 단계 <select id="defaultLevel">
+          <option value="L1">L1 보조</option><option value="L2" selected>L2 협업</option>
+          <option value="L3">L3 위임</option><option value="L4">L4 자율</option>
+        </select></label>
+      </div>
+      <fieldset><legend>에이전트 시작 지침</legend>
+        <label><input type="checkbox" name="agent" value="CLAUDE.md" checked> Claude</label>
+        <label><input type="checkbox" name="agent" value="AGENTS.md" checked> Codex</label>
+        <label><input type="checkbox" name="agent" value="GEMINI.md" checked> Gemini</label>
+      </fieldset>
+      <p id="projectHelp"></p>
+      <div class="launchActions"><button type="button" id="backProject">뒤로</button><button id="finishProject" type="submit"></button></div>
+    </div>
+    <output id="projectError" role="alert"></output>
+  </form>
+</dialog>
+<dialog id="viewer"  aria-label="결과 이미지">
   <div><button id="prevImage" aria-label="이전 이미지">‹</button>
     <span id="caption"></span><button id="nextImage" aria-label="다음 이미지">›</button>
     <button id="closeViewer" aria-label="이미지 닫기">×</button></div>
@@ -81,4 +112,5 @@
 <script src="../node_modules/@xterm/xterm/lib/xterm.js"></script>
 <script src="../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
 <script src="history.js"></script>
+<script src="launcher.js"></script>
 <script src="workspace.js"></script></body></html>
