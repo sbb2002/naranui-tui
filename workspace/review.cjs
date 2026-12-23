@@ -3,6 +3,7 @@ const path=require('node:path')
 const {audit,hash}=require('./sync.cjs')
 const {design,projectRoot}=require('./project.cjs')
 const {validate}=require('../prototypes/neon/pipeline.js')
+const notes=require('./notes.cjs')
 
 // Per-user comparison state. Never put a copy of project source in the snapshot.
 function snapshot(data){
@@ -30,7 +31,9 @@ async function review(folder,project){
   if(!project?.pipeline)return project
   const check=await audit(project)
   try{check.base=baseline(folder,project)}catch{check.baseError='비교 기준을 읽을 수 없습니다.'}
-  return {...project,check}
+  const memo={notes:{}}
+  try{memo.notes=notes.load(project.root).notes}catch(e){memo.notesError=e.message}
+  return {...project,check,...memo}
 }
 function recipients(broker,root){
   return [...broker.peers.values()].filter(p=>p.agent&&p.mode&&projectRoot(p.cwd,p.boundary)===root)
@@ -45,6 +48,7 @@ function context(project,id){
   return {id,name:node.name,note:node.note,goal,paths,criteria:criteria?.filter(c=>c.steps.includes(id)),
     file:node.file,anchor:node.anchor,start:node.start,end:node.end}
 }
+function hasNotes(root,id){try{return Object.hasOwn(notes.load(root).notes,id)}catch{return false}}
 function prepare(broker,root,id,boundary){
   const project=design(root,boundary)
   if(!project?.pipeline||project.root!==root)throw Error('프로젝트 설계도를 다시 확인하세요.')
@@ -66,7 +70,7 @@ async function sendRequest(broker,root,id,payload,boundary){
   const {dst,agent,revision,level,request}=payload
   if(revision!==info.revision||!info.targets.some(t=>t.id===dst&&t.agent===agent&&t.level===level))
     throw Error('대상 또는 설계가 변경됐습니다. 다시 열어 확인하세요.')
-  const body=requestText(info.context,request,level)
+  const body=requestText(info.context,request,level)+(hasNotes(root,id)?' 이 블록에 메모가 있습니다. nara notes '+id+'로 읽고 참고하세요.':'')
   if(body.length>8192)throw Error('경로와 요청 내용이 전송 한도를 넘습니다.')
   const target=broker.peers.get(dst)
   const valid=()=>target.agent===agent&&target.mode&&target.level===level&&projectRoot(target.cwd,target.boundary)===root

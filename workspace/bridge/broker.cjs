@@ -212,6 +212,15 @@ class Broker{
         }
         break
       }
+      // The block memos of the project this terminal is in. Agents add; editing and deleting stay with the user.
+      case 'note':
+      case 'notes':{
+        ensure(action==='note'?args.length>1:args.length<2,'nara notes [ID] | nara note ID "메모"')
+        const project=require('../project.cjs').design(peer.cwd,peer.boundary),store=require('../notes.cjs')
+        ensure(project?.pipeline&&(!arg||Object.hasOwn(project.pipeline.nodes,arg)),'unknown design block')
+        const notes=action==='note'?store.change(project,{op:'add',node:arg,body:rest.join(' ')},peer.label||peer.auto||peer.id):store.load(project.root).notes
+        return {notes:arg?{[arg]:notes[arg]||[]}:notes}
+      }
       case 'status':
         ensure([...states.slice(0,5),'auto'].includes(arg),'invalid status')
         if(arg!=='running'&&arg!=='auto')peer.step=null

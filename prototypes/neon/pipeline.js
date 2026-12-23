@@ -4,9 +4,9 @@ const NaraPipeline=(()=>{
   const list=(items,minItems=1)=>({type:'array',items,minItems})
   const record=(properties,required=Object.keys(properties))=>({type:'object',properties,required})
   const steps=list(text)
-  const path=record({label:text,steps})
+  const path=record({label:text,steps,role:{enum:['primary','fallback']},when:text},['label','steps'])
   const feature=record({id:text,name:text,paths:list(path)})
-  const criterion=record({label:text,steps,requireVerification:{type:'boolean'}},['label','steps'])
+  const criterion=record({label:text,steps,requireVerification:{type:'boolean'},feature:text},['label','steps'])
   const coordinates=['file','anchor','start','end','digest']
   const node=record({
     id:text,name:text,note:string,status:{enum:['planned','in_progress','review','blocked','done','verified']},
@@ -57,7 +57,10 @@ const NaraPipeline=(()=>{
       seen.add(f.id)
       f.paths.forEach((p,j)=>references(p,'features['+i+'].paths['+j+']'))
     })
-    data.criteria?.forEach((c,i)=>references(c,'criteria['+i+']'))
+    data.criteria?.forEach((c,i)=>{
+      references(c,'criteria['+i+']')
+      if(c.feature!==undefined&&!seen.has(c.feature))throw Error('criteria['+i+'].feature · 없는 기능 '+c.feature)
+    })
     return data
   }
   return {schema,validate}

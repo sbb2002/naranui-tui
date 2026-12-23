@@ -45,6 +45,11 @@ ipcMain.handle('review',async(e,action,dir,id,payload)=>{
   try{
     if(action==='prepare')return changes.prepare(broker,dir,id,root)
     if(action==='send')return await changes.sendRequest(broker,dir,id,payload,root)
+    if(action==='note'){
+      const project=design(dir,root)
+      if(project?.root!==dir)throw Error('프로젝트가 변경됐습니다.')
+      return {notes:require('./notes.cjs').change(project,{...payload,node:id},'사람')}
+    }
     if(action==='save'){
       const project=design(dir,root)
       if(!project?.pipeline||project.root!==dir||JSON.stringify(project.pipeline)!==payload)

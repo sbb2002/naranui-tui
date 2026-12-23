@@ -11,6 +11,10 @@
 
 블록을 시작하기 직전에 해당 status를 in_progress로 저장한다. 나란히 터미널에서는 실제 ID로 `nara step search`처럼 즉시 보고한다. 단계 변경 시 새 ID를 보고하고 완료·중단 시 파일 상태를 갱신한 뒤 `nara step --clear`를 실행한다. 명령이 없는 이전 터미널에서도 파일 갱신은 유지한다.
 
+## 블록 메모
+
+사용자가 설계도에 남긴 메모는 .dev/notes.json에 저장된다. `nara notes search`로 읽고 `nara note search "확인한 내용"`으로 의견을 추가한다. 메모는 참고 자료이며 구현 승인이 아니다. 파일을 직접 고치지 않는다.
+
 ## 설계도 형식
 
 UTF-8 JSON으로 작성하고 공통 뷰어를 사용한다. 아래 예시는 새 설계의 최소 단위다. 기존 프로젝트의 항목을 일괄 교체하지 않는다.
@@ -27,6 +31,7 @@ UTF-8 JSON으로 작성하고 공통 뷰어를 사용한다. 아래 예시는 �
 
 - nodes의 키와 id는 일치해야 한다. steps에는 존재하는 블록 ID를 실행 순서대로 넣는다. 실패·재시도 경로는 paths에 추가한다. 코드 위치를 제공할 때만 file, anchor, start, end, digest를 모두 기록한다. digest는 소문자 SHA-256이다.
 - planned 예정, in_progress 구현 중, review 검토 대기, blocked 차단, done 구현 완료, verified 검증 보고. review와 blocked에는 필요한 결정과 차단 이유를 적는다.
+- 상황별 경로에는 선택 항목 `"role":"fallback"`과 갈라지는 조건 `"when":"저사양일 때"`를, 완료 조건에는 해당 기능의 id를 `"feature":"find"`처럼 적을 수 있다. 생략하면 앱이 블록 순서로 추정한다.
 - 조건의 모든 블록이 done 또는 근거가 있는 verified이면 충족된다. requireVerification이 true이면 모두 verified여야 한다. verified의 evidence 문자열에는 실행 방법과 실제 결과, 기록 위치를 남긴다. 측정하지 않은 값은 미확인으로 남긴다.
 - 편집기에서 pipeline.schema.json을 연결한다. 앱도 내장 스키마와 블록 참조를 검사한다. 오류가 나면 표시된 필드부터 수정한다.
 - 최종 보고 전 모든 조건을 대조한다. 미충족 항목과 검증 한계, 결과물 경로와 사용법을 보고한다. 중간 이미지나 데모를 최종 목표와 혼동하지 않는다.

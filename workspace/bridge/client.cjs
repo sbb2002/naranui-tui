@@ -36,11 +36,11 @@ async function main([action,...args]){
     console.log(JSON.stringify(await sync(process.cwd(),id,options)))
     return
   }
-  if(!['ls','send','reply','receipt','inbox','wait','status','step','name'].includes(action)){
-    console.log('nara [on|off] | nara ls | send n2 "message" | send n2 --file PATH | send n2 - (UTF-8 stdin) | reply n1 (same forms as send) | receipt SEQ | inbox [--all] | wait [seconds] | sync ID [--file PATH] [--anchor TEXT] [--note TEXT] | step ID | step --clear | status idle|running|done|needs|error|auto | name LABEL|auto')
+  if(!['ls','send','reply','receipt','inbox','wait','status','step','note','notes','name'].includes(action)){
+    console.log('nara [on|off] | nara ls | send n2 "message" | send n2 --file PATH | send n2 - (UTF-8 stdin) | reply n1 (same forms as send) | receipt SEQ | inbox [--all] | wait [seconds] | sync ID [--file PATH] [--anchor TEXT] [--note TEXT] | step ID | step --clear | notes [ID] | note ID "메모" (same forms as send) | status idle|running|done|needs|error|auto | name LABEL|auto')
     return
   }
-  const sends=['send','reply'].includes(action)
+  const sends=['send','reply','note'].includes(action)
   if(sends&&args[1]==='-')args[1]=require('node:fs').readFileSync(0,'utf8').trimEnd()
   else if(sends&&args[1]==='--file'){
     if(!args[2])throw Error('Expected a UTF-8 file path')

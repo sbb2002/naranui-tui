@@ -459,11 +459,22 @@ function queueActivity(){
   })
 }
 function store(data){
-  const old=designs.get(data.root),json=JSON.stringify(data)
+  const {notes,notesError,...rest}=data,memo=JSON.stringify([notes,notesError])
+  const old=designs.get(data.root),json=JSON.stringify(rest)
+  if(old&&old.memo!==memo){
+    old.memo=memo
+    Object.assign(old.data,{notes,notesError})
+    sendNotes(old)
+  }
   if(old?.json===json)return false
-  designs.set(data.root,{...old,data,json})
+  designs.set(data.root,{...old,data,json,memo})
   if(data.pipeline)old?.el?.contentWindow.postMessage({theme,check:data.check,activity:activityFor(data.root),pipeline:data.pipeline},'*')
   return true
+}
+function sendNotes(d){
+  if(!d.data.pipeline)return
+  d.el?.contentWindow.postMessage({notes:d.data.notes||{}},'*')
+  if(d.data.notesError)d.el?.contentWindow.postMessage({notice:d.data.notesError},'*')
 }
 const requestBox=$('blockRequest'),drafts=new Map()
 let requestPending=false
@@ -518,10 +529,21 @@ window.addEventListener('message',async e=>{
   const dir=d.data.root
   if(e.data==='pipeline-ready'){
     e.source.postMessage({theme,check:d.data.check,activity:activityFor(dir),pipeline:d.data.pipeline},'*')
+    sendNotes(d)
     return
   }
   if(!visible||plan.root!==dir||d.el.hidden||!host.review)return
   if(e.data?.action==='editBlock'&&Object.hasOwn(d.data.pipeline.nodes,e.data.id))await askEdit(d,e.data.id)
+  if(e.data?.action==='history')$('mail').click()
+  if(e.data?.action==='note'){
+    const {op,node,id,body}=e.data
+    const result=await host.review('note',dir,node,{op,id,body})
+    if(result.error)e.source.postMessage({notice:result.error},'*')
+    else{
+      const now=designs.get(dir)
+      if(now)store({...now.data,notes:result.notes,notesError:undefined})
+    }
+  }
   if(e.data?.action==='baseline'){
     const result=await host.review('save',dir,null,JSON.stringify(d.data.pipeline))
     if(!result.error&&designs.get(dir)===d)store({...d.data,check:{...d.data.check,base:result}})
