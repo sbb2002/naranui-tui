@@ -80,12 +80,13 @@ class Broker{
     const reason=!p.agent?'no_direct_agent':blocked||(p.override==='done'?'manual_done':'')||(!p.ready&&p.gate)||'checking'
     return {...result,delivery:'queued',enterSent:false,reason,check:'nara receipt '+msg.seq}
   }
-  async flush(peer){
+  async flush(peer,direct,valid=()=>true){
     const guide=peer.guide
+    if(direct&&(guide&&!guide.read||peer.messages.some(m=>!m.read)))return
     const instruction=guide&&!guide.read
-    const msg=instruction?guide:peer.messages.find(m=>!m.read)
+    const msg=instruction?guide:direct||peer.messages.find(m=>!m.read)
     const pid=peer.agent
-    const available=()=>peer.guide===guide&&pid&&peer.agent===pid&&peer.ready&&!msg.read&&!held.includes(peer.reported)&&
+    const available=()=>valid()&&peer.guide===guide&&pid&&peer.agent===pid&&peer.ready&&!msg.read&&!held.includes(peer.reported)&&
       ['idle','done'].includes(peer.state)&&(!peer.override||peer.override==='idle')&&
       this.peers.get(peer.id)===peer
     if(!msg||peer.sending||!available())return
@@ -105,7 +106,7 @@ class Broker{
       msg.read=true
       msg.delivery='draft'
       await new Promise(resolve=>setTimeout(resolve,350))
-      if(await current()&&peer.guide===guide&&peer.revision===revision&&['idle','done'].includes(peer.state)&&
+      if(await current()&&valid()&&peer.guide===guide&&peer.revision===revision&&['idle','done'].includes(peer.state)&&
           (!peer.override||peer.override==='idle')&&peer.menus===menus&&!held.includes(peer.reported)){
         peer.ready=false
         peer.sent=instruction?null:msg;peer.sentAt=Date.now()
@@ -235,7 +236,7 @@ class Broker{
     this.notify(peer)
     return this.info(peer)
   }
-  async deliver(src,dst,body,isReply=false){
+  async deliver(src,dst,body,isReply=false,valid){
     ensure(typeof body==='string'&&body.trim()&&body.length<=8192&&!/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(body),'invalid message')
     const peer=this.peers.get(src)
     const target=this.peers.get(dst)
@@ -259,9 +260,17 @@ class Broker{
     this.presentation.set(entry,{display,at:Date.now(),
       sender:src==='human'?'나':peer.label||peer.auto||src,
       agent:peer?.auto||'',recipient:target.label||target.auto||dst})
+    // A block edit is bound to the reviewed project, session and agent.
+    // Never leave it in a queue that could later reach a different process.
+    if(valid){
+      ensure(src==='human'&&valid(),'대상 터미널이 변경되었습니다.')
+      await this.flush(target,entry,valid)
+      ensure(entry.delivery,'전송하지 않았습니다. 에이전트가 대기 중이고 입력창이 비어 있는지 확인하세요.')
+    }
     target.messages.push(entry)
     this.history.push(entry)
     if(this.history.length>100)this.history.shift()
+    if(valid){this.notify(target);return this.receipt(entry)}
     this.update({...this.info(target),probe:true})
     this.flush(target)
     // Give a ready terminal time to paste and submit. The queue remains live on timeout.

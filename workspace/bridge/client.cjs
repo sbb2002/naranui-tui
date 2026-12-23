@@ -24,8 +24,20 @@ async function main([action,...args]){
     console.log(JSON.stringify(await request('mode',action?[action,...args]:[])))
     return
   }
+  if(action==='sync'){
+    const [id,...rest]=args,options={}
+    if(!id||rest.length%2)throw Error('nara sync ID [--file PATH] [--anchor TEXT] [--note TEXT]')
+    for(let i=0;i<rest.length;i+=2){
+      if(!['--file','--anchor','--note'].includes(rest[i]))throw Error('unknown option')
+      options[rest[i].slice(2)]=rest[i+1]
+    }
+    if(!(await request('mode',[])).mode)throw Error('NARANUI OFF')
+    const {sync}=require('../sync.cjs')
+    console.log(JSON.stringify(await sync(process.cwd(),id,options)))
+    return
+  }
   if(!['ls','send','reply','receipt','inbox','wait','status','step','name'].includes(action)){
-    console.log('nara [on|off] | nara ls | send n2 "message" | send n2 --file PATH | send n2 - (UTF-8 stdin) | reply n1 (same forms as send) | receipt SEQ | inbox [--all] | wait [seconds] | step ID | step --clear | status idle|running|done|needs|error|auto | name LABEL|auto')
+    console.log('nara [on|off] | nara ls | send n2 "message" | send n2 --file PATH | send n2 - (UTF-8 stdin) | reply n1 (same forms as send) | receipt SEQ | inbox [--all] | wait [seconds] | sync ID [--file PATH] [--anchor TEXT] [--note TEXT] | step ID | step --clear | status idle|running|done|needs|error|auto | name LABEL|auto')
     return
   }
   const sends=['send','reply'].includes(action)

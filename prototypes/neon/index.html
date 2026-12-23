@@ -821,7 +821,7 @@
   #drawer details[open] summary{margin-bottom:14px}
   @media(max-width:900px){
     .workspace:has(#drawer:not([hidden])){grid-template-columns:minmax(0,1fr)}
-    #drawer{position:absolute;inset:0 0 0 auto;width:min(365px,100vw)}
+    #drawer{position:absolute;z-index:5;background:var(--surface);inset:0 0 0 auto;width:min(365px,100vw)}
     .feature-list{order:3;width:100%;justify-content:center}
     .topbar,.canvas-toolbar{padding:8px 12px}
     .feature-card,.feature-card.active{padding:7px;font-size:13px}
@@ -916,6 +916,75 @@
     .feature-list{order:3;flex-basis:100%;flex-wrap:nowrap}
   }
 
+  #changeToggle{display:inline-flex;gap:3px;padding:6px;align-items:center}
+  #changeToggle svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.65}
+  #changeToggle.attention,.sourceCheck.attention{background:var(--curated-bg);color:var(--curated);border-color:var(--curated-border)}
+  #changes{inset:6px 6px auto auto;margin:0;padding:15px;width:min(420px,100vw - 12px);max-height:calc(100dvh - 12px);overflow:auto;background:var(--surface);color:var(--ink);border:1px solid var(--border-strong);border-radius:14px;box-shadow:0 14px 40px #0005;font-size:13px}
+  #checkSummary,.sourceCheck{color:var(--ink-2);font-size:12px;white-space:pre-line;line-height:1.5;padding:8px 0}
+  #changeList{margin:12px 0;overflow-wrap:anywhere}
+  .changeRow{padding:10px 8px;border-left:3px solid var(--edge,var(--border-strong));background:var(--surface-2);margin-bottom:6px}
+  .changeRow button{cursor:pointer;border:0;background:none;color:var(--ink);text-align:left;font:inherit;font-weight:650;padding:0}
+  .changeRow p{margin:5px 0}
+  .pair{display:grid;gap:5px;margin:6px 0;font-size:12px;white-space:pre-wrap}
+  .pair del,.pair ins{white-space:pre-wrap;text-decoration:none;padding:5px 8px;line-height:1.45}
+  .pair del{background:#db52621c}.pair ins{background:#21b88b1d}
+  .pair del:before{content:'−  ';color:#df5969}.pair ins:before{content:'+  ';color:#20ac82}
+  [data-change=added]{--edge:#26c491}
+  [data-change=changed],[data-change=warning]{--edge:#eab045}
+  [data-change=removed]{--edge:#e56e77;border-left-style:dashed}
+  .compareChanges .graph-node[data-change]{border:2px solid var(--edge)}
+  .graph-node.mismatch:after{content:'⚠';font-size:14px;color:var(--curated)}
+  .graph-node.mismatch{border-color:var(--curated-border)}
+  #drawer .pane-header{display:flex;align-items:center;gap:8px;padding:9px 14px;flex:none}
+  #selectedIdLabel{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #editBlock{color:var(--note);background:var(--note-bg);white-space:nowrap}
+  #drawer .pane-scroll{overscroll-behavior:contain}
+  #compactNav{display:none}
+  .workspace:has(#drawer:not([hidden])){grid-template-columns:minmax(0,1fr)}
+  #drawer{position:absolute;z-index:5;background:var(--surface);inset:0 0 0 auto;width:min(380px,80vw);border-left:1px solid var(--border);box-shadow:-10px 0 26px #0002}
+  .workspace:has(#drawer:not([hidden])) #canvasWrap{padding-right:min(400px,82vw);scroll-padding-right:min(400px,82vw)}
+  @media(orientation:portrait){
+    #drawer{position:absolute;inset:auto 0 0;width:100%;height:min(65%,460px);border:1px solid var(--border-strong);border-radius:17px 17px 0 0;box-shadow:0 -10px 28px #0003}
+    #drawer:before{content:'';display:block;flex:none;width:34px;height:3px;background:var(--border-strong);margin:7px auto 0;border-radius:4px}
+    .workspace:has(#drawer:not([hidden])) #canvasWrap{padding-right:8px;scroll-padding-right:0;padding-bottom:min(65dvh,468px);scroll-padding-bottom:min(65%,460px)}
+  }
+  @media (orientation:landscape) and (max-height:440px), (min-aspect-ratio: 5/2), (max-width:390px){
+    .topbar{padding:4px 7px;gap:6px;display:flex;flex-wrap:nowrap}
+    .feature-list,.canvas-toolbar{display:none}
+    #compactNav{display:flex;flex:1;min-width:0;gap:5px;align-items:center}
+    #compactNav select{font:600 12px var(--font-sans);border:1px solid var(--border);padding:5px 6px;min-width:0;max-width:235px;color:var(--ink);background:var(--surface-2);border-radius:7px;flex:1}
+    #livePick{background:none;border:none;padding:6px;cursor:pointer}
+    #goalToggle{width:48px;height:36px;gap:0;border-radius:9px}
+    #goalToggle span{font-size:9px}#goalToggle strong{font-size:14px}
+    .canvas-stage-wrap{padding:7px 12px}
+    .graph-stage{gap:8px}
+    .graph-node{min-height:44px;padding:7px;font-size:13px}
+    .compare .route{padding:6px}
+    .top-actions{gap:3px}
+    #drawer .pane-header{padding:4px 10px}
+    #drawer .pane-scroll{padding:10px}
+    #activity{display:none}
+  }
+  @media(max-width:390px){
+    .topbar{flex-wrap:wrap}
+    #compactNav{order:3;flex-basis:100%}
+  }
+  @media(max-height:210px) and (orientation:landscape){
+    .topbar{padding:2px 5px}
+    #goalToggle{height:28px;width:40px}#goalToggle span{display:none}
+    #drawer{position:fixed;top:0;width:min(430px,83vw)}
+    .canvas-stage-wrap{padding:4px 10px}
+    .graph-node{min-height:32px;padding-block:4px}
+  }
+  @media(prefers-reduced-motion:no-preference){
+    #drawer:not([hidden]){animation:enterPanel .16s ease-out}
+    @keyframes enterPanel{from{transform:translateX(25px)}}
+    @media(orientation:portrait){
+      #drawer:not([hidden]){animation-name:enterSheet}
+      @keyframes enterSheet{from{transform:translateY(30px)}}
+    }
+  }
+
 </style>
 </head>
 <body>
@@ -931,7 +1000,15 @@
       <span>완료 조건</span><strong id="goalCount" aria-live="polite"></strong>
     </button>
     <nav class="feature-list" id="featureList" aria-label="기능"></nav>
+    <div id="compactNav">
+      <select id="featurePick" aria-label="기능 선택"></select>
+      <select id="pathPick" aria-label="경로 선택"></select>
+      <button id="livePick" hidden aria-label="현재 작업"></button>
+    </div>
     <div class="top-actions">
+      <button id="changeToggle" aria-label="변경 사항 보기" class="btn" title="변경 사항 보기" popovertarget="changes" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v18H4zM12 3v18M6 9h4M14 14h4M16 12v4"/></svg><span id="changeCount"></span>
+      </button>
       <input id="searchInput" class="search-input" type="search" placeholder="블록 검색  /" title="블록 검색  /" aria-label="블록 검색">
       <div id="results" hidden><div id="nodeIndexList" class="node-index-list"></div></div>
       <details id="tools"><summary class="btn" aria-label="더 보기">•••</summary>
@@ -951,6 +1028,13 @@
     <div id="criteria"></div>
     <div id="legend" aria-label="상태 범례"></div>
   </div>
+  <div id="changes" popover="auto" role="dialog" aria-label="설계 변경 내역">
+    <div class="goal-heading"><strong>변경 사항</strong><button class="btn" popovertarget="changes" popovertargetaction="hide" aria-label="변경 내역 닫기">×</button></div>
+    <div id="checkSummary"></div>
+    <label><input type="checkbox" id="showChanges"> 설계도에 추가·수정 표시</label>
+    <div id="changeList"></div>
+    <button class="btn" id="saveBaseline">현재 설계로 비교 기준 갱신</button>
+  </div>
   <main class="workspace">
     <!-- Center Pane: Architecture / Path Canvas -->
     <section class="pane center-pane" aria-label="경로 및 구조 캔버스">
@@ -968,6 +1052,7 @@
     </section>
     <aside class="pane" id="drawer" hidden aria-label="블록 상세">
       <div class="pane-header"><span id="selectedIdLabel" class="mono"></span>
+        <button id="editBlock" class="btn" hidden>수정 요청</button>
         <button class="btn" id="closeDrawer" aria-label="상세 닫기">×</button>
       </div>
       <div class="pane-scroll" id="inspectorBody"></div>
@@ -978,6 +1063,105 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="pipeline.js"></script>
+<script>
+// User-visible deltas are based on stable block IDs, independent of graph placement.
+function initChanges(openNode){
+  const by=id=>document.getElementById(id)
+  const panel=by('changes'),toggle=by('changeToggle'),list=by('changeList')
+  let flags=new Map(),issues={},current=null,base=null
+  const labels={added:'추가',removed:'삭제',changed:'수정',warning:'확인 필요'}
+  const fields={name:'이름',note:'설명',status:'진행 상태',file:'파일',anchor:'기준점',
+    start:'시작 줄',end:'끝 줄',digest:'코드 해시',evidence:'검증 근거'}
+  function text(tag,body){
+    const el=document.createElement(tag)
+    el.textContent=body
+    return el
+  }
+  function diff(row,key,old,value){
+    if(old===value)return
+    const section=document.createElement('div')
+    section.className='pair'
+    section.append(text('b',key),text('del',old??'없음'),text('ins',value??'없음'))
+    row.append(section)
+  }
+  function paths(plan){
+    const map=new Map()
+    for(const f of plan.features)f.paths.forEach((p,i)=>{
+      map.set(f.id+'/'+i,f.name+' · '+p.label+'  '+p.steps.map(id=>plan.nodes[id]?.name||id).join(' → '))
+    })
+    return [...map.values()].join('\n')
+  }
+  const conditions=p=>(p.criteria||[]).map(c=>c.label+' ['+c.steps.join(', ')+']'+(c.requireVerification?' 검증 필수':'')).join('\n')
+  function render(){
+    const scroll=list.scrollTop
+    list.replaceChildren()
+    const summary=document.createElement('div')
+    summary.className='changeRow'
+    diff(summary,'목표',base.goal,current.goal)
+    diff(summary,'실행 경로',paths(base),paths(current))
+    diff(summary,'완료 조건',conditions(base),conditions(current))
+    if(summary.childElementCount)list.append(summary)
+    const changed=new Map()
+    for(const id of new Set([...Object.keys(current.nodes),...Object.keys(base.nodes)])){
+      const before=base.nodes[id],after=current.nodes[id],issue=issues[id]
+      const flag=!after?'removed':!before?'added':Object.keys(fields).some(k=>before[k]!==after[k])?'changed':null
+      if(!flag&&!issue)continue
+      changed.set(id,flag||'warning')
+      const row=document.createElement('div')
+      row.className='changeRow'
+      row.dataset.change=flag||'warning'
+      const title=text(after?'button':'strong',labels[flag||'warning']+' · '+(after||before).name)
+      if(after)title.onclick=()=>{panel.hidePopover();openNode(id)}
+      row.append(title)
+      if(issue)row.append(text('p','⚠ '+issue.warning+' · '+after.file))
+      if(before&&after){
+        for(const [key,label] of Object.entries(fields))diff(row,label,before[key],after[key])
+      }else row.append(text('p',(after||before).note))
+      list.append(row)
+    }
+    flags=changed
+    const count=list.childElementCount
+    by('changeCount').textContent=count||''
+    toggle.classList.toggle('attention',!!Object.keys(issues).length)
+    if(!count)list.append(text('p','기준 이후 설계 변경이 없습니다.'))
+    list.scrollTop=scroll
+  }
+  function update(data,check){
+    toggle.hidden=!check
+    if(!check)return
+    current=data
+    issues=check.issues||{}
+    base=check.base?.data||data
+    const linked=Object.values(data.nodes).filter(n=>n.file).length
+    const unlinked=Object.keys(data.nodes).length-linked
+    by('checkSummary').textContent=[check.base?.at&&new Date(check.base.at).toLocaleString()+' 기준',
+      '코드 연결 '+linked+' · 미연결 '+unlinked,check.error,check.baseError].filter(Boolean).join('\n')
+    render()
+  }
+  function decorate(card,id){
+    if(flags.has(id))card.dataset.change=flags.get(id)
+    if(issues[id]){
+      card.classList.add('mismatch')
+      card.title='⚠ '+issues[id].warning+' · '+card.title
+    }
+  }
+  by('showChanges').onchange=e=>document.body.classList.toggle('compareChanges',e.target.checked)
+  const save=by('saveBaseline'),label=save.textContent
+  let timer
+  function reset(){clearTimeout(timer);timer=null;save.textContent=label}
+  panel.addEventListener('toggle',reset)
+  save.onclick=()=>{
+    if(!timer){
+      save.textContent='다시 눌러 기준 교체'
+      timer=setTimeout(reset,4500)
+      return
+    }
+    reset()
+    parent.postMessage({action:'baseline'},'*')
+  }
+  return {update,decorate}
+}
+</script>
 <script>
 // Embedded offline sample from NARANUI/.dev/local/gpchan.json (no network required)
 const SAMPLE_DATA = {
@@ -1413,6 +1597,14 @@ function findNodeReferences(nodeId) {
 }
 
 // A step is an occurrence in a path. A repeated block has one inspector and several positions.
+const changes=initChanges(id=>selectNodeAndEnsureFeature(id));
+let check;
+$('editBlock').onclick=()=>{
+  if(state.selectedNodeId)parent.postMessage({action:'editBlock',id:state.selectedNodeId},'*');
+};
+$('featurePick').onchange=e=>{state.activeFeatureId=e.target.value;changePath(0)};
+$('pathPick').onchange=e=>changePath(Number(e.target.value));
+$('livePick').onclick=()=>$('activity').click();
 const lamps={planned:'예정',working:'구현 중',review:'검토 대기',blocked:'차단',done:'충족',proof:'검증 필요'};
 let activity={steps:[],busy:false};
 function isWorking(id){
@@ -1420,6 +1612,7 @@ function isWorking(id){
 }
 function statusOf(n,verify=false){
   if(isWorking(n.id))return 'working';
+  if(check?.issues?.[n.id]||n.file&&check?.error)return 'proof';
   if(n.status==='verified')return typeof n.evidence==='string'&&n.evidence.trim()?'done':'proof';
   if(n.status==='done')return verify?'proof':'done';
   return ['review','blocked'].includes(n.status)?n.status:'planned';
@@ -1442,10 +1635,13 @@ function renderActivity(){
   const btn=$('activity');
   btn.hidden=!live.length&&!activity.busy;
   btn.replaceChildren();
+  $('livePick').hidden=btn.hidden;
   if(btn.hidden)return;
   const target=live[0];
   btn.append(lamp('working'),target?target.name+(live.length>1?' 외 '+(live.length-1):''):'작업 중 · 단계 미보고');
   btn.title=target?'구현 중 · '+live.map(n=>n.name).join(', ')+' · 클릭하여 이동':'에이전트가 작업 중입니다. 아직 작업 블록을 보고하지 않았습니다.';
+  $('livePick').title=btn.title;
+  $('livePick').replaceChildren(lamp('working'));
   btn.disabled=!target;
   btn.onclick=()=>{if(target)selectNodeAndEnsureFeature(target.id)};
 }
@@ -1496,6 +1692,9 @@ function renderTopbar() {
 
 function renderLeftPane() {
   const features = state.data.features;
+  const select=$('featurePick');
+  select.replaceChildren(...features.map(f=>new Option(f.name,f.id)));
+  select.value=state.activeFeatureId;
   const fList = $("featureList");
   fList.innerHTML = "";
   for (const f of features) {
@@ -1548,6 +1747,10 @@ function renderLeftPane() {
 
 function renderCanvas() {
   const feature = getActiveFeature();
+  const picker=$('pathPick');
+  picker.hidden=feature.paths.length<2;
+  picker.replaceChildren(new Option('전체 비교','-1'),...feature.paths.map((p,i)=>new Option(p.label,i)));
+  picker.value=String(state.activePathIndex);
   // Path filter bar
   const filterBar = $("pathFilterBar");
   filterBar.innerHTML = "";
@@ -1622,6 +1825,7 @@ function renderCanvas() {
       if(node.status||isWorking(id))card.append(lamp(statusOf(node)));
       if(getNodeNotes(id).length)card.insertAdjacentHTML('beforeend','<i title="메모 있음"></i>');
       card.title=[isWorking(id)?'구현 중':progressLabel(node),node.note].filter(Boolean).join(' · ');
+      changes.decorate(card,id);
       card.onclick=()=>selectNodeAndEnsureFeature(id,card.dataset.position);
       lane.append(card);
     });
@@ -1701,6 +1905,15 @@ function renderInspector() {
     </section>
   `;
 
+  const warning=check?.issues?.[node.id];
+  if(check){
+    const link=document.createElement('div');
+    link.className='sourceCheck';
+    if(warning||check.error)link.classList.add('attention');
+    link.textContent=!node.file?'코드 미연결 · 수정 요청으로 연결할 수 있습니다.':
+      check.error|| (warning?'⚠ '+warning.warning+(warning.start?' · 현재 '+warning.start+'–'+warning.end+'줄':''):'연결 코드 일치');
+    body.querySelector('.inspector-head').append(link);
+  }
   if(typeof node.evidence==="string" && node.evidence.trim()){
     const proof=document.createElement("p");
     proof.textContent="검증 근거 · "+node.evidence;
@@ -1878,7 +2091,7 @@ function selectNodeAndEnsureFeature(nodeId,position) {
   }
   renderAll();
   $("inspectorBody").scrollTop = 0;
-  $("closeDrawer").focus();
+  $("closeDrawer").focus({preventScroll:true});
 }
 
 function copyText(text, successMsg) {
@@ -1914,7 +2127,8 @@ function renderAll() {
   renderInspector();
   renderCanvas();
 
-  document.querySelector(".graph-node.selected")?.scrollIntoView({block:"nearest",inline:"nearest"});
+  const selected=document.querySelector('.graph-node.selected');
+  if(selected)selected.scrollIntoView({block:'nearest',inline:'nearest'});
 }
 
 /* Event wiring */
@@ -1981,7 +2195,7 @@ function closeDrawer() {
 }
 $("closeDrawer").onclick = closeDrawer;
 document.addEventListener("click", e=>{
-  if(state.selectedNodeId && !e.target.closest("#drawer,.graph-node,.node-index-item,#objective,#goalToggle,.top-actions,.feature-card,.filter-chip")) closeDrawer();
+  if(state.selectedNodeId && !e.target.closest("#drawer,.graph-node,.node-index-item,#objective,#changes,#goalToggle,.top-actions,.feature-card,.filter-chip")) closeDrawer();
 }, true);
 document.addEventListener("click", e=>{
   if (!e.target.closest("#tools")) $("tools").open = false;
@@ -1992,14 +2206,14 @@ document.addEventListener("click", e=>{
 });
 document.addEventListener("keydown", ev=>{
   if(ev.key==="Escape") {
-    if ($('objective').matches(':popover-open'))return;
+    if (document.querySelector(':popover-open'))return;
     if ($("tools").open) $("tools").open=false;
     else if (state.searchQuery) {resetSearch(); renderCanvas();}
     else if (state.selectedNodeId) closeDrawer();
     else document.activeElement.blur();
     return;
   }
-  if (ev.target.closest("#objective") || ev.target.matches("input,textarea,select") || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if (ev.target.closest("#objective,#changes") || ev.target.matches("input,textarea,select") || ev.ctrlKey || ev.metaKey || ev.altKey) return;
   if (ev.key==="/") {ev.preventDefault();$("searchInput").focus();}
   if (/^Arrow/.test(ev.key)) {
     const nodes = [...document.querySelectorAll(".graph-node")];
@@ -2012,8 +2226,11 @@ document.addEventListener("keydown", ev=>{
 if (location.hash === '#workspace') {
   document.querySelector('.app').hidden=true;
   $("themeBtn").hidden=true;
+  $("fileInput").previousElementSibling.hidden=true;
+  $("editBlock").hidden=false;
   window.addEventListener('message', e=>{
     if(e.source!==parent)return;
+    if(e.data?.notice)showToast(e.data.notice);
     if(e.data?.activity){
       activity=e.data.activity;
       if(!e.data.pipeline && !document.querySelector('.app').hidden){
@@ -2026,6 +2243,8 @@ if (location.hash === '#workspace') {
     if(!e.data?.pipeline)return;
     document.querySelector('.app').hidden=false;
     state.data=e.data.pipeline;
+    check=e.data.check;
+    changes.update(state.data,check);
     // The same project may be sent again after its file changed: keep the place if it still exists.
     const feature=state.data.features.find(f=>f.id===state.activeFeatureId)||state.data.features[0];
     if(feature.id!==state.activeFeatureId||!feature.paths[state.activePathIndex]&&state.activePathIndex!==-1)state.activePathIndex=0;

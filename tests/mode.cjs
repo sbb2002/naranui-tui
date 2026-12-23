@@ -16,7 +16,7 @@ let agent
   const p=broker.peers.get('n1'),q=broker.peers.get('n2')
   const cli=async args=>{
     const {stdout}=await require('node:util').promisify(execFile)(process.execPath,
-      [require.resolve('../workspace/bridge/client.cjs'),...args],{env,windowsHide:true})
+      [require.resolve('../workspace/bridge/client.cjs'),...args],{cwd:tmp,env,windowsHide:true})
     return JSON.parse(stdout)
   }
   assert.equal((await cli([])).mode,true)
@@ -39,6 +39,10 @@ let agent
   const write=()=>fs.writeFileSync(path.join(tmp,'.dev','pipeline.json'),JSON.stringify(pipeline))
   write()
   assert.equal(design(tmp).pipeline.nodes.a.status,'planned')
+  fs.writeFileSync(path.join(tmp,'walk.js'),'let speed=1')
+  assert.equal((await cli(['sync','a','--file','walk.js'])).changed,true)
+  assert.equal(design(tmp).pipeline.nodes.a.anchor,'@file')
+  write()
   p.cwd=tmp
   assert.equal((await cli(['step','a'])).step.id,'a')
   assert.equal(q.step,undefined)
@@ -104,6 +108,16 @@ let agent
   assert.match(writes[4],/NARANUI ON · L4 적용/)
   assert.equal(writes.length,5)
   assert.equal(broker.info(kept).notice,'draft')
+  kept.ready=false
+  const send=valid=>broker.deliver('human','n1','테스트 요청',false,valid)
+  await assert.rejects(send(()=>true))
+  assert.equal(kept.messages.length,0)
+  kept.ready=true
+  kept.shell.write=s=>writes.push(s)
+  await assert.rejects(send(()=>false))
+  assert.equal(writes.length,5)
+  assert.equal((await send(()=>true)).delivery,'submitted')
+  assert.equal(writes[6],'\r')
   console.log('PASS L2, CLI, isolation, planned graph, approval hold, direct agent, toggle, restore, draft')
 })().finally(async()=>{
   broker.close()

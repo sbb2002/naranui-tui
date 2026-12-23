@@ -38,12 +38,28 @@ ipcMain.handle('project',async(e,choose)=>{
   await ready
   return {root,cwds,terminals:restored,last,coreError,activeTab,landing:!chosen&&!restored.length}
 })
+const changes=require('./review.cjs')
+const reviewFolder=()=>join(app.getPath('userData'),'design-baselines')
+ipcMain.handle('review',async(e,action,dir,id,payload)=>{
+  if(!win||e.senderFrame!==win.webContents.mainFrame)throw Error('workspace only')
+  try{
+    if(action==='prepare')return changes.prepare(broker,dir,id,root)
+    if(action==='send')return await changes.sendRequest(broker,dir,id,payload,root)
+    if(action==='save'){
+      const project=design(dir,root)
+      if(!project?.pipeline||project.root!==dir||JSON.stringify(project.pipeline)!==payload)
+        throw Error('설계도가 변경됐습니다. 최신 설계도를 확인하세요.')
+      return changes.baseline(reviewFolder(),project,true)
+    }
+    throw Error('알 수 없는 작업')
+  }catch(e){return {error:e.message}}
+})
 // The 설계도 of the project around a folder. With pick, the user chooses the folder.
 ipcMain.handle('plan',async(e,dir,pick)=>{
   if(!win||e.senderFrame!==win.webContents.mainFrame)return
-  if(!pick)return design(dir,root)
+  if(!pick)return changes.review(reviewFolder(),design(dir,root))
   const {filePaths}=await dialog.showOpenDialog(win,{title:'설계도를 볼 프로젝트 폴더',defaultPath:usable(dir)?dirname(dir):root,properties:['openDirectory']})
-  if(filePaths.length)return {data:design(filePaths[0]),dir:filePaths[0],name:basename(filePaths[0])}
+  if(filePaths.length)return {data:await changes.review(reviewFolder(),design(filePaths[0])),dir:filePaths[0],name:basename(filePaths[0])}
 })
 // Where the program in a terminal runs. It may have started right after a cd, before any prompt could report the folder.
 ipcMain.handle('where',async(e,id)=>{

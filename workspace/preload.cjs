@@ -2,6 +2,7 @@ const {contextBridge,ipcRenderer}=require('electron')
 contextBridge.exposeInMainWorld('host',{
   setup:(action,options)=>ipcRenderer.invoke('setup',action,options),
   project:choose=>ipcRenderer.invoke('project',choose),
+  review:(...args)=>ipcRenderer.invoke('review',...args),
   plan:(dir,pick)=>ipcRenderer.invoke('plan',dir,pick),
   where:id=>ipcRenderer.invoke('where',id),
   cycle:fn=>ipcRenderer.on('cycle',(_,step)=>fn(step)),

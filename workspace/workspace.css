@@ -131,3 +131,18 @@ body[data-theme=light] #launcher :is(b,button,#projectPath,#projectHelp,#choices
 body[data-theme=light] #launcher #choices button:hover{background:#e7f7f3}
 body[data-theme=light] #launcher #projectError{color:#a02a19}
 body.landing #desk{background:radial-gradient(ellipse at center,#43879420,transparent 70%)}
+
+#blockRequest{width:min(500px,92vw);max-height:90vh;overflow:auto}
+#requestForm{display:grid;gap:12px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.requestHead{display:flex;justify-content:space-between;align-items:center}
+#blockName{font-size:16px;font-weight:650;overflow-wrap:anywhere}
+#requestForm summary{display:block;text-align:left;list-style:disclosure-closed;cursor:pointer;padding:0;font-size:12px}
+#requestForm summary:before{content:'＋ '}
+#requestForm details[open] summary:before{content:'− '}
+#blockContext{white-space:pre-wrap;overflow-wrap:anywhere;max-height:140px;overflow:auto;user-select:text}
+#requestForm textarea,#requestForm select{display:block;margin-top:6px;padding:10px;width:100%;background:#101828;color:inherit;border:1px solid #65738a;border-radius:8px;font:inherit;resize:vertical}
+#requestForm small{padding:0;line-height:1.65}
+#requestResult{overflow-wrap:anywhere}
+#sendRequest{color:#0d3032;background:#77e1c4;padding:11px;font-weight:700}
+#sendRequest:disabled{opacity:.45}
+body[data-theme=light] :is(#blockRequest,#blockContext,#requestForm textarea,#requestForm select,#requestForm small,#requestForm summary,#dismissRequest){background:white;color:#203649}

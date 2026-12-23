@@ -79,7 +79,7 @@ def contents():
                 yield app + file.relative_to(ROOT).as_posix(), file
     for name in FILES:
         yield app + "vendor/herdr-core/" + name, VENDOR / name
-    for name in ("package.json", "AGENTS.md", "docs/04-messaging.md"):
+    for name in ("package.json", "AGENTS.md", "docs/04-messaging.md", "src/explorer.py"):
         yield app + name, ROOT / name
     yield "THIRD-PARTY-NOTICES.md", ROOT / "docs" / "THIRD-PARTY-NOTICES.md"
     yield "README.md", ROOT / "docs" / "05-distribution.md"

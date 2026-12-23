@@ -453,13 +453,71 @@ function store(data){
   const old=designs.get(data.root),json=JSON.stringify(data)
   if(old?.json===json)return false
   designs.set(data.root,{...old,data,json})
-  if(data.pipeline)old?.el?.contentWindow.postMessage({theme,activity:activityFor(data.root),pipeline:data.pipeline},'*')
+  if(data.pipeline)old?.el?.contentWindow.postMessage({theme,check:data.check,activity:activityFor(data.root),pipeline:data.pipeline},'*')
   return true
 }
-window.addEventListener('message',e=>{
-  if(e.data!=='pipeline-ready')return
+const requestBox=$('blockRequest'),drafts=new Map()
+let requestPending=false
+async function askEdit(project,id){
+  if(requestBox.open||requestPending)return
+  const dir=project.data.root,key=JSON.stringify([dir,id])
+  const form=$('requestForm'),target=$('requestTarget'),body=$('requestBody')
+  const output=$('requestResult'),send=$('sendRequest')
+  const info=await host.review('prepare',dir,id)
+  if(info.error||requestBox.open||plan.root!==dir||!visible){
+    if(info.error)project.el.contentWindow.postMessage({notice:info.error},'*')
+    return
+  }
+  const c=info.context
+  $('blockName').textContent=project.data.name+'  /  '+c.name+'  #'+id
+  $('blockContext').textContent=JSON.stringify(c,null,2)
+  $('contextDetails').open=false
+  target.replaceChildren(...info.targets.map(t=>new Option(t.id+' · '+t.name+' · '+t.level,t.id)))
+  if(info.targets.some(t=>t.id==='n'+focus))target.value='n'+focus
+  body.value=drafts.get(key)||''
+  body.oninput=()=>drafts.set(key,body.value)
+  send.disabled=!info.targets.length
+  target.disabled=!info.targets.length
+  output.textContent=info.targets.length?'':'이 프로젝트에서 나란히를 켜고 에이전트를 직접 실행하세요.'
+  form.onsubmit=async e=>{
+    e.preventDefault()
+    const t=info.targets.find(t=>t.id===target.value)
+    if(requestPending||!t||!body.value.trim())return
+    send.disabled=requestPending=target.disabled=body.disabled=true
+    output.textContent='빈 입력창과 대상 세션 확인 중…'
+    try{
+      const result=await host.review('send',dir,id,{dst:t.id,agent:t.agent,level:t.level,
+        request:body.value,revision:info.revision})
+      if(result.error)throw Error(result.error)
+      drafts.delete(key)
+      output.textContent=result.delivery==='submitted'?t.id+'에 전송됨 · 전송 기록에서 확인할 수 있습니다.':
+        t.id+'에 초안만 입력됨 · 해당 터미널에서 확인하세요.'
+    }catch(error){
+      output.textContent=error.message
+      send.disabled=target.disabled=false
+    }finally{requestPending=body.disabled=false}
+  }
+  body.disabled=false
+  requestBox.showModal()
+  body.focus()
+}
+$('dismissRequest').onclick=()=>{if(!requestPending)requestBox.close()}
+requestBox.oncancel=e=>{if(requestPending)e.preventDefault()}
+window.addEventListener('message',async e=>{
   const d=[...designs.values()].find(d=>d.el?.contentWindow===e.source)
-  if(d?.data.pipeline)e.source.postMessage({theme,activity:activityFor(d.data.root),pipeline:d.data.pipeline},'*')
+  if(!d?.data.pipeline)return
+  const dir=d.data.root
+  if(e.data==='pipeline-ready'){
+    e.source.postMessage({theme,check:d.data.check,activity:activityFor(dir),pipeline:d.data.pipeline},'*')
+    return
+  }
+  if(!visible||plan.root!==dir||d.el.hidden||!host.review)return
+  if(e.data?.action==='editBlock'&&Object.hasOwn(d.data.pipeline.nodes,e.data.id))await askEdit(d,e.data.id)
+  if(e.data?.action==='baseline'){
+    const result=await host.review('save',dir,null,JSON.stringify(d.data.pipeline))
+    if(!result.error&&designs.get(dir)===d)store({...d.data,check:{...d.data.check,base:result}})
+    e.source.postMessage({notice:result.error||'현재 설계를 비교 기준으로 저장했습니다.'},'*')
+  }
 })
 // A prompt also comes after every command, so the file is read again even in the same folder.
 function moved(id,dir,prompt){
@@ -621,7 +679,7 @@ function layout(all){
   let term=all
   if(visible){
     const {axis,first,ratio}=mode,dim=axis==='x'?'w':'h',span=all[dim]-6
-    const margin=Math.min(axis==='x'?150:100,Math.floor(span/3))
+    const margin=Math.min(axis==='x'?150:152,Math.floor(span/3))
     const clamp=x=>Math.max(margin,Math.min(span-margin,x))
     const cut=clamp(Math.round(span*(first==='term'?ratio:1-ratio)))
     const parts=[{...all,[dim]:cut},{...all,[axis]:cut+6,[dim]:span-cut}]
@@ -816,7 +874,7 @@ document.addEventListener('keydown',e=>{
 for(const dialog of document.querySelectorAll('dialog')){
   dialog.addEventListener('click',e=>{
     const r=dialog.getBoundingClientRect()
-    if(dialog.id!=='launcher'&&e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))
+    if(dialog.id!=='launcher'&&!requestPending&&e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))
       dialog.close('cancel')
   })
 }

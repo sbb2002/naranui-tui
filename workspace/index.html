@@ -101,6 +101,18 @@
 <button class="danger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12 M18 6L6 18"/></svg>이 터미널 닫기</button>
 <button class="danger" id="closeAll"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h12v12 M4 8h12v12H4z M7.5 11.5l5 5 M12.5 11.5l-5 5"/></svg>이 팬의 터미널 모두 닫기</button>
 </div>
+<dialog id="blockRequest" aria-labelledby="requestTitle">
+  <form id="requestForm">
+    <div class="requestHead"><strong id="requestTitle">블록 수정 요청</strong><button type="button" id="dismissRequest" aria-label="닫기">×</button></div>
+    <div id="blockName"></div>
+    <details id="contextDetails"><summary>함께 보낼 설계 정보</summary><pre id="blockContext"></pre></details>
+    <label>대상 터미널<select id="requestTarget" required></select></label>
+    <label>수정할 내용<textarea id="requestBody" required maxlength="3000" rows="4" placeholder="원하는 동작과 유지할 조건을 적어 주세요."></textarea></label>
+    <small>선택한 자동화 단계에 따라 수정과 설계도 갱신을 요청합니다. 요청 내용은 전송 기록에 남습니다.</small>
+    <output id="requestResult" role="status"></output>
+    <button id="sendRequest">수정 요청 보내기</button>
+  </form>
+</dialog>
 <dialog id="confirmClose">
   <form method="dialog">
     <strong id="closeTitle"></strong>
