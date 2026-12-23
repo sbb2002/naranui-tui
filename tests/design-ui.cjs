@@ -33,9 +33,16 @@ assert.ok(data.pipeline,data.error)
     const frame=page.frameLocator('iframe.plan')
     const card=frame.locator('.graph-node').first()
     await card.waitFor()
-    const goal=frame.locator('#goal'), count=frame.locator('#goalCount')
+    const current=data.pipeline.features[0].paths[0].steps[0]
+    await page.evaluate(id=>window.receive({id:'n1',mode:true,step:{root:testData.root,id}}),current)
+    await frame.locator('.graph-node.working').first().waitFor()
+    await page.evaluate(id=>window.receive({id:'n1',mode:true,step:{root:'unrelated',id}}),current)
+    await frame.locator('.graph-node.working').first().waitFor({state:'detached'})
+    await page.evaluate(()=>window.receive({id:'n1',mode:true,step:null}))
+    await frame.locator('.graph-node.working').first().waitFor({state:'detached'})
+    const goal=frame.locator('#goalToggle'), count=frame.locator('#goalCount')
     if(data.pipeline.goal){
-      assert.equal(await goal.textContent(),data.pipeline.goal)
+      assert.equal(await goal.getAttribute('title'),data.pipeline.goal)
       await goal.click()
       assert.equal(await frame.locator('#criteria button').count(),data.pipeline.criteria.length)
     }else assert.equal(await goal.isVisible(),false)
@@ -86,10 +93,9 @@ assert.ok(data.pipeline,data.error)
     }
     await card.click()
     await frame.locator('#newNoteBody').fill('draft')
-    await page.evaluate(()=>{
-      const p=testData.pipeline
-      p.nodes[p.features[0].paths[0].steps[0]].status='in_progress'
-    })
+    // A pending criterion can move the viewport to a different feature.
+    const visibleId=await card.getAttribute('data-node-id')
+    await page.evaluate(id=>{testData.pipeline.nodes[id].status='in_progress'},visibleId)
     await frame.locator('.working').first().waitFor()
     assert.equal(await frame.locator('#newNoteBody').inputValue(),'draft')
     // Simulate progress in the browser only, leaving the source project untouched.
@@ -100,14 +106,15 @@ assert.ok(data.pipeline,data.error)
       p.nodes[id].status='verified'
       delete p.nodes[id].evidence
     })
-    await frame.locator('#criteria small').getByText('근거 필요').waitFor({state:'attached'})
-    assert.equal(await count.textContent(),'완료 조건 0 / 2')
+    await frame.locator('#goalToggle[title=Walk]').waitFor()
+    await frame.locator('#criteria .lamp[data-status=proof]').waitFor({state:'attached'})
+    assert.equal(await count.textContent(),'0/2')
     await page.evaluate(()=>{
       const p=testData.pipeline
       Object.values(p.nodes)[0].evidence='browser test'
     })
     await frame.locator('#criteria [data-complete=true]').waitFor({state:'attached'})
-    assert.equal(await count.textContent(),'완료 조건 1 / 2')
+    assert.equal(await count.textContent(),'1/2')
     if(process.argv[2]){
       await page.goto(pathToFileURL(path.resolve(__dirname,'../prototypes/neon/index.html')).href+'#open')
       await page.locator('#openProject').waitFor()

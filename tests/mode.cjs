@@ -39,6 +39,11 @@ let agent
   const write=()=>fs.writeFileSync(path.join(tmp,'.dev','pipeline.json'),JSON.stringify(pipeline))
   write()
   assert.equal(design(tmp).pipeline.nodes.a.status,'planned')
+  p.cwd=tmp
+  assert.equal((await cli(['step','a'])).step.id,'a')
+  assert.equal(q.step,undefined)
+  await assert.rejects(cli(['step','unknown']))
+  assert.equal((await cli(['step','--clear'])).step,null)
   for(const status of ['in_progress','review','done','blocked','verified']){
     pipeline.nodes.a.status=status
     write()

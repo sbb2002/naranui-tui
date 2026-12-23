@@ -115,27 +115,6 @@
     flex-wrap: wrap;
   }
 
-  .brand-group {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-
-  .brand {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 7px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    font-size: 15px;
-  }
-  .brand-sub {
-    font-weight: 500;
-    font-size: 12px;
-    color: var(--ink-3);
-  }
-
   .pill {
     display: inline-flex;
     align-items: center;
@@ -514,36 +493,6 @@
     margin: 0 auto;
   }
 
-  .graph-svg {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    overflow: visible;
-  }
-
-  .lane-band {
-    position: absolute;
-    left: 0;
-    right: 0;
-    border-radius: var(--radius);
-    border: 1px dashed var(--border);
-    background: rgba(128, 128, 128, 0.03);
-    pointer-events: none;
-  }
-  .lane-label {
-    position: absolute;
-    left: 10px;
-    top: 6px;
-    font-size: 10.5px;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    color: var(--ink-3);
-    background: var(--bg);
-    padding: 1px 6px;
-    max-width: calc(100% - 20px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    border-radius: 4px;
-  }
-
   .graph-node {
     position: absolute;
     width: 178px;
@@ -611,37 +560,6 @@
     display: inline-flex;
     gap: 4px;
     align-items: center;
-  }
-
-  /* Bottom hover/focus status bar */
-  .hover-bar {
-    padding: 9px 16px;
-    background: var(--surface);
-    border-top: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    font-size: 12px;
-    min-height: 38px;
-  }
-  .hover-summary {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-    overflow: hidden;
-  }
-  .hover-text {
-    color: var(--ink-2);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .kbd-hint {
-    font-size: 11px;
-    color: var(--ink-3);
-    white-space: nowrap;
   }
 
   /* Right Pane: Inspector */
@@ -897,9 +815,6 @@
   .graph-node{display:flex;justify-content:center;align-items:center;gap:10px;border:1px solid var(--border-strong);height:58px;font-size:14px;font-weight:650;color:var(--ink)}
   .graph-node small{white-space:nowrap;flex:none;font:12px var(--font-mono);color:var(--note)}
   .graph-node i{position:absolute;right:7px;top:7px;background:var(--note);width:6px;height:6px;border-radius:50%}
-  /* Hover must not resize the canvas and replace the button beneath the pointer. */
-  #hoverText{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
-  .hover-bar{justify-content:center;flex:0 0 60px;line-height:1.6;text-align:center;color:var(--ink-2);font-size:13px;white-space:normal}
   #drawer{min-width:0;box-shadow:var(--shadow-md);z-index:5}
   #drawer summary{cursor:pointer;color:var(--ink-2);font-size:13px;font-weight:600}
   #drawer .inspector-head p{font-size:14px;line-height:1.6;margin-bottom:0}
@@ -911,7 +826,6 @@
     .topbar,.canvas-toolbar{padding:8px 12px}
     .feature-card,.feature-card.active{padding:7px;font-size:13px}
     .search-input{width:105px}
-    #projectBadge{display:none}
   }
   :root[data-theme=light]{--bg:#e8eff7;--surface-2:#f4f8fc;--border:#cddae8;--border-strong:#a7bace}
   .graph-node{word-break:keep-all;overflow-wrap:anywhere;line-height:1.3}
@@ -927,21 +841,81 @@
     .graph-node.working{animation:progressGlow 1.7s ease-in-out infinite alternate}
     @keyframes progressGlow{to{box-shadow:0 0 0 6px color-mix(in srgb,var(--note) 22%,transparent)}}
   }
-  .app:has(#objective:not([hidden])){grid-template-rows:auto auto minmax(0,1fr)}
-  #objective{background:var(--surface-2);border-bottom:1px solid var(--border);font-size:13px;min-width:0}
-  #objective summary{display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer;list-style:none}
-  #objective summary:after{content:"⌄";color:var(--ink-2)}
-  #objective[open] summary:after{transform:rotate(180deg)}
-  #goal{flex:1;min-width:0;line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
-  #goal:before{content:"최종 목표";font-size:11px;font-weight:700;color:var(--note);margin-right:9px}
-  #goalCount{color:var(--note);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
-  #criteria{max-height:30vh;overflow:auto;padding:0 10px 8px}
-  #criteria button{font:inherit;display:flex;text-align:left;align-items:center;gap:8px;color:var(--ink);width:100%;border:0;background:transparent;padding:7px;border-radius:6px;cursor:pointer}
+  .app{grid-template-rows:auto minmax(0,1fr)}
+  .workspace,.center-pane,.canvas-toolbar,.canvas-title-row{min-width:0}
+  .topbar{display:flex;gap:10px;flex-wrap:nowrap;padding:9px 12px;min-width:0}
+  .feature-list{order:0;flex:1;width:auto;min-width:0;justify-content:flex-start;flex-wrap:nowrap;overflow:auto;scrollbar-width:thin}
+  .feature-card,.filter-chip{white-space:nowrap;flex:none;display:flex;align-items:center;gap:6px}
+  .feature-card,.feature-card.active{padding:8px 10px;font-size:13px}
+  .top-actions{flex:none;gap:5px;flex-wrap:nowrap}
+  .search-input{width:30px;min-width:0;padding:5px;cursor:pointer;background:var(--surface-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238797ad' stroke-width='2'%3E%3Ccircle cx='10' cy='10' r='6'/%3E%3Cpath d='M15 15l5 5'/%3E%3C/svg%3E") center / 18px no-repeat}
+  .search-input:not(:focus):placeholder-shown::placeholder{color:transparent}
+  .search-input:focus,.search-input:not(:placeholder-shown){position:absolute;right:42px;width:min(230px,65vw);background:var(--surface);cursor:text;z-index:2}
+  #tools summary{padding:6px;list-style:none}
+  #goalToggle{border:1px solid var(--note-border);border-radius:13px;display:grid;align-content:center;gap:2px;width:60px;height:60px;flex:none;color:var(--note);background:var(--note-bg);cursor:pointer}
+  #goalToggle span{font-size:10px;white-space:nowrap}
+  #goalToggle strong{font:700 17px/1.2 var(--font-sans);font-variant-numeric:tabular-nums}
+  #goalToggle:hover{border-color:var(--note)}
+  #objective{position:fixed;inset:8px auto auto 8px;margin:0;padding:14px;border:1px solid var(--border-strong);color:var(--ink);background:var(--surface);border-radius:14px;box-shadow:0 14px 46px #0005;width:min(420px,100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto}
+  #objective:popover-open{display:flex;flex-direction:column;gap:10px}
+  .goal-heading{display:flex;align-items:center;justify-content:space-between}
+  .goal-heading button{font-size:17px;padding:2px 8px}
+  #goal{color:var(--ink-2);font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+  #criteria{overflow:auto;min-height:min(110px,30vh);flex:1 1 auto}
+  #criteria button{display:flex;align-items:center;gap:11px;border:0;border-top:1px solid var(--border);padding:11px 6px;text-align:left;color:inherit;background:transparent;font-size:13px;line-height:1.45;width:100%;cursor:pointer;word-break:keep-all;overflow-wrap:anywhere}
   #criteria button:hover{background:var(--surface-3)}
-  #criteria small{margin-left:auto;color:var(--ink-2);white-space:nowrap}
-  #criteria [data-complete=true] small{color:var(--note)}
-  #objective[open] #goal{display:block;max-height:12vh;overflow:auto}
-  @media(max-width:320px){#objective summary{flex-wrap:wrap}#goal{flex-basis:100%}#criteria button{flex-wrap:wrap}}
+  #legend{display:flex;gap:9px 14px;flex-wrap:wrap;padding:12px 4px 0;color:var(--ink-2);border-top:1px solid var(--border);font-size:11px}
+  #legend>span,#activity{display:inline-flex;align-items:center;gap:6px}
+  .lamp{width:9px;height:9px;border-radius:50%;background:var(--light,#8a99ac);flex:none;display:inline-block;box-shadow:0 0 0 3px color-mix(in srgb,var(--light,#8a99ac) 13%,transparent)}
+  [data-status=working]{--light:#46a5ff}
+  [data-status=done]{--light:#24bd93}
+  [data-status=review]{--light:#dfa423}
+  [data-status=proof]{--light:#ac85ed}
+  [data-status=blocked]{--light:#ed626c}
+  #activity{border:0;background:var(--observed-bg);color:var(--observed);padding:6px 10px;border-radius:8px;font-size:12px;cursor:pointer}
+  #activity:disabled{cursor:help}
+  @media(prefers-reduced-motion:no-preference){
+    :not(#legend)>.lamp[data-status=working],#goalToggle.live{animation:glow 1.3s ease-in-out infinite alternate}
+    #legend .lamp{animation:none}
+    @keyframes glow{to{box-shadow:0 0 0 5px #46a5ff45,0 0 10px #46a5ff80}}
+  }
+  .canvas-toolbar{padding:8px 12px}
+  .canvas-toolbar:has(#activity[hidden]):has(#pathFilterBar:empty){display:none}
+  .path-filter-bar{flex-wrap:nowrap;max-width:100%;overflow:auto;scrollbar-width:thin}
+  .canvas-stage-wrap{display:block;min-height:0;padding:18px 14px;scrollbar-width:thin}
+  .graph-stage{width:max-content;display:flex;flex-direction:column;gap:16px;min-height:0}
+  .route{display:flex;align-items:center;gap:0;min-width:0}
+  .route-title{font-size:12px;font-weight:650;color:var(--ink-2);border-left:3px solid var(--route);padding:4px 8px;width:116px;flex:none;overflow-wrap:anywhere}
+  .compare .route{padding:12px;background:color-mix(in srgb,var(--route) 5%,var(--bg));border:1px solid var(--border);border-radius:14px}
+  .graph-node{position:relative;flex:none;display:flex;justify-content:flex-start;width:178px;height:auto;min-height:58px;padding:11px;gap:9px}
+  .graph-node>.lamp{margin-left:auto}
+  .node-title{min-width:0}
+  .node-title em{font:600 11px var(--font-sans);color:var(--observed);margin-right:6px}
+  .flow-arrow{position:relative;display:block;flex:none;width:25px;height:2px;margin-inline:3px;background:var(--route)}
+  .flow-arrow:after{content:"";position:absolute;right:1px;top:-4px;border:solid var(--route);border-width:2px 2px 0 0;transform:rotate(45deg);width:8px;height:8px}
+  @media(orientation:portrait){
+    .graph-stage{flex-direction:row;align-items:flex-start;width:100%;justify-content:safe center;gap:10px}
+    .route{flex-direction:column;flex:1;min-width:124px;max-width:310px}
+    .compare .route{padding:9px}
+    .route-title{max-width:100%;min-width:0;width:100%;margin-bottom:12px}
+    .graph-node{width:100%}
+    .compare .graph-node{font-size:13px;padding:9px;gap:6px}
+    .flow-arrow{width:2px;height:21px;margin-block:3px}
+    .flow-arrow:after{top:auto;bottom:1px;right:-4px;transform:rotate(135deg)}
+  }
+  @media(max-width:560px){
+    .topbar{padding:8px;gap:7px}
+    .feature-card,.feature-card.active{padding:7px 5px;font-size:12px}
+    .feature-list{flex-wrap:wrap;max-height:72px;gap:2px}
+    #goalToggle{width:55px;height:55px}
+    .canvas-stage-wrap{padding:12px 8px}
+    .canvas-toolbar{padding:6px 8px}
+  }
+  @media(max-width:320px){
+    .topbar{flex-wrap:wrap}
+    .feature-list{order:3;flex-basis:100%;flex-wrap:nowrap}
+  }
+
 </style>
 </head>
 <body>
@@ -953,15 +927,12 @@
 <div class="app">
   <!-- Top Workspace Header -->
   <header class="topbar">
-    <div class="brand-group">
-      <div class="brand">
-        <span>NARANUI · 나란히</span>
-      </div>
-      <span id="projectBadge" class="pill"></span>
-    </div>
+    <button id="goalToggle" type="button" popovertarget="objective" hidden>
+      <span>완료 조건</span><strong id="goalCount" aria-live="polite"></strong>
+    </button>
     <nav class="feature-list" id="featureList" aria-label="기능"></nav>
     <div class="top-actions">
-      <input id="searchInput" class="search-input" type="search" placeholder="블록 검색  /" aria-label="블록 검색">
+      <input id="searchInput" class="search-input" type="search" placeholder="블록 검색  /" title="블록 검색  /" aria-label="블록 검색">
       <div id="results" hidden><div id="nodeIndexList" class="node-index-list"></div></div>
       <details id="tools"><summary class="btn" aria-label="더 보기">•••</summary>
         <div class="tools-list">
@@ -974,16 +945,18 @@
       </details>
     </div>
   </header>
-  <details id="objective" hidden>
-    <summary><span id="goal"></span><span id="goalCount" aria-live="polite"></span></summary>
+  <div id="objective" popover="auto" role="dialog" aria-label="완료 조건">
+    <div class="goal-heading"><strong>완료 조건</strong><button class="btn" popovertarget="objective" popovertargetaction="hide" aria-label="완료 조건 닫기">×</button></div>
+    <div id="goal"></div>
     <div id="criteria"></div>
-  </details>
+    <div id="legend" aria-label="상태 범례"></div>
+  </div>
   <main class="workspace">
     <!-- Center Pane: Architecture / Path Canvas -->
     <section class="pane center-pane" aria-label="경로 및 구조 캔버스">
       <div class="canvas-toolbar">
         <div class="canvas-title-row">
-          <div class="canvas-question" id="canvasQuestion"></div>
+          <button id="activity" type="button" hidden></button>
           <div class="path-filter-bar" id="pathFilterBar"></div>
         </div>
       </div>
@@ -992,9 +965,6 @@
         <div class="graph-stage" id="graphStage"></div>
       </div>
 
-      <div class="hover-bar" aria-live="polite">
-        <span id="hoverText"></span>
-      </div>
     </section>
     <aside class="pane" id="drawer" hidden aria-label="블록 상세">
       <div class="pane-header"><span id="selectedIdLabel" class="mono"></span>
@@ -1365,7 +1335,6 @@ const state = {
   activeFeatureId: SAMPLE_DATA.features[0].id,
   activePathIndex: 0, // -1 = all paths in feature
   selectedNodeId: null,
-  hoveredNodeId: null,
   searchQuery: "",
   notes: ['#workspace','#open'].includes(location.hash)?{}:structuredClone(INITIAL_NOTES),
   nextNoteSeq: 3,
@@ -1425,8 +1394,8 @@ function findNodeReferences(nodeId) {
   const refs = [];
   for (const feat of state.data.features) {
     feat.paths.forEach((p, pathIdx) => {
-      const stepIdx = p.steps.indexOf(nodeId);
-      if (stepIdx !== -1) {
+      for(const [stepIdx,id] of p.steps.entries()){
+        if(id!==nodeId)continue;
         refs.push({
           featureId: feat.id,
           featureName: feat.name,
@@ -1443,159 +1412,83 @@ function findNodeReferences(nodeId) {
   return refs;
 }
 
-/* Compute clean multi-path DAG layout for the active feature */
-// A tall pane is read downward, a wide one to the right. The whole pane counts, so opening the detail drawer does not turn the diagram.
-const isTall = () => innerHeight > innerWidth;
-
-function computeGraphLayout(feature, visiblePaths) {
-  const tall = isTall();
-  const nodeIds = [];
-  const nodeSet = new Set();
-  const membership = new Map(); // nodeId -> Set<pathIdx>
-  const edges = []; // { from, to, pathIdx, label }
-  const outMap = new Map();
-  const inMap = new Map();
-
-  for (const p of visiblePaths) {
-    for (let i = 0; i < p.steps.length; i++) {
-      const id = p.steps[i];
-      if (!state.data.nodes[id]) continue;
-      if (!nodeSet.has(id)) {
-        nodeSet.add(id);
-        nodeIds.push(id);
-        membership.set(id, new Set());
-        outMap.set(id, new Set());
-        inMap.set(id, new Set());
-      }
-      membership.get(id).add(p.idx);
-      if (i > 0) {
-        const prev = p.steps[i - 1];
-        if (state.data.nodes[prev]) {
-          edges.push({ from: prev, to: id, pathIdx: p.idx, label: p.label });
-          outMap.get(prev).add(id);
-          inMap.get(id).add(prev);
-        }
-      }
-    }
-  }
-
-  // Longest-path column assignment (handles branches & merges cleanly)
-  const col = new Map();
-  for (const id of nodeIds) col.set(id, 0);
-  for (let iter = 0; iter < nodeIds.length; iter++) {
-    let changed = false;
-    for (const e of edges) {
-      const nextCol = col.get(e.from) + 1;
-      if (nextCol > col.get(e.to)) {
-        col.set(e.to, nextCol);
-        changed = true;
-      }
-    }
-    if (!changed) break;
-  }
-
-  // Pull isolated source nodes forward so short branches align neatly before merge (e.g., CLI launch -> lock)
-  for (const id of nodeIds) {
-    if (inMap.get(id).size === 0 && outMap.get(id).size > 0) {
-      const minTarget = Math.min(...[...outMap.get(id)].map((t) => col.get(t)));
-      if (minTarget - 1 > col.get(id)) {
-        col.set(id, minTarget - 1);
-      }
-    }
-  }
-
-  // Separate branches with different path memberships, even in four-way comparisons.
-  const groups = new Map();
-  const laneOf = new Map();
-  const laneNames = [];
-  for (const id of nodeIds) {
-    const paths = visiblePaths.filter(p => membership.get(id).has(p.idx));
-    const key = paths.map(p => p.idx).join(",");
-    if (!groups.has(key)) {
-      groups.set(key, groups.size);
-      laneNames.push(paths.length === visiblePaths.length ? "전체 경로 공통" : paths.map(p => p.label).join(" / "));
-    }
-    laneOf.set(id, groups.get(key));
-  }
-
-  const NODE_H = 58;
-  const COL_GAP = 54;
-  const LANE_H = 132;
-  const PAD_X = 28;
-  const PAD_Y = 34;
-
-  const usedLanes = [...new Set(laneOf.values())].sort((a, b) => a - b);
-  const laneRowIndex = new Map(usedLanes.map((l, i) => [l, i]));
-  // Side by side in a tall pane, lanes narrow down to 130 to stay in view.
-  const LANE_W = Math.max(130, Math.min(214, Math.floor(($("canvasWrap").clientWidth - 52) / usedLanes.length)));
-  const NODE_W = tall && visiblePaths.length > 1 ? LANE_W - 36 : 178;
-
-  // Prevent collisions in same (col, lane)
-  const cellCounts = new Map();
-  const pos = new Map();
-  let maxCol = 0;
-  for (const id of nodeIds) {
-    const c = col.get(id);
-    if (c > maxCol) maxCol = c;
-    const lane = laneOf.get(id);
-    const key = `${c}:${lane}`;
-    const stackIdx = cellCounts.get(key) || 0;
-    cellCounts.set(key, stackIdx + 1);
-
-    const x = tall ? PAD_X + laneRowIndex.get(lane) * LANE_W + stackIdx * (NODE_W + 14) : PAD_X + c * (NODE_W + COL_GAP);
-    const y = tall ? PAD_Y + 6 + c * (NODE_H + COL_GAP) : PAD_Y + laneRowIndex.get(lane) * LANE_H + stackIdx * (NODE_H + 14);
-    pos.set(id, { x, y, w: NODE_W, h: NODE_H, col: c, lane });
-  }
-
-  const width = tall ? PAD_X * 2 + usedLanes.length * LANE_W - 36 : PAD_X * 2 + (maxCol + 1) * NODE_W + maxCol * COL_GAP;
-  const height = tall ? PAD_Y * 2 + (maxCol + 1) * NODE_H + maxCol * COL_GAP : PAD_Y * 2 + usedLanes.length * LANE_H;
-
-  return { tall, PAD_X, LANE_W, laneNames, nodeIds, membership, edges, pos, usedLanes, laneRowIndex, width, height, PAD_Y, LANE_H };
+// A step is an occurrence in a path. A repeated block has one inspector and several positions.
+const lamps={planned:'예정',working:'구현 중',review:'검토 대기',blocked:'차단',done:'충족',proof:'검증 필요'};
+let activity={steps:[],busy:false};
+function isWorking(id){
+  return state.data.nodes[id]?.status==='in_progress'||activity.steps.includes(id);
 }
-
-// This is progress reported by the project, not an independent execution check.
-function renderGoal() {
+function statusOf(n,verify=false){
+  if(isWorking(n.id))return 'working';
+  if(n.status==='verified')return typeof n.evidence==='string'&&n.evidence.trim()?'done':'proof';
+  if(n.status==='done')return verify?'proof':'done';
+  return ['review','blocked'].includes(n.status)?n.status:'planned';
+}
+function lamp(status){
+  const dot=document.createElement('span');
+  dot.className='lamp';
+  dot.dataset.status=status;
+  dot.setAttribute('aria-label',lamps[status]);
+  dot.title=lamps[status];
+  return dot;
+}
+for(const key of Object.keys(lamps)){
+  const item=document.createElement('span');
+  item.append(lamp(key),lamps[key]);
+  $('legend').append(item);
+}
+function renderActivity(){
+  const live=Object.values(state.data.nodes).filter(n=>isWorking(n.id));
+  const btn=$('activity');
+  btn.hidden=!live.length&&!activity.busy;
+  btn.replaceChildren();
+  if(btn.hidden)return;
+  const target=live[0];
+  btn.append(lamp('working'),target?target.name+(live.length>1?' 외 '+(live.length-1):''):'작업 중 · 단계 미보고');
+  btn.title=target?'구현 중 · '+live.map(n=>n.name).join(', ')+' · 클릭하여 이동':'에이전트가 작업 중입니다. 아직 작업 블록을 보고하지 않았습니다.';
+  btn.disabled=!target;
+  btn.onclick=()=>{if(target)selectNodeAndEnsureFeature(target.id)};
+}
+function renderGoal(){
   const {goal,criteria,nodes}=state.data;
-  const panel=$("objective"), list=$("criteria");
-  panel.hidden=typeof goal!=="string" || !goal.trim();
-  if(panel.hidden)return;
-  $("goal").textContent=goal;
-  $("goal").title=goal;
+  const toggle=$('goalToggle'), panel=$('objective'), list=$('criteria');
   const items=Array.isArray(criteria)?criteria:[];
+  toggle.hidden=!goal&&!items.length;
+  if(toggle.hidden){panel.hidePopover();return}
+  $('goal').textContent=goal||'목표 미등록';
+  toggle.title=goal||'완료 조건';
   list.replaceChildren();
-  let count=0;
+  let count=0, working=false;
   for(const item of items){
-    const valid=typeof item?.label==="string" && item.label.trim() &&
-      (item.requireVerification===undefined || typeof item.requireVerification==="boolean") &&
-      Array.isArray(item.steps) && item.steps.length && item.steps.every(k=>typeof k==="string" && Object.hasOwn(nodes,k));
-    const row=document.createElement("button");
-    row.type="button";
+    const row=document.createElement('button');
+    row.type='button';
     list.append(row);
-    if(!valid){
-      row.textContent="조건 형식 또는 연결된 블록 확인 필요";
+    if(!Array.isArray(item?.steps)||!item.steps.length||!item.steps.every(k=>Object.hasOwn(nodes,k))){
+      row.textContent='연결된 블록 확인 필요';
       row.disabled=true;
       continue;
     }
-    const steps=item.steps.map(k=>nodes[k]);
-    const pending=steps.find(n=>!(n.status==="verified" && typeof n.evidence==="string" && n.evidence.trim()) &&
-      !(n.status==="done" && !item.requireVerification));
-    const target=pending||steps.at(-1);
-    const badge=document.createElement("small");
-    badge.textContent=!pending?"✓ 충족":pending.status==="verified"?"근거 필요":
-      pending.status==="done"?"검증 필요":progressLabel(pending)||"미확인";
-    row.textContent=item.label;
-    row.dataset.complete=String(!pending);
-    row.append(badge);
+    const steps=item.steps.map(id=>nodes[id]);
+    const states=steps.map(n=>statusOf(n,item.requireVerification));
+    const status=['blocked','working','review','proof','planned','done'].find(k=>states.includes(k));
+    const target=steps[states.indexOf(status)];
+    if(states.includes('working'))working=true;
+    if(status==='done')count++;
+    row.dataset.complete=String(status==='done');
+    row.append(lamp(status),item.label);
     row.title=target.name;
-    row.onclick=()=>{panel.open=false;selectNodeAndEnsureFeature(target.id)};
-    if(!pending)count++;
+    row.dataset.target=target.id;
+    row.setAttribute('aria-label',item.label+' · '+lamps[status]+' · '+target.name);
+    row.onclick=()=>{panel.hidePopover();selectNodeAndEnsureFeature(target.id)};
   }
-  if(!items.length)list.textContent="완료 조건이 등록되지 않았습니다.";
-  $("goalCount").textContent=items.length?"완료 조건 "+count+" / "+items.length:"조건 미등록";
+  if(!items.length)list.textContent='완료 조건 미등록';
+  toggle.classList.toggle('live',working);
+  toggle.setAttribute('aria-label','완료 조건 '+count+' / '+items.length);
+  $('goalCount').textContent=count+'/'+items.length;
 }
 function renderTopbar() {
   renderGoal();
-  $("projectBadge").textContent = state.data.name || "프로젝트";
+  renderActivity();
   $("baselineBadge").textContent = `기준 커밋 ${state.data.baseline || "미지정"}`;
   $("totalNotesBadge").textContent = `메모 ${getTotalNoteCount()}건 · 메모리 내`;
   $("themeBtn").textContent = state.theme === "dark" ? "라이트 모드" : "다크 모드";
@@ -1609,9 +1502,10 @@ function renderLeftPane() {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "feature-card" + (f.id === state.activeFeatureId ? " active" : "");
-    const working=f.paths.some(p=>p.steps.some(id=>state.data.nodes[id].status==='in_progress'));
-    btn.textContent = (working?'● ':'')+f.name;
-    btn.title = f.question || "";
+    const working=f.paths.some(p=>p.steps.some(isWorking));
+    btn.textContent=f.name;
+    if(working)btn.prepend(lamp('working'));
+    btn.title = f.question || f.name;
     btn.setAttribute("aria-pressed", f.id === state.activeFeatureId);
     btn.addEventListener("click", () => {
       state.activeFeatureId = f.id;
@@ -1646,19 +1540,14 @@ function renderLeftPane() {
       </span>
     `;
     btn.addEventListener("click", () => selectNodeAndEnsureFeature(n.id));
-    btn.addEventListener("mouseenter", () => setHoverNode(n.id));
-    btn.addEventListener("mouseleave", () => setHoverNode(null));
+
+
     nList.appendChild(btn);
   }
 }
 
 function renderCanvas() {
   const feature = getActiveFeature();
-  const steps=[...new Set(feature.paths.flatMap(p=>p.steps))].map(id=>state.data.nodes[id]);
-  const active=steps.find(n=>n.status==='in_progress')||steps.find(n=>['blocked','review'].includes(n.status));
-  $("canvasQuestion").textContent = active ? progressLabel(active)+' · '+active.name :
-    steps.some(n=>progressLabel(n)) ? '진행 상태 · 에이전트 보고 기준' : '정적 설계도 · 실행 미확인';
-
   // Path filter bar
   const filterBar = $("pathFilterBar");
   filterBar.innerHTML = "";
@@ -1670,7 +1559,7 @@ function renderCanvas() {
   allBtn.addEventListener("click", () => {
     changePath(-1);
   });
-  filterBar.appendChild(allBtn);
+  if(feature.paths.length>1)filterBar.appendChild(allBtn);
 
   feature.paths.forEach((p, idx) => {
     const b = document.createElement("button");
@@ -1680,173 +1569,65 @@ function renderCanvas() {
     b.addEventListener("click", () => {
       changePath(idx);
     });
-    filterBar.appendChild(b);
+    if(p.steps.some(isWorking))b.prepend(lamp('working'));
+    if(feature.paths.length>1)filterBar.appendChild(b);
   });
 
   const visiblePaths = getVisiblePaths(feature);
-  const layout = computeGraphLayout(feature, visiblePaths);
-  const stage = $("graphStage");
-  stage.innerHTML = "";
-  if (visiblePaths.length === 1) {
-    // Fill the long side first and turn back at its end. A tall pane scrolls down rather than sideways.
-    const wrap = $("canvasWrap"), count = layout.nodeIds.length;
-    const across = Math.max(1, Math.min(count, Math.floor((wrap.clientWidth + 4) / 230)));
-    const down = Math.max(Math.ceil(count/across), Math.min(count, Math.floor((wrap.clientHeight + 16) / 122)));
-    const line = layout.tall ? down : across;
-    layout.nodeIds.forEach((id,i) => {
-      const turn = Math.floor(i/line);
-      const at = turn % 2 ? line - 1 - i%line : i%line;
-      const [col,row] = layout.tall ? [turn,at] : [at,turn];
-      Object.assign(layout.pos.get(id), {x: 8 + col*230, y: 8 + row*122, step:i+1});
-    });
-    const turns = Math.ceil(count/line);
-    layout.width = (layout.tall ? turns : line)*230 - 36;
-    layout.height = (layout.tall ? line : turns)*122 - 48;
-  }
-  stage.style.width = layout.width + "px";
-  stage.style.height = layout.height + "px";
-
-  // Lane background bands (visualizing shared vs branching curated paths)
-  if (visiblePaths.length > 1) {
-    for (const lane of layout.usedLanes) {
-      const band = document.createElement("div");
-      band.className = "lane-band";
-      if (layout.tall) Object.assign(band.style, {top: 0, bottom: 0, right: "auto",
-        left: layout.PAD_X + layout.laneRowIndex.get(lane) * layout.LANE_W - 12 + "px", width: layout.LANE_W - 12 + "px"});
-      else {
-        band.style.top = layout.PAD_Y + layout.laneRowIndex.get(lane) * layout.LANE_H - 18 + "px";
-        band.style.height = layout.LANE_H - 12 + "px";
+  const stage=$('graphStage');
+  stage.replaceChildren();
+  stage.classList.toggle('compare',visiblePaths.length>1);
+  for(const path of visiblePaths){
+    const lane=document.createElement('div');
+    lane.className='route';
+    lane.style.setProperty('--route',PATH_COLORS[path.idx%PATH_COLORS.length]);
+    lane.setAttribute('role','group');
+    lane.setAttribute('aria-label',path.label);
+    if(visiblePaths.length>1){
+      const heading=document.createElement('div');
+      heading.className='route-title';
+      heading.textContent=path.label;
+      lane.append(heading);
+    }
+    const seen=new Set();
+    path.steps.forEach((id,i)=>{
+      const node=state.data.nodes[id];
+      if(i){
+        const arrow=document.createElement('span');
+        arrow.className='flow-arrow';
+        arrow.setAttribute('aria-hidden','true');
+        lane.append(arrow);
       }
-      band.innerHTML = `<span class="lane-label">${escapeHtml(layout.laneNames[lane] || "경로")}</span>`;
-      stage.appendChild(band);
-    }
-  }
-
-  // SVG dashed edges (Curated Paths = Hypothesis)
-  const svgNS = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(svgNS, "svg");
-  svg.setAttribute("class", "graph-svg");
-  svg.setAttribute("width", layout.width);
-  svg.setAttribute("height", layout.height);
-
-  const defs = document.createElementNS(svgNS, "defs");
-  visiblePaths.forEach((p) => {
-    const marker = document.createElementNS(svgNS, "marker");
-    marker.setAttribute("id", `arrow-${p.idx}`);
-    marker.setAttribute("viewBox", "0 0 10 10");
-    marker.setAttribute("refX", "8");
-    marker.setAttribute("refY", "5");
-    marker.setAttribute("markerWidth", "6");
-    marker.setAttribute("markerHeight", "6");
-    marker.setAttribute("orient", "auto-start-reverse");
-    const poly = document.createElementNS(svgNS, "path");
-    poly.setAttribute("d", "M 0 1.5 L 8.5 5 L 0 8.5 z");
-    poly.setAttribute("fill", PATH_COLORS[p.idx % PATH_COLORS.length]);
-    marker.appendChild(poly);
-    defs.appendChild(marker);
-  });
-  svg.appendChild(defs);
-
-  // Deduplicate overlapping identical edges slightly by offsetting y
-  const edgePairCount = new Map();
-  for (const e of layout.edges) {
-    const k = `${e.from}->${e.to}`;
-    edgePairCount.set(k, (edgePairCount.get(k) || 0) + 1);
-  }
-  const edgePairSeen = new Map();
-
-  for (const e of layout.edges) {
-    const a = layout.pos.get(e.from);
-    const b = layout.pos.get(e.to);
-    if (!a || !b) continue;
-
-    const k = `${e.from}->${e.to}`;
-    const total = edgePairCount.get(k);
-    const seen = edgePairSeen.get(k) || 0;
-    edgePairSeen.set(k, seen + 1);
-    const offset = total > 1 ? (seen - (total - 1) / 2) * 8 : 0;
-
-    // x runs along the flow and y across it; at() turns them back for a tall pane.
-    const tall = layout.tall;
-    const at = (x, y) => tall ? `${y} ${x}` : `${x} ${y}`;
-    const x1 = tall ? a.y + a.h : a.x + a.w;
-    const y1 = (tall ? a.x + a.w / 2 : a.y + a.h / 2) + offset;
-    const x2 = (tall ? b.y : b.x) - 4;
-    const y2 = (tall ? b.x + b.w / 2 : b.y + b.h / 2) + offset;
-
-    // Curve smoothly; if skipping columns (e.g. select -> synth), bow slightly to avoid crossing local node
-    const span = b.col - a.col;
-    const pathEl = document.createElementNS(svgNS, "path");
-    let d;
-    if (span > 1 && Math.abs(y1 - y2) < 10) {
-      const bow = (e.pathIdx === 1 ? 56 : -56) * (tall ? 3.6 : 1); // clears a node, which is wider than high
-      const mx = (x1 + x2) / 2;
-      d = `M ${at(x1, y1)} Q ${at(mx, y1 + bow)}, ${at(x2, y2)}`;
-    } else {
-      const cx1 = x1 + Math.max(26, (x2 - x1) * 0.45);
-      const cx2 = x2 - Math.max(26, (x2 - x1) * 0.45);
-      d = `M ${at(x1, y1)} C ${at(cx1, y1)}, ${at(cx2, y2)}, ${at(x2, y2)}`;
-    }
-
-    const color = PATH_COLORS[e.pathIdx % PATH_COLORS.length];
-    pathEl.setAttribute("d", d);
-    pathEl.setAttribute("fill", "none");
-    pathEl.setAttribute("stroke", color);
-    pathEl.setAttribute("stroke-width", "2.2");
-    pathEl.setAttribute("stroke-dasharray", "6 4"); // Dashed = curated hypothesis path
-    pathEl.setAttribute("opacity", "0.85");
-    pathEl.setAttribute("marker-end", `url(#arrow-${e.pathIdx})`);
-    if (visiblePaths.length === 1) {
-      const d = a.y < b.y ? `M${a.x+a.w/2} ${a.y+a.h} V${b.y-4}`
-        : a.y > b.y ? `M${a.x+a.w/2} ${a.y} V${b.y+b.h+4}`
-        : a.x < b.x ? `M${a.x+a.w} ${a.y+a.h/2} H${b.x-4}`
-        : `M${a.x} ${a.y+a.h/2} H${b.x+b.w+4}`;
-      pathEl.setAttribute("d", d);
-    }
-    svg.appendChild(pathEl);
-  }
-  stage.appendChild(svg);
-
-  // Render Observed Node Cards
-  for (const id of layout.nodeIds) {
-    const node = state.data.nodes[id];
-    const p = layout.pos.get(id);
-    const notes = getNodeNotes(id);
-    const paths = [...layout.membership.get(id)];
-    const dimmed = !matchesSearch(node);
-
-    const card = document.createElement("button");
-    card.type = "button";
-    card.className =
-      "graph-node" +
-      (id === state.selectedNodeId ? " selected" : "") +
-      (dimmed ? " dimmed" : "");
-    card.style.left = p.x + "px";
-    card.style.top = p.y + "px";
-    card.style.width = p.w + "px";
-    card.dataset.nodeId = id;
-    card.setAttribute("aria-pressed", id === state.selectedNodeId ? "true" : "false");
-
-    card.classList.toggle("working",node.status==="in_progress");
-    const label=progressLabel(node);
-    card.textContent = (label ? label+" · " : "") + node.name;
-    if (p.step) card.insertAdjacentHTML("afterbegin", `<small>${String(p.step).padStart(2,"0")}</small>`);
-    if (notes.length) card.insertAdjacentHTML("beforeend", '<i title="메모 있음"></i>');
-    card.addEventListener("click", () => selectNodeAndEnsureFeature(id));
-    card.addEventListener("mouseenter", () => setHoverNode(id));
-    card.addEventListener("focus", () => setHoverNode(id));
-    card.addEventListener("mouseleave", () => setHoverNode(null));
-    card.addEventListener("blur", () => setHoverNode(null));
-
-    stage.appendChild(card);
+      const card=document.createElement('button');
+      card.className='graph-node';
+      card.dataset.nodeId=id;
+      card.dataset.position=path.idx+'-'+i;
+      const selected=id===state.selectedNodeId&&(!state.position||state.position===card.dataset.position);
+      card.classList.toggle('selected',selected);
+      card.classList.toggle('dimmed',!matchesSearch(node));
+      card.classList.toggle('working',isWorking(id));
+      card.setAttribute('aria-pressed',String(selected));
+      const num=document.createElement('small');
+      num.textContent=String(i+1).padStart(2,'0');
+      const name=document.createElement('span');
+      name.className='node-title';
+      name.textContent=node.name;
+      if(seen.has(id)){
+        const again=document.createElement('em');
+        again.textContent='다시';
+        name.prepend(again);
+      }
+      seen.add(id);
+      card.append(num,name);
+      if(node.status||isWorking(id))card.append(lamp(statusOf(node)));
+      if(getNodeNotes(id).length)card.insertAdjacentHTML('beforeend','<i title="메모 있음"></i>');
+      card.title=[isWorking(id)?'구현 중':progressLabel(node),node.note].filter(Boolean).join(' · ');
+      card.onclick=()=>selectNodeAndEnsureFeature(id,card.dataset.position);
+      lane.append(card);
+    });
+    stage.append(lane);
   }
 }
-
-function setHoverNode(nodeId) {
-  state.hoveredNodeId = nodeId;
-  $("hoverText").textContent = nodeId ? state.data.nodes[nodeId].note : "블록에 커서를 올려 요약 보기 · 클릭해서 상세 열기";
-}
-
 function renderInspector() {
   $("drawer").hidden = !state.selectedNodeId;
   if (!state.selectedNodeId) return;
@@ -1952,12 +1733,15 @@ function renderInspector() {
       item.querySelector("[data-jump-feat]")?.addEventListener("click", () => {
         state.activeFeatureId = r.featureId;
         state.activePathIndex = r.pathIdx;
+        state.position=r.pathIdx+'-'+r.stepIdx;
         renderAll();
       });
       item.querySelectorAll("[data-jump-node]").forEach((btn) => {
         btn.addEventListener("click", () => {
           state.activeFeatureId = r.featureId;
           state.activePathIndex = r.pathIdx;
+          const forward=btn===item.querySelector(".ref-nav").lastElementChild;
+          state.position=r.pathIdx+'-'+(r.stepIdx+(forward?1:-1));
           state.selectedNodeId = btn.dataset.jumpNode;
           renderAll();
         });
@@ -2080,7 +1864,8 @@ function changePath(index) {
   renderAll();
   $("canvasWrap").scrollTo(0,0);
 }
-function selectNodeAndEnsureFeature(nodeId) {
+function selectNodeAndEnsureFeature(nodeId,position) {
+  state.position=position;
   resetSearch();
   state.selectedNodeId = nodeId;
   state.editingNoteId = null;
@@ -2128,7 +1913,7 @@ function renderAll() {
   renderLeftPane();
   renderInspector();
   renderCanvas();
-  setHoverNode(null);
+
   document.querySelector(".graph-node.selected")?.scrollIntoView({block:"nearest",inline:"nearest"});
 }
 
@@ -2184,6 +1969,7 @@ $("fileInput").addEventListener("change", (ev) => {
 });
 
 function progressLabel(n) {
+  if(isWorking(n.id))return '구현 중';
   return new Map([['planned','예정'],['in_progress','구현 중'],['review','검토 대기'],
     ['blocked','중단'],['done','완료 보고'],['verified','검증 보고']]).get(n.status) || '';
 }
@@ -2191,11 +1977,11 @@ function closeDrawer() {
   const id = state.selectedNodeId;
   state.selectedNodeId = state.editingNoteId = null;
   renderAll();
-  [...document.querySelectorAll(".graph-node")].find(el=>el.dataset.nodeId===id)?.focus();
+  [...document.querySelectorAll(".graph-node")].find(el=>el.dataset.nodeId===id&&(!state.position||el.dataset.position===state.position))?.focus({preventScroll:true});
 }
 $("closeDrawer").onclick = closeDrawer;
 document.addEventListener("click", e=>{
-  if(state.selectedNodeId && !e.target.closest("#drawer,.graph-node,.node-index-item,#objective")) closeDrawer();
+  if(state.selectedNodeId && !e.target.closest("#drawer,.graph-node,.node-index-item,#objective,#goalToggle,.top-actions,.feature-card,.filter-chip")) closeDrawer();
 }, true);
 document.addEventListener("click", e=>{
   if (!e.target.closest("#tools")) $("tools").open = false;
@@ -2206,13 +1992,14 @@ document.addEventListener("click", e=>{
 });
 document.addEventListener("keydown", ev=>{
   if(ev.key==="Escape") {
+    if ($('objective').matches(':popover-open'))return;
     if ($("tools").open) $("tools").open=false;
     else if (state.searchQuery) {resetSearch(); renderCanvas();}
     else if (state.selectedNodeId) closeDrawer();
     else document.activeElement.blur();
     return;
   }
-  if (ev.target.matches("input,textarea,select") || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if (ev.target.closest("#objective") || ev.target.matches("input,textarea,select") || ev.ctrlKey || ev.metaKey || ev.altKey) return;
   if (ev.key==="/") {ev.preventDefault();$("searchInput").focus();}
   if (/^Arrow/.test(ev.key)) {
     const nodes = [...document.querySelectorAll(".graph-node")];
@@ -2227,6 +2014,14 @@ if (location.hash === '#workspace') {
   $("themeBtn").hidden=true;
   window.addEventListener('message', e=>{
     if(e.source!==parent)return;
+    if(e.data?.activity){
+      activity=e.data.activity;
+      if(!e.data.pipeline && !document.querySelector('.app').hidden){
+        renderTopbar();renderLeftPane();renderCanvas();
+        const node=state.data.nodes[state.selectedNodeId];
+        if(node)$("drawer").querySelector(".pill.observed").textContent=progressLabel(node)||"소스 관측";
+      }
+    }
     if(e.data?.theme)document.documentElement.dataset.theme=e.data.theme;
     if(!e.data?.pipeline)return;
     document.querySelector('.app').hidden=false;
@@ -2251,17 +2046,6 @@ if (location.hash === '#workspace') {
   document.querySelector('.app').hidden=true;
   $('openProject').hidden=false;
 } else renderAll();
-const paneSize = () => $("canvasWrap").clientWidth + "x" + $("canvasWrap").clientHeight + isTall();
-let lastSize = paneSize();
-new ResizeObserver(()=>{
-  const size = paneSize();
-  if (size!==lastSize) {
-    lastSize = size;
-    const id = document.activeElement.dataset.nodeId;
-    renderCanvas();
-    if(id) [...document.querySelectorAll(".graph-node")].find(n=>n.dataset.nodeId===id)?.focus();
-  }
-}).observe($("canvasWrap"));
 </script>
 </body>
 </html>

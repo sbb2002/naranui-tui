@@ -54,7 +54,8 @@ try{
   await click(gui.getByText('전체 비교'))
   await gui.locator('.filter-chip.active',{hasText:'전체 비교'}).waitFor()
   await down(true)
-  await until('three lanes side by side',()=>gui.locator('#canvasWrap').evaluate(e=>e.scrollWidth<=e.clientWidth))
+  const paths=await gui.locator('.filter-chip').count()-1
+  await until('one lane per path',()=>gui.locator('.route').count().then(n=>n===paths))
   await choose('axis y')
   await right(true)
   await click(gui.locator('.filter-chip').nth(1))

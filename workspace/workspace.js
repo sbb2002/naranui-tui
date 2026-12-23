@@ -55,6 +55,7 @@ function paintStatus(id){
   const session=sessions.get(id)
   const status=session.override||session.status
   watch(id,session,status)
+  queueActivity()
   const tab=desk.querySelector('[data-tab="'+id+'"]')
   if(!tab)return
   tab.dataset.status=status
@@ -85,7 +86,7 @@ host.peer(info=>{
   if(info.offline){s.ready=false;clearTimeout(s.settle);s.settle=null}
   const was=s.reported||''
   s.reported=info.reported||''
-  Object.assign(s,{pinned:info.pinned,level:info.level,mode:info.mode,notice:info.notice,name:info.name,auto:info.auto,agent:info.agent,override:info.override,unread:info.unread})
+  Object.assign(s,{step:info.step,pinned:info.pinned,level:info.level,mode:info.mode,notice:info.notice,name:info.name,auto:info.auto,agent:info.agent,override:info.override,unread:info.unread})
   if(changed){
     clearTimeout(s.settle);s.settle=null
     s.dirty=!!info.auto&&!!s.dirty;s.ready=false;s.launch=''
@@ -423,29 +424,55 @@ const plans=[{}],opened=new Set()
 let plan=plans[0],home,problem=''
 // One frame per project, never removed: it holds the user's notes.
 const designs=new Map()
+let queued=false
+function activityFor(project){
+  const steps=new Set()
+  let busy=false
+  for(const s of sessions.values()){
+    if(s.ended||s.mode===false)continue
+    if(s.step?.root===project)steps.add(s.step.id)
+    if(s.auto&&s.project===project&&(s.override||s.status)==='running')busy=true
+  }
+  return {steps:[...steps],busy}
+}
+function queueActivity(){
+  if(queued)return
+  queued=true
+  queueMicrotask(()=>{
+    queued=false
+    for(const [project,d] of designs){
+      if(!d.el||!d.data.pipeline)continue
+      const activity=activityFor(project), key=JSON.stringify(activity)
+      if(key===d.activityKey)continue
+      d.activityKey=key
+      d.el.contentWindow.postMessage({activity},'*')
+    }
+  })
+}
 function store(data){
   const old=designs.get(data.root),json=JSON.stringify(data)
   if(old?.json===json)return false
   designs.set(data.root,{...old,data,json})
-  if(data.pipeline)old?.el?.contentWindow.postMessage({theme,pipeline:data.pipeline},'*')
+  if(data.pipeline)old?.el?.contentWindow.postMessage({theme,activity:activityFor(data.root),pipeline:data.pipeline},'*')
   return true
 }
 window.addEventListener('message',e=>{
   if(e.data!=='pipeline-ready')return
   const d=[...designs.values()].find(d=>d.el?.contentWindow===e.source)
-  if(d?.data.pipeline)e.source.postMessage({theme,pipeline:d.data.pipeline},'*')
+  if(d?.data.pipeline)e.source.postMessage({theme,activity:activityFor(d.data.root),pipeline:d.data.pipeline},'*')
 })
 // A prompt also comes after every command, so the file is read again even in the same folder.
 function moved(id,dir,prompt){
   const s=sessions.get(id)
   if(!s||!dir||dir===s.cwd&&!prompt)return
-  if(dir!==s.cwd){s.cwd=dir;s.plan='';host.shell('cwd',id,dir)}
+  if(dir!==s.cwd){s.cwd=dir;s.project=null;s.step=null;s.plan='';queueActivity();host.shell('cwd',id,dir)}
   if(id===focus)follow()
 }
 async function follow(){
   const id=focus,s=sessions.get(id),dir=s?.cwd,from=s?.plan||dir
   const data=from?await host.plan(from):null
   if(id!==focus||dir!==s?.cwd||from!==(s?.plan||dir))return
+  if(s&&!s.plan){s.project=data?.root;queueActivity()}
   const apart=!!s?.plan,first=plans[0]
   const changed=data?store(data):false,same=first.root===data?.root&&!first.missing&&first.apart===apart
   Object.assign(first,{root:data?.root,missing:'',apart})
@@ -558,7 +585,7 @@ function disposeTab(id){
   const s=sessions.get(id)
   clearTimeout(s.alert)
   host.shell('close',id)
-  s.term.dispose();s.el.remove();sessions.delete(id)
+  s.term.dispose();s.el.remove();sessions.delete(id);queueActivity()
   const g=detach(id)
   if(!sessions.size)return landing()
   select(id!==focus?focus:g.active??leaves(root)[0].active)
@@ -812,7 +839,7 @@ setInterval(async()=>{
     const data=await host.plan(dir)
     if(current===plan&&dir===current.root&&data?.root===dir&&store(data))draw()
   }finally{reading=false}
-},2500)
+},1200)
 host.messages().then(data=>setTheme(data.theme==='light'?'light':'dark'))
 host.project(false).then(data=>{
   home=data.root;problem=data.coreError

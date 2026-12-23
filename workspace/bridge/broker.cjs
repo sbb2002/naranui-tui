@@ -43,6 +43,7 @@ class Broker{
       for(const peer of list){
         const {name='',pid}=found[peer.pid]||{}
         if(peer.auto!==name||peer.agent!==pid){
+          peer.step=null
           mode.connect(peer,pid)
           peer.auto=name;peer.agent=pid;peer.ready=false
           if(!name)peer.reported='' // a crashed agent cannot clear its last report
@@ -155,7 +156,7 @@ class Broker{
     return {NARANUI_PIPE:this.pipe,NARANUI_ID:id,NARANUI_KEY:peer.key}
   }
   info(peer){
-    return {...mode.state(peer),id:peer.id,name:peer.label||peer.auto,auto:peer.auto,agent:peer.agent,ready:peer.ready,reported:peer.reported,state:peer.override||peer.state,
+    return {...mode.state(peer),step:peer.step,id:peer.id,name:peer.label||peer.auto,auto:peer.auto,agent:peer.agent,ready:peer.ready,reported:peer.reported,state:peer.override||peer.state,
       override:peer.override,unread:peer.messages.filter(m=>!m.read).length,next:(this.seq.get(peer.id)||0)+1}
   }
   notify(peer){this.update(this.info(peer))}
@@ -186,6 +187,7 @@ class Broker{
         ensure(args.length<=1&&(!args.length||['on','off'].includes(arg)),'nara [on|off]')
         if(arg){
           peer.modePinned=true
+          if(arg==='off')peer.step=null
           mode.setMode(peer,arg==='on')
           this.update({...this.info(peer),probe:true})
           this.flush(peer)
@@ -198,8 +200,20 @@ class Broker{
         peer.label=label==='auto'?'':label
         break
       }
+      case 'step':{
+        ensure(args.length===1&&arg,'nara step ID | nara step --clear')
+        if(arg==='--clear')peer.step=null
+        else{
+          ensure(peer.mode,'NARANUI OFF')
+          const project=require('../project.cjs').design(peer.cwd,peer.boundary)
+          ensure(project?.pipeline&&Object.hasOwn(project.pipeline.nodes,arg),'unknown design block')
+          peer.step={root:project.root,id:arg}
+        }
+        break
+      }
       case 'status':
         ensure([...states.slice(0,5),'auto'].includes(arg),'invalid status')
+        if(arg!=='running'&&arg!=='auto')peer.step=null
         peer.override=arg==='auto'?'':arg
         break
       case 'inbox':{

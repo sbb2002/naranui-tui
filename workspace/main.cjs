@@ -201,6 +201,7 @@ ipcMain.on('shell',(e,op,id,a,b)=>{
       own[pathKey]=join(__dirname,'bridge')+';'+process.env[pathKey]
       const args=['-NoLogo','-NoProfile'],cwd=usable(a)?a:root
       const opening=broker.peers.get('n'+id)
+      opening.boundary=root
       opening.cwd=cwd
       workflow.applyDefaults(opening,projects.defaults(cwd,root))
       const proc=core?core.open(id,{argv:[powershell(),...args,'-NoExit','-Command',CLEAN+';'+HOOK],cwd,env:own}):
@@ -229,12 +230,13 @@ ipcMain.on('shell',(e,op,id,a,b)=>{
   if(op==='mode'&&typeof a==='boolean')broker.command(peer,'mode',[a?'on':'off'])
   if(op==='state'&&states.includes(a)){
     peer.state=a
+    if(peer.step&&['done','needs','error'].includes(a)){peer.step=null;broker.notify(peer)}
     // Done becomes Idle when the user looks at the tab. The prompt is still just as ready.
     if(!['idle','done'].includes(a))peer.ready=false
   }
   if(op==='active')activeTab=id
   if(op==='defaults'||op==='cwd'&&usable(a)){
-    if(op==='cwd')peer.cwd=a
+    if(op==='cwd'){peer.cwd=a;peer.step=null}
     if(op==='defaults')peer.modePinned=peer.levelPinned=false
     if(op==='defaults'||!peer.agent){
       workflow.applyDefaults(peer,projects.defaults(peer.cwd,root))
