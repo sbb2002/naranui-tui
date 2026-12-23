@@ -985,6 +985,186 @@
     }
   }
 
+  /* v0.4.1 upgrades: status-colored blocks, tabs, selection guard, drawer drag, canvas menu, diamond & COMPLETE cells */
+  .topbar,.canvas-toolbar,#canvasWrap,.graph-stage,.graph-node,.flow-diamond,.flow-terminal,.canvas-menu,#drawerHandle,#drawer .pane-header{
+    user-select:none;
+    -webkit-user-select:none;
+  }
+  #drawer .pane-scroll,#objective,#changes,input,textarea,select{
+    user-select:text;
+    -webkit-user-select:text;
+  }
+
+  /* Fix #tools "더 보기" clickable hit area */
+  #tools{position:relative;flex:none}
+  #tools summary{
+    display:inline-flex;align-items:center;justify-content:center;
+    min-width:34px;min-height:32px;padding:6px 8px;list-style:none;
+    cursor:pointer;position:relative;z-index:3;
+  }
+  #tools summary::-webkit-details-marker{display:none}
+  #tools summary::marker{content:""}
+
+  /* Working main tab & sub-tab highlight */
+  .feature-card.working{
+    border:1px solid color-mix(in srgb,#46a5ff 55%,var(--border));
+    background:color-mix(in srgb,#46a5ff 12%,var(--surface));
+  }
+  .feature-card.active.working{
+    border-color:#46a5ff;
+    background:color-mix(in srgb,#46a5ff 18%,var(--note-bg));
+  }
+  .filter-chip.working{
+    border-color:color-mix(in srgb,#46a5ff 65%,var(--border));
+    background:color-mix(in srgb,#46a5ff 14%,var(--surface-2));
+    color:var(--ink);
+  }
+  .filter-chip.active.working{
+    border-color:#46a5ff;
+    background:color-mix(in srgb,#46a5ff 26%,var(--ink));
+    color:var(--surface);
+  }
+  .tab-criteria-badge{
+    font-family:var(--font-mono);font-size:10px;font-weight:700;
+    padding:1px 5px;border-radius:999px;
+    background:var(--surface-3);color:var(--ink-2);
+  }
+  .tab-criteria-badge.all-done{
+    background:color-mix(in srgb,#24bd93 20%,var(--surface));
+    color:#158f6e;
+  }
+  :root[data-theme=dark] .tab-criteria-badge.all-done{color:#5eead4}
+
+  /* Status-colored block border & background */
+  .graph-node[data-status]{
+    border-width:1.5px;
+    border-color:color-mix(in srgb,var(--light,#8a99ac) 58%,var(--border-strong));
+    background:color-mix(in srgb,var(--light,#8a99ac) 11%,var(--surface));
+  }
+  .graph-node[data-status]:hover,.graph-node[data-status]:focus-visible{
+    border-color:var(--light,var(--observed));
+  }
+  .graph-node[data-status].selected{
+    border-color:var(--light,var(--observed));
+    background:color-mix(in srgb,var(--light,var(--observed)) 19%,var(--surface));
+    box-shadow:0 0 0 3px color-mix(in srgb,var(--light,var(--observed)) 28%,transparent),var(--shadow-md);
+  }
+  .graph-node.working[data-status=working]{
+    outline:2px solid #46a5ff;
+    background:color-mix(in srgb,#46a5ff 16%,var(--surface));
+  }
+  .compareChanges .graph-node[data-change]{border:2px solid var(--edge)}
+
+  /* Criteria <-> Tab relationship */
+  #criteria button[data-active-feature=true]{
+    background:color-mix(in srgb,var(--note) 9%,transparent);
+  }
+  .criterion-tab-tag{
+    margin-left:auto;flex:none;font-size:10.5px;font-weight:600;
+    padding:1px 6px;border-radius:999px;border:1px solid var(--border);
+    background:var(--surface-2);color:var(--ink-2);white-space:nowrap;
+  }
+  #criteria button[data-active-feature=true] .criterion-tab-tag{
+    border-color:var(--note-border);background:var(--note-bg);color:var(--note);
+  }
+
+  /* Diamond branch indicator & COMPLETE A/B terminal cells (visual-only) */
+  .route{align-items:stretch}
+  .flow-arrow{align-self:center}
+  .route-title{display:flex;flex-direction:column;justify-content:center;gap:3px}
+  .route-role{
+    display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;
+    padding:1px 6px;border-radius:999px;width:fit-content;
+    border:1px solid var(--border-strong);background:var(--surface);color:var(--ink-2);
+  }
+  .route-role.primary{border-color:var(--observed-border);background:var(--observed-bg);color:var(--observed)}
+  .route-role.fallback{border-style:dashed;border-color:var(--curated-border);background:var(--curated-bg);color:var(--curated)}
+  .flow-diamond{
+    position:relative;flex:none;display:inline-flex;align-items:center;gap:6px;
+    padding:6px 10px;margin-right:2px;border-radius:10px;
+    border:1.5px dashed var(--curated-border);background:var(--curated-bg);color:var(--curated);
+    font-size:11.5px;font-weight:700;align-self:center;max-width:140px;
+  }
+  .flow-diamond .diamond-icon{
+    width:14px;height:14px;flex:none;transform:rotate(45deg);
+    border:2px solid var(--curated);background:var(--surface);border-radius:2px;
+  }
+  .flow-diamond span{overflow-wrap:anywhere;line-height:1.25}
+  .branch-connector,.end-connector{
+    position:relative;display:block;flex:none;width:20px;height:2px;margin-inline:3px;
+    align-self:center;background:var(--route);
+  }
+  .branch-connector{background:repeating-linear-gradient(90deg,var(--curated) 0 4px,transparent 4px 7px)}
+  .end-connector:after{
+    content:"";position:absolute;right:1px;top:-4px;border:solid var(--route);
+    border-width:2px 2px 0 0;transform:rotate(45deg);width:8px;height:8px;
+  }
+  .flow-terminal{
+    flex:none;display:flex;align-items:center;justify-content:center;gap:7px;
+    min-width:122px;min-height:58px;padding:10px 14px;border-radius:999px;
+    border:2px solid color-mix(in srgb,var(--light,#8a99ac) 65%,var(--border-strong));
+    background:color-mix(in srgb,var(--light,#8a99ac) 14%,var(--surface));
+    color:var(--ink);font-size:12px;font-weight:800;letter-spacing:0.04em;
+    font-family:var(--font-mono);white-space:nowrap;
+  }
+  .compare .flow-terminal{margin-left:auto}
+  .flow-terminal small{font-weight:700;opacity:0.85}
+
+  @media(orientation:portrait){
+    .graph-stage{align-items:stretch}
+    .route{align-items:center}
+    .flow-diamond{margin-right:0;margin-bottom:2px;max-width:100%;justify-content:center}
+    .branch-connector,.end-connector{width:2px;height:18px;margin-inline:0;margin-block:3px}
+    .branch-connector{background:repeating-linear-gradient(180deg,var(--curated) 0 4px,transparent 4px 7px)}
+    .end-connector:after{top:auto;bottom:1px;right:-4px;transform:rotate(135deg)}
+    .flow-terminal{width:100%;min-width:0;min-height:46px;padding:8px 10px;border-radius:12px}
+    .compare .flow-terminal{margin-left:0;margin-top:auto}
+  }
+
+  /* Canvas pan/zoom/fit menu bar */
+  .center-pane{position:relative}
+  #canvasWrap.can-pan{cursor:grab}
+  #canvasWrap.panning{cursor:grabbing}
+  .graph-stage{transform-origin:0 0}
+  .canvas-menu{
+    position:absolute;left:12px;bottom:12px;z-index:4;
+    display:inline-flex;align-items:center;gap:3px;padding:4px;
+    border-radius:10px;border:1px solid var(--border-strong);
+    background:color-mix(in srgb,var(--surface) 92%,transparent);
+    backdrop-filter:blur(6px);box-shadow:var(--shadow-md);
+  }
+  .canvas-menu .btn{
+    padding:4px 8px;font-size:11.5px;min-height:26px;border-color:transparent;background:transparent;
+  }
+  .canvas-menu .btn:hover{background:var(--surface-3);border-color:var(--border)}
+  .canvas-menu .sep{width:1px;height:16px;background:var(--border);margin-inline:2px}
+  #zoomResetBtn{font-family:var(--font-mono);min-width:46px;justify-content:center}
+
+  /* Drawer drag handle & expand/resize */
+  #drawer.dragging{transition:none!important}
+  #drawerHandle{
+    position:absolute;left:-5px;top:0;bottom:0;width:10px;cursor:ew-resize;
+    display:flex;align-items:center;justify-content:center;z-index:6;
+  }
+  #drawerHandle:before{
+    content:"";width:3px;height:36px;border-radius:4px;background:var(--border-strong);
+    opacity:0.75;transition:background 0.12s,opacity 0.12s;
+  }
+  #drawerHandle:hover:before,#drawerHandle:focus-visible:before{background:var(--observed);opacity:1}
+  #drawerHandle:focus-visible{outline:2px solid var(--observed);outline-offset:-2px}
+  #drawer.expanded{width:min(680px,88vw)}
+  @media(orientation:portrait){
+    #drawer:before{display:none}
+    #drawerHandle{
+      position:relative;left:auto;top:auto;bottom:auto;width:100%;height:18px;
+      cursor:ns-resize;flex:none;
+    }
+    #drawerHandle:before{width:38px;height:4px}
+    #drawer.expanded{width:100%;height:min(88%,760px)}
+  }
+  @media(prefers-reduced-motion:reduce){
+    .working,.graph-node.working,#goalToggle.live,.lamp{animation:none!important}
+  }
 </style>
 </head>
 <body>
@@ -1013,10 +1193,11 @@
       <div id="results" hidden><div id="nodeIndexList" class="node-index-list"></div></div>
       <details id="tools"><summary class="btn" aria-label="더 보기">•••</summary>
         <div class="tools-list">
-          <button class="btn" onclick="$('fileInput').click()">지도 불러오기</button>
+          <button type="button" class="btn" id="historyBtn" hidden>대화 기록</button>
+          <button type="button" class="btn" onclick="$('fileInput').click()">지도 불러오기</button>
           <input id="fileInput" type="file" accept=".json,application/json" hidden>
-          <button class="btn" id="copyNotesBtn">메모 JSON 복사</button>
-          <button class="btn" id="themeBtn"></button>
+          <button type="button" class="btn" id="copyNotesBtn">메모 JSON 복사</button>
+          <button type="button" class="btn" id="themeBtn"></button>
           <small id="totalNotesBadge"></small><small id="baselineBadge"></small>
         </div>
       </details>
@@ -1045,15 +1226,25 @@
         </div>
       </div>
 
-      <div class="canvas-stage-wrap" id="canvasWrap">
+      <div class="canvas-stage-wrap can-pan" id="canvasWrap">
         <div class="graph-stage" id="graphStage"></div>
+      </div>
+      <div class="canvas-menu" role="toolbar" aria-label="캔버스 보기 도구">
+        <button type="button" class="btn" id="fitBtn" title="전체 블록 맞춤">맞춤</button>
+        <button type="button" class="btn" id="centerBtn" title="중앙 정렬">중앙</button>
+        <span class="sep" aria-hidden="true"></span>
+        <button type="button" class="btn" id="zoomOutBtn" aria-label="축소" title="축소">−</button>
+        <button type="button" class="btn" id="zoomResetBtn" aria-label="원래대로" title="원래대로 (100%)">100%</button>
+        <button type="button" class="btn" id="zoomInBtn" aria-label="확대" title="확대">+</button>
       </div>
 
     </section>
     <aside class="pane" id="drawer" hidden aria-label="블록 상세">
+      <div id="drawerHandle" role="separator" tabindex="0" aria-label="상세 창 크기 조절 (드래그 또는 방향키, Enter로 확장/복원)"></div>
       <div class="pane-header"><span id="selectedIdLabel" class="mono"></span>
         <button id="editBlock" class="btn" hidden>수정 요청</button>
-        <button class="btn" id="closeDrawer" aria-label="상세 닫기">×</button>
+        <button type="button" class="btn" id="expandDrawer" aria-label="상세 확장" title="상세 확장/복원">⤢</button>
+        <button type="button" class="btn" id="closeDrawer" aria-label="상세 닫기">×</button>
       </div>
       <div class="pane-scroll" id="inspectorBody"></div>
     </aside>
@@ -1068,7 +1259,7 @@
 function initChanges(openNode){
   const by=id=>document.getElementById(id)
   const panel=by('changes'),toggle=by('changeToggle'),list=by('changeList')
-  let flags=new Map(),issues={},current=null,base=null
+  let flags=new Map(),issues={},current=null,base=null,lastSig=null
   const labels={added:'추가',removed:'삭제',changed:'수정',warning:'확인 필요'}
   const fields={name:'이름',note:'설명',status:'진행 상태',file:'파일',anchor:'기준점',
     start:'시작 줄',end:'끝 줄',digest:'코드 해시',evidence:'검증 근거'}
@@ -1125,6 +1316,14 @@ function initChanges(openNode){
     toggle.classList.toggle('attention',!!Object.keys(issues).length)
     if(!count)list.append(text('p','기준 이후 설계 변경이 없습니다.'))
     list.scrollTop=scroll
+    const sig=[...changed.entries()].map(([k,v])=>k+':'+v).sort().join('|')+'#'+Object.keys(issues).sort().join(',')
+    if(lastSig!==null && sig!==lastSig && count>0){
+      const counts={added:0,changed:0,removed:0,warning:0}
+      for(const v of changed.values())if(v in counts)counts[v]++
+      const parts=Object.entries(counts).filter(([,n])=>n).map(([k,n])=>labels[k]+' '+n)
+      showToast('설계 변경 '+count+'건'+(parts.length?' ('+parts.join(' · ')+')':''))
+    }
+    lastSig=sig
   }
   function update(data,check){
     toggle.hidden=!check
@@ -1514,6 +1713,9 @@ const INITIAL_NOTES = {
 
 const PATH_COLORS = ["var(--path-0)", "var(--path-1)", "#d97706", "#db2777"];
 
+const isWorkspace = location.hash === '#workspace' && window.parent !== window;
+let pendingNoteOp = null;
+
 const state = {
   data: structuredClone(SAMPLE_DATA),
   activeFeatureId: SAMPLE_DATA.features[0].id,
@@ -1525,6 +1727,69 @@ const state = {
   editingNoteId: null,
   theme: "light"
 };
+
+const viewState = { zoom: 1, panX: 0, panY: 0 };
+
+function applyCanvasTransform() {
+  const stage = $("graphStage");
+  if (!stage) return;
+  const { zoom, panX, panY } = viewState;
+  if (zoom === 1 && panX === 0 && panY === 0) {
+    stage.style.transform = "";
+  } else {
+    stage.style.transform = `translate(${Math.round(panX)}px, ${Math.round(panY)}px) scale(${zoom})`;
+  }
+  const resetBtn = $("zoomResetBtn");
+  if (resetBtn) resetBtn.textContent = `${Math.round(zoom * 100)}%`;
+}
+
+function setCanvasZoom(nextZoom) {
+  viewState.zoom = Math.max(0.35, Math.min(2, Math.round(nextZoom * 100) / 100));
+  applyCanvasTransform();
+}
+
+function centerCanvas() {
+  const wrap = $("canvasWrap");
+  const stage = $("graphStage");
+  if (!wrap || !stage) return;
+  viewState.panX = 0;
+  viewState.panY = 0;
+  applyCanvasTransform();
+  const sw = stage.offsetWidth * viewState.zoom;
+  const sh = stage.offsetHeight * viewState.zoom;
+  const cw = wrap.clientWidth;
+  const ch = wrap.clientHeight;
+  wrap.scrollLeft = Math.max(0, Math.round((sw - cw) / 2));
+  wrap.scrollTop = Math.max(0, Math.round((sh - ch) / 2));
+  if (sw < cw) viewState.panX = Math.max(0, (cw - sw) / 2 - 14);
+  if (sh < ch) viewState.panY = Math.max(0, (ch - sh) / 2 - 14);
+  applyCanvasTransform();
+}
+
+function fitCanvas() {
+  const wrap = $("canvasWrap");
+  const stage = $("graphStage");
+  if (!wrap || !stage) return;
+  const sw = stage.scrollWidth || stage.offsetWidth;
+  const sh = stage.scrollHeight || stage.offsetHeight;
+  const cw = Math.max(120, wrap.clientWidth - 36);
+  const ch = Math.max(120, wrap.clientHeight - 64);
+  if (!sw || !sh) return;
+  const ratio = Math.min(cw / sw, ch / sh, 1.35);
+  viewState.zoom = Math.max(0.35, Math.min(1.5, Math.round(ratio * 100) / 100));
+  viewState.panX = Math.max(0, (cw - sw * viewState.zoom) / 2);
+  viewState.panY = Math.max(0, (ch - sh * viewState.zoom) / 2);
+  wrap.scrollTo(0, 0);
+  applyCanvasTransform();
+}
+
+function resetCanvas() {
+  viewState.zoom = 1;
+  viewState.panX = 0;
+  viewState.panY = 0;
+  applyCanvasTransform();
+  $("canvasWrap")?.scrollTo(0, 0);
+}
 
 const $ = (id) => document.getElementById(id);
 
@@ -1645,6 +1910,27 @@ function renderActivity(){
   btn.disabled=!target;
   btn.onclick=()=>{if(target)selectNodeAndEnsureFeature(target.id)};
 }
+function criterionFeatures(item) {
+  const features = state.data.features || [];
+  if (item?.feature) {
+    const match = features.find((f) => f.id === item.feature);
+    if (match) return [match];
+  }
+  if (!Array.isArray(item?.steps) || !item.steps.length) return [];
+  const stepSet = new Set(item.steps);
+  return features.filter((f) => f.paths.some((p) => p.steps.some((s) => stepSet.has(s))));
+}
+
+function criterionStatus(item, nodes) {
+  if (!Array.isArray(item?.steps) || !item.steps.length || !item.steps.every((k) => Object.hasOwn(nodes, k))) {
+    return { valid: false, status: 'planned', target: null, working: false };
+  }
+  const steps = item.steps.map((id) => nodes[id]);
+  const states = steps.map((n) => statusOf(n, item.requireVerification));
+  const status = ['blocked', 'working', 'review', 'proof', 'planned', 'done'].find((k) => states.includes(k));
+  return { valid: true, status, target: steps[states.indexOf(status)], working: states.includes('working') };
+}
+
 function renderGoal(){
   const {goal,criteria,nodes}=state.data;
   const toggle=$('goalToggle'), panel=$('objective'), list=$('criteria');
@@ -1659,23 +1945,36 @@ function renderGoal(){
     const row=document.createElement('button');
     row.type='button';
     list.append(row);
-    if(!Array.isArray(item?.steps)||!item.steps.length||!item.steps.every(k=>Object.hasOwn(nodes,k))){
+    const info=criterionStatus(item,nodes);
+    if(!info.valid){
       row.textContent='연결된 블록 확인 필요';
       row.disabled=true;
       continue;
     }
-    const steps=item.steps.map(id=>nodes[id]);
-    const states=steps.map(n=>statusOf(n,item.requireVerification));
-    const status=['blocked','working','review','proof','planned','done'].find(k=>states.includes(k));
-    const target=steps[states.indexOf(status)];
-    if(states.includes('working'))working=true;
+    const {status,target}=info;
+    if(info.working)working=true;
     if(status==='done')count++;
+    const linked=criterionFeatures(item);
+    const isActiveFeat=linked.some(f=>f.id===state.activeFeatureId);
     row.dataset.complete=String(status==='done');
+    row.dataset.activeFeature=String(isActiveFeat);
     row.append(lamp(status),item.label);
+    if(linked.length){
+      const tag=document.createElement('span');
+      tag.className='criterion-tab-tag';
+      tag.textContent=linked[0].name+(linked.length>1?' +'+(linked.length-1):'');
+      row.append(tag);
+    }
     row.title=target.name;
     row.dataset.target=target.id;
     row.setAttribute('aria-label',item.label+' · '+lamps[status]+' · '+target.name);
-    row.onclick=()=>{panel.hidePopover();selectNodeAndEnsureFeature(target.id)};
+    row.onclick=()=>{
+      panel.hidePopover();
+      if(item.feature && state.data.features.some(f=>f.id===item.feature)){
+        state.activeFeatureId=item.feature;
+      }
+      selectNodeAndEnsureFeature(target.id);
+    };
   }
   if(!items.length)list.textContent='완료 조건 미등록';
   toggle.classList.toggle('live',working);
@@ -1686,24 +1985,37 @@ function renderTopbar() {
   renderGoal();
   renderActivity();
   $("baselineBadge").textContent = `기준 커밋 ${state.data.baseline || "미지정"}`;
-  $("totalNotesBadge").textContent = `메모 ${getTotalNoteCount()}건 · 메모리 내`;
+  $("totalNotesBadge").textContent = isWorkspace ? `메모 ${getTotalNoteCount()}건` : `메모 ${getTotalNoteCount()}건 · 메모리 내`;
   $("themeBtn").textContent = state.theme === "dark" ? "라이트 모드" : "다크 모드";
 }
 
 function renderLeftPane() {
   const features = state.data.features;
+  const criteria = Array.isArray(state.data.criteria) ? state.data.criteria : [];
   const select=$('featurePick');
-  select.replaceChildren(...features.map(f=>new Option(f.name,f.id)));
+  select.replaceChildren(...features.map(f=>{
+    const working=f.paths.some(p=>p.steps.some(isWorking));
+    return new Option((working?'● ':'')+f.name,f.id);
+  }));
   select.value=state.activeFeatureId;
   const fList = $("featureList");
   fList.innerHTML = "";
   for (const f of features) {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "feature-card" + (f.id === state.activeFeatureId ? " active" : "");
     const working=f.paths.some(p=>p.steps.some(isWorking));
+    btn.className = "feature-card" + (f.id === state.activeFeatureId ? " active" : "") + (working ? " working" : "");
     btn.textContent=f.name;
     if(working)btn.prepend(lamp('working'));
+    const featCriteria = criteria.filter(c=>criterionFeatures(c).some(cf=>cf.id===f.id));
+    if(featCriteria.length){
+      const doneCount = featCriteria.filter(c=>criterionStatus(c,state.data.nodes).status==='done').length;
+      const badge=document.createElement('span');
+      badge.className='tab-criteria-badge'+(doneCount===featCriteria.length?' all-done':'');
+      badge.textContent=`${doneCount}/${featCriteria.length}`;
+      badge.title=`완료 조건 ${doneCount}/${featCriteria.length}`;
+      btn.append(badge);
+    }
     btn.title = f.question || f.name;
     btn.setAttribute("aria-pressed", f.id === state.activeFeatureId);
     btn.addEventListener("click", () => {
@@ -1745,11 +2057,26 @@ function renderLeftPane() {
   }
 }
 
+function inferPathRole(path, idx, totalPaths) {
+  if (path.role === 'primary' || path.role === 'fallback') return path.role;
+  if (totalPaths > 1) return idx === 0 ? 'primary' : 'fallback';
+  return null;
+}
+
+function pathAggregateStatus(steps) {
+  const states = steps.map((id) => statusOf(state.data.nodes[id]));
+  return ['blocked', 'working', 'review', 'proof', 'planned', 'done'].find((k) => states.includes(k)) || 'planned';
+}
+
 function renderCanvas() {
   const feature = getActiveFeature();
   const picker=$('pathPick');
   picker.hidden=feature.paths.length<2;
-  picker.replaceChildren(new Option('전체 비교','-1'),...feature.paths.map((p,i)=>new Option(p.label,i)));
+  const anyWorking=feature.paths.some(p=>p.steps.some(isWorking));
+  picker.replaceChildren(
+    new Option((anyWorking?'● ':'')+'전체 비교','-1'),
+    ...feature.paths.map((p,i)=>new Option((p.steps.some(isWorking)?'● ':'')+p.label,i))
+  );
   picker.value=String(state.activePathIndex);
   // Path filter bar
   const filterBar = $("pathFilterBar");
@@ -1757,8 +2084,9 @@ function renderCanvas() {
 
   const allBtn = document.createElement("button");
   allBtn.type = "button";
-  allBtn.className = "filter-chip" + (state.activePathIndex === -1 ? " active" : "");
+  allBtn.className = "filter-chip" + (state.activePathIndex === -1 ? " active" : "") + (anyWorking ? " working" : "");
   allBtn.textContent = `전체 비교`;
+  if(anyWorking)allBtn.prepend(lamp('working'));
   allBtn.addEventListener("click", () => {
     changePath(-1);
   });
@@ -1766,13 +2094,14 @@ function renderCanvas() {
 
   feature.paths.forEach((p, idx) => {
     const b = document.createElement("button");
+    const working = p.steps.some(isWorking);
     b.type = "button";
-    b.className = "filter-chip" + (state.activePathIndex === idx ? " active" : "");
+    b.className = "filter-chip" + (state.activePathIndex === idx ? " active" : "") + (working ? " working" : "");
     b.innerHTML = `<span class="swatch" style="background:${PATH_COLORS[idx % PATH_COLORS.length]}"></span>${escapeHtml(p.label)}`;
     b.addEventListener("click", () => {
       changePath(idx);
     });
-    if(p.steps.some(isWorking))b.prepend(lamp('working'));
+    if(working)b.prepend(lamp('working'));
     if(feature.paths.length>1)filterBar.appendChild(b);
   });
 
@@ -1780,21 +2109,42 @@ function renderCanvas() {
   const stage=$('graphStage');
   stage.replaceChildren();
   stage.classList.toggle('compare',visiblePaths.length>1);
-  for(const path of visiblePaths){
+  visiblePaths.forEach((path, laneIdx)=>{
     const lane=document.createElement('div');
     lane.className='route';
     lane.style.setProperty('--route',PATH_COLORS[path.idx%PATH_COLORS.length]);
     lane.setAttribute('role','group');
     lane.setAttribute('aria-label',path.label);
+    const role = inferPathRole(path, path.idx, feature.paths.length);
+    if(role)lane.dataset.role=role;
     if(visiblePaths.length>1){
       const heading=document.createElement('div');
       heading.className='route-title';
-      heading.textContent=path.label;
+      const labelEl=document.createElement('span');
+      labelEl.textContent=path.label;
+      heading.append(labelEl);
+      if(role){
+        const roleTag=document.createElement('span');
+        roleTag.className='route-role '+role;
+        roleTag.textContent=role==='primary'?'기본':'폴백';
+        heading.append(roleTag);
+      }
       lane.append(heading);
+    }
+    if(role==='fallback' || path.when){
+      const diamond=document.createElement('div');
+      diamond.className='flow-diamond';
+      diamond.setAttribute('aria-label','분기 조건: '+(path.when||'폴백'));
+      diamond.innerHTML=`<span class="diamond-icon" aria-hidden="true"></span><span>${escapeHtml(path.when||'폴백 분기')}</span>`;
+      const conn=document.createElement('span');
+      conn.className='branch-connector';
+      conn.setAttribute('aria-hidden','true');
+      lane.append(diamond,conn);
     }
     const seen=new Set();
     path.steps.forEach((id,i)=>{
       const node=state.data.nodes[id];
+      const st=statusOf(node);
       if(i){
         const arrow=document.createElement('span');
         arrow.className='flow-arrow';
@@ -1805,6 +2155,7 @@ function renderCanvas() {
       card.className='graph-node';
       card.dataset.nodeId=id;
       card.dataset.position=path.idx+'-'+i;
+      card.dataset.status=st;
       const selected=id===state.selectedNodeId&&(!state.position||state.position===card.dataset.position);
       card.classList.toggle('selected',selected);
       card.classList.toggle('dimmed',!matchesSearch(node));
@@ -1822,15 +2173,27 @@ function renderCanvas() {
       }
       seen.add(id);
       card.append(num,name);
-      if(node.status||isWorking(id))card.append(lamp(statusOf(node)));
+      if(node.status||isWorking(id))card.append(lamp(st));
       if(getNodeNotes(id).length)card.insertAdjacentHTML('beforeend','<i title="메모 있음"></i>');
       card.title=[isWorking(id)?'구현 중':progressLabel(node),node.note].filter(Boolean).join(' · ');
       changes.decorate(card,id);
       card.onclick=()=>selectNodeAndEnsureFeature(id,card.dataset.position);
       lane.append(card);
     });
+    const endConn=document.createElement('span');
+    endConn.className='end-connector';
+    endConn.setAttribute('aria-hidden','true');
+    const terminal=document.createElement('div');
+    const laneStatus=pathAggregateStatus(path.steps);
+    const cellCode=visiblePaths.length>1?' '+String.fromCharCode(65+(laneIdx%26)):'';
+    terminal.className='flow-terminal';
+    terminal.dataset.status=laneStatus;
+    terminal.setAttribute('aria-label','종료'+cellCode+' · '+lamps[laneStatus]);
+    terminal.append(lamp(laneStatus),document.createTextNode('COMPLETE'+cellCode));
+    lane.append(endConn,terminal);
     stage.append(lane);
-  }
+  });
+  applyCanvasTransform();
 }
 function renderInspector() {
   $("drawer").hidden = !state.selectedNodeId;
@@ -1884,21 +2247,22 @@ function renderInspector() {
     <details class="card curated-card"><summary>관련 경로 ${refs.length}개</summary>
       <div class="ref-list" id="refList"></div>
     </details>
-    <!-- 3. Editable In-Memory Notes -->
-    <section class="card note-card" aria-label="메모리 내 편집 메모">
+    <!-- 3. Editable Notes -->
+    <section class="card note-card" aria-label="${isWorkspace ? "블록 메모" : "메모리 내 편집 메모"}">
       <div class="card-title">
-        <span>메모 · 새로고침 시 삭제</span>
-        <span>${notes.length}건</span>
+        <span>${isWorkspace ? "메모" : "메모 · 새로고침 시 삭제"}</span>
+        <span id="noteCountLabel">${notes.length}건</span>
       </div>
       <div class="note-list" id="noteList"></div>
       <form class="note-form" id="noteForm">
         <textarea id="newNoteBody" class="note-textarea" placeholder="이 블록에 대한 질문, 설계 메모, 검증 조건을 적어 보세요. (Ctrl+Enter 저장)"></textarea>
         <div class="note-form-row">
+          ${isWorkspace ? `<span></span>` : `
           <select id="newNoteAuthor" class="note-select" aria-label="작성자 구분">
             <option value="사람">작성자: 사람</option>
             <option value="에이전트">작성자: 에이전트</option>
             <option value="질문">구분: 확인 질문</option>
-          </select>
+          </select>`}
           <button type="submit" class="btn primary">메모 추가</button>
         </div>
       </form>
@@ -1973,12 +2337,17 @@ function renderInspector() {
     ev.preventDefault();
     const text = ta.value.trim();
     if (!text) return;
+    if (isWorkspace) {
+      pendingNoteOp = { op: "add", node: node.id, body: text };
+      parent.postMessage({ action: "note", op: "add", node: node.id, body: text }, "*");
+      return;
+    }
     if (!state.notes[node.id]) state.notes[node.id] = [];
     const now = new Date();
     const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
     state.notes[node.id].push({
       id: `N-${String(state.nextNoteSeq++).padStart(3, "0")}`,
-      author: $("newNoteAuthor").value,
+      author: $("newNoteAuthor")?.value || "사람",
       body: text,
       status: "open",
       updatedAt: `${hhmm} 메모리 저장`
@@ -1997,11 +2366,14 @@ function renderInspector() {
 
 function renderNotesList(nodeId) {
   const listEl = $("noteList");
+  if (!listEl) return;
   const notes = getNodeNotes(nodeId);
+  const countEl = $("noteCountLabel");
+  if (countEl) countEl.textContent = `${notes.length}건`;
   listEl.innerHTML = "";
 
   if (!notes.length) {
-    listEl.innerHTML = `<div class="empty-text">아직 이 블록에 붙은 메모가 없습니다. (새로고침 전까지 메모리에 유지됩니다)</div>`;
+    listEl.innerHTML = `<div class="empty-text">${isWorkspace ? "아직 이 블록에 붙은 메모가 없습니다." : "아직 이 블록에 붙은 메모가 없습니다. (새로고침 전까지 메모리에 유지됩니다)"}</div>`;
     return;
   }
 
@@ -2012,10 +2384,10 @@ function renderNotesList(nodeId) {
     if (state.editingNoteId === note.id) {
       item.innerHTML = `
         <div class="note-meta">
-          <span class="note-author">${escapeHtml(note.id)} · ${escapeHtml(note.author)} 편집 중</span>
-          <span style="color:var(--ink-3)">${escapeHtml(note.updatedAt)}</span>
+          <span class="note-author">${escapeHtml(note.id)} · ${escapeHtml(note.author || "")} 편집 중</span>
+          <span style="color:var(--ink-3)">${escapeHtml(note.updatedAt || "")}</span>
         </div>
-        <textarea class="note-textarea" id="editArea-${escapeHtml(note.id)}">${escapeHtml(note.body)}</textarea>
+        <textarea class="note-textarea" id="editArea-${escapeHtml(note.id)}">${escapeHtml(note.body || "")}</textarea>
         <div class="note-actions" style="margin-top:6px">
           <button type="button" class="btn primary" data-save="${escapeHtml(note.id)}">저장</button>
           <button type="button" class="btn" data-cancel>취소</button>
@@ -2024,6 +2396,11 @@ function renderNotesList(nodeId) {
       item.querySelector("[data-save]").addEventListener("click", () => {
         const val = item.querySelector("textarea").value.trim();
         if (!val) return;
+        if (isWorkspace) {
+          pendingNoteOp = { op: "edit", node: nodeId, id: note.id, body: val };
+          parent.postMessage({ action: "note", op: "edit", node: nodeId, id: note.id, body: val }, "*");
+          return;
+        }
         note.body = val;
         const now = new Date();
         note.updatedAt = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")} 수정`;
@@ -2038,17 +2415,17 @@ function renderNotesList(nodeId) {
     } else {
       item.innerHTML = `
         <div class="note-meta">
-          <span class="note-author">${escapeHtml(note.id)} · ${escapeHtml(note.author)}</span>
-          <span style="color:var(--ink-3)">${note.status === "resolved" ? "해결됨" : "열림"} · ${escapeHtml(note.updatedAt)}</span>
+          <span class="note-author">${escapeHtml(note.id)} · ${escapeHtml(note.author || "")}</span>
+          <span style="color:var(--ink-3)">${isWorkspace ? escapeHtml(note.updatedAt || "") : `${note.status === "resolved" ? "해결됨" : "열림"} · ${escapeHtml(note.updatedAt || "")}`}</span>
         </div>
-        <div class="note-body">${escapeHtml(note.body)}</div>
+        <div class="note-body">${escapeHtml(note.body || "")}</div>
         <div class="note-actions">
-          <button type="button" class="step-btn" data-toggle>${note.status === "resolved" ? "다시 열기" : "해결 표시"}</button>
+          ${isWorkspace ? "" : `<button type="button" class="step-btn" data-toggle>${note.status === "resolved" ? "다시 열기" : "해결 표시"}</button>`}
           <button type="button" class="step-btn" data-edit>편집</button>
           <button type="button" class="btn danger" style="padding:2px 6px;font-size:11px" data-del>삭제</button>
         </div>
       `;
-      item.querySelector("[data-toggle]").addEventListener("click", () => {
+      item.querySelector("[data-toggle]")?.addEventListener("click", () => {
         note.status = note.status === "resolved" ? "open" : "resolved";
         renderAll();
       });
@@ -2057,6 +2434,11 @@ function renderNotesList(nodeId) {
         renderNotesList(nodeId);
       });
       item.querySelector("[data-del]").addEventListener("click", () => {
+        if (isWorkspace) {
+          pendingNoteOp = { op: "delete", node: nodeId, id: note.id };
+          parent.postMessage({ action: "note", op: "delete", node: nodeId, id: note.id }, "*");
+          return;
+        }
         state.notes[nodeId] = state.notes[nodeId].filter((x) => x.id !== note.id);
         renderAll();
         showToast("메모를 삭제했습니다.");
@@ -2187,15 +2569,183 @@ function progressLabel(n) {
   return new Map([['planned','예정'],['in_progress','구현 중'],['review','검토 대기'],
     ['blocked','중단'],['done','완료 보고'],['verified','검증 보고']]).get(n.status) || '';
 }
+function resetDrawerSize() {
+  const drawer = $("drawer");
+  if (!drawer) return;
+  drawer.classList.remove("expanded");
+  drawer.style.width = "";
+  drawer.style.height = "";
+  const btn = $("expandDrawer");
+  if (btn) btn.setAttribute("aria-pressed", "false");
+}
+
+function toggleDrawerExpand() {
+  const drawer = $("drawer");
+  if (!drawer || drawer.hidden) return;
+  drawer.style.width = "";
+  drawer.style.height = "";
+  const expanded = drawer.classList.toggle("expanded");
+  $("expandDrawer")?.setAttribute("aria-pressed", String(expanded));
+}
+
 function closeDrawer() {
   const id = state.selectedNodeId;
   state.selectedNodeId = state.editingNoteId = null;
+  resetDrawerSize();
   renderAll();
   [...document.querySelectorAll(".graph-node")].find(el=>el.dataset.nodeId===id&&(!state.position||el.dataset.position===state.position))?.focus({preventScroll:true});
 }
 $("closeDrawer").onclick = closeDrawer;
+$("expandDrawer").onclick = toggleDrawerExpand;
+
+/* Drawer drag-to-expand and drag-to-close (plus keyboard resize) */
+(() => {
+  const drawer = $("drawer");
+  const handle = $("drawerHandle");
+  const ws = document.querySelector(".workspace");
+  if (!drawer || !handle || !ws) return;
+  const isPortrait = () => window.matchMedia("(orientation: portrait)").matches;
+  let drag = null;
+
+  handle.addEventListener("pointerdown", (ev) => {
+    if (ev.button !== 0 && ev.pointerType === "mouse") return;
+    ev.preventDefault();
+    const rect = drawer.getBoundingClientRect();
+    const wsRect = ws.getBoundingClientRect();
+    drag = {
+      id: ev.pointerId,
+      portrait: isPortrait(),
+      startX: ev.clientX,
+      startY: ev.clientY,
+      startW: rect.width,
+      startH: rect.height,
+      maxW: Math.max(260, wsRect.width * 0.92),
+      maxH: Math.max(200, wsRect.height * 0.92),
+      lastW: rect.width,
+      lastH: rect.height
+    };
+    drawer.classList.add("dragging");
+    drawer.classList.remove("expanded");
+    handle.setPointerCapture?.(ev.pointerId);
+  });
+
+  handle.addEventListener("pointermove", (ev) => {
+    if (!drag || ev.pointerId !== drag.id) return;
+    if (drag.portrait) {
+      const nextH = Math.max(80, Math.min(drag.maxH, drag.startH + (drag.startY - ev.clientY)));
+      drag.lastH = nextH;
+      drawer.style.height = Math.round(nextH) + "px";
+    } else {
+      const nextW = Math.max(120, Math.min(drag.maxW, drag.startW + (drag.startX - ev.clientX)));
+      drag.lastW = nextW;
+      drawer.style.width = Math.round(nextW) + "px";
+    }
+  });
+
+  function finishDrag(ev) {
+    if (!drag || (ev && ev.pointerId !== drag.id)) return;
+    const d = drag;
+    drag = null;
+    drawer.classList.remove("dragging");
+    if (d.portrait && d.lastH < 150) {
+      closeDrawer();
+    } else if (!d.portrait && d.lastW < 190) {
+      closeDrawer();
+    }
+  }
+  handle.addEventListener("pointerup", finishDrag);
+  handle.addEventListener("pointercancel", finishDrag);
+  handle.addEventListener("dblclick", toggleDrawerExpand);
+  handle.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" || ev.key === " ") {
+      ev.preventDefault();
+      toggleDrawerExpand();
+      return;
+    }
+    const portrait = isPortrait();
+    const wsRect = ws.getBoundingClientRect();
+    const rect = drawer.getBoundingClientRect();
+    if (portrait && (ev.key === "ArrowUp" || ev.key === "ArrowDown")) {
+      ev.preventDefault();
+      const delta = ev.key === "ArrowUp" ? 48 : -48;
+      const nextH = Math.min(wsRect.height * 0.92, rect.height + delta);
+      if (nextH < 150) closeDrawer();
+      else drawer.style.height = Math.round(nextH) + "px";
+    } else if (!portrait && (ev.key === "ArrowLeft" || ev.key === "ArrowRight")) {
+      ev.preventDefault();
+      const delta = ev.key === "ArrowLeft" ? 48 : -48;
+      const nextW = Math.min(wsRect.width * 0.92, rect.width + delta);
+      if (nextW < 190) closeDrawer();
+      else drawer.style.width = Math.round(nextW) + "px";
+    }
+  });
+})();
+
+/* Canvas menu controls & drag-to-pan + Ctrl+Wheel zoom */
+$("fitBtn").onclick = fitCanvas;
+$("centerBtn").onclick = centerCanvas;
+$("zoomInBtn").onclick = () => setCanvasZoom(viewState.zoom + 0.15);
+$("zoomOutBtn").onclick = () => setCanvasZoom(viewState.zoom - 0.15);
+$("zoomResetBtn").onclick = resetCanvas;
+
+(() => {
+  const wrap = $("canvasWrap");
+  if (!wrap) return;
+  let pan = null;
+  let moved = false;
+
+  wrap.addEventListener("pointerdown", (ev) => {
+    if (ev.button !== 0 || ev.target.closest("button,a,input,textarea,select,.graph-node,.canvas-menu")) return;
+    pan = {
+      id: ev.pointerId,
+      startX: ev.clientX,
+      startY: ev.clientY,
+      scrollL: wrap.scrollLeft,
+      scrollT: wrap.scrollTop,
+      panX: viewState.panX,
+      panY: viewState.panY
+    };
+    moved = false;
+    wrap.classList.add("panning");
+    wrap.setPointerCapture?.(ev.pointerId);
+  });
+
+  wrap.addEventListener("pointermove", (ev) => {
+    if (!pan || ev.pointerId !== pan.id) return;
+    const dx = ev.clientX - pan.startX;
+    const dy = ev.clientY - pan.startY;
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
+    if (viewState.zoom !== 1 || viewState.panX !== 0 || viewState.panY !== 0) {
+      viewState.panX = pan.panX + dx;
+      viewState.panY = pan.panY + dy;
+      applyCanvasTransform();
+    } else {
+      wrap.scrollLeft = pan.scrollL - dx;
+      wrap.scrollTop = pan.scrollT - dy;
+    }
+  });
+
+  function endPan(ev) {
+    if (!pan || (ev && ev.pointerId !== pan.id)) return;
+    pan = null;
+    wrap.classList.remove("panning");
+    if (moved) {
+      wrap.dataset.justPanned = "1";
+      setTimeout(() => delete wrap.dataset.justPanned, 80);
+    }
+  }
+  wrap.addEventListener("pointerup", endPan);
+  wrap.addEventListener("pointercancel", endPan);
+  wrap.addEventListener("wheel", (ev) => {
+    if (!ev.ctrlKey && !ev.metaKey) return;
+    ev.preventDefault();
+    setCanvasZoom(viewState.zoom + (ev.deltaY < 0 ? 0.1 : -0.1));
+  }, { passive: false });
+})();
+
 document.addEventListener("click", e=>{
-  if(state.selectedNodeId && !e.target.closest("#drawer,.graph-node,.node-index-item,#objective,#changes,#goalToggle,.top-actions,.feature-card,.filter-chip")) closeDrawer();
+  if($("canvasWrap")?.dataset.justPanned) return;
+  if(state.selectedNodeId && !e.target.closest("#drawer,.graph-node,.node-index-item,#objective,#changes,#goalToggle,.top-actions,.feature-card,.filter-chip,.canvas-menu")) closeDrawer();
 }, true);
 document.addEventListener("click", e=>{
   if (!e.target.closest("#tools")) $("tools").open = false;
@@ -2228,9 +2778,37 @@ if (location.hash === '#workspace') {
   $("themeBtn").hidden=true;
   $("fileInput").previousElementSibling.hidden=true;
   $("editBlock").hidden=false;
+  $("historyBtn").hidden=false;
+  $("historyBtn").onclick=()=>{
+    $("tools").open=false;
+    parent.postMessage({action:'history'},'*');
+  };
   window.addEventListener('message', e=>{
     if(e.source!==parent)return;
-    if(e.data?.notice)showToast(e.data.notice);
+    if(e.data?.notice){
+      pendingNoteOp=null;
+      showToast(e.data.notice);
+    }
+    if(e.data?.notes && typeof e.data.notes==='object'){
+      const activeEl=document.activeElement;
+      const draft=$("newNoteBody")?.value ?? "";
+      const wasAdding=pendingNoteOp?.op==='add';
+      const wasEditing=pendingNoteOp?.op==='edit';
+      pendingNoteOp=null;
+      state.notes=e.data.notes;
+      if(wasEditing)state.editingNoteId=null;
+      renderTopbar();
+      renderLeftPane();
+      renderCanvas();
+      if(state.selectedNodeId){
+        renderNotesList(state.selectedNodeId);
+        const ta=$("newNoteBody");
+        if(ta){
+          ta.value=wasAdding?"":draft;
+          if(activeEl===ta)ta.focus();
+        }
+      }
+    }
     if(e.data?.activity){
       activity=e.data.activity;
       if(!e.data.pipeline && !document.querySelector('.app').hidden){

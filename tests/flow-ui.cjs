@@ -4,10 +4,10 @@ const {chromium}=require('playwright-core')
 const path=require('node:path')
 const {pathToFileURL}=require('node:url')
 const data={
-  goal:'Walk',criteria:[{label:'Landscape',steps:['a','b']},{label:'Web',steps:['c','d']}],
+  goal:'Walk',criteria:[{label:'Landscape',steps:['a','b'],feature:'main'},{label:'Web',steps:['c','d']}],
   nodes:Object.fromEntries(['a','b','c','d'].map((id,i)=>[id,{id,name:'Block '+id,note:'Details '+id,status:['done','done','in_progress','planned'][i]}])),
   features:[{id:'main',name:'Landscape',paths:[
-    {label:'Main',steps:['a','b','c','d']},{label:'Revision',steps:['b','a','b']},
+    {label:'Main',role:'primary',steps:['a','b','c','d']},{label:'Revision',role:'fallback',when:'수정 시',steps:['b','a','b']},
     {label:'Retry',steps:['d','d','c']}
   ]}]
 }
@@ -50,12 +50,25 @@ const data={
     assert.equal(await page.textContent('#goalCount'),'1/2')
     assert.equal(await page.locator('#legend .lamp').count(),6)
     assert.equal(await page.locator('#criteria .lamp[data-status=working]').count(),1)
+    assert.equal(await page.locator('#criteria button[data-active-feature=true]').count(),2)
+    assert.equal(await page.locator('.feature-card.working').count(),1)
+    assert.equal(await page.locator('.feature-card .tab-criteria-badge').textContent(),'1/2')
     await page.keyboard.press('Escape')
     await page.click('.filter-chip:first-child')
     await inspect(true,paths)
     assert.equal(await page.locator('.graph-node.working').count(),2)
+    assert.equal(await page.locator('.flow-diamond').count(),2)
+    assert.equal(await page.locator('.flow-terminal').count(),3)
+    // Portrait compare: COMPLETE A/B/C cells align at bottom with equal height
+    const portTerms=await page.locator('.flow-terminal').evaluateAll(els=>els.map(e=>({text:e.textContent.trim(),...e.getBoundingClientRect().toJSON()})))
+    assert.equal(portTerms[0].text,'COMPLETE A')
+    assert.equal(portTerms[1].text,'COMPLETE B')
+    assert.ok(Math.abs(portTerms[0].bottom-portTerms[1].bottom)<=2&&Math.abs(portTerms[0].height-portTerms[1].height)<=2,JSON.stringify(portTerms))
     await page.setViewportSize({width:1100,height:485})
     await inspect(false,paths)
+    // Landscape compare: COMPLETE A/B/C cells align at right edge with equal height
+    const landTerms=await page.locator('.flow-terminal').evaluateAll(els=>els.map(e=>({text:e.textContent.trim(),...e.getBoundingClientRect().toJSON()})))
+    assert.ok(Math.abs(landTerms[0].right-landTerms[1].right)<=2&&Math.abs(landTerms[0].height-landTerms[1].height)<=2,JSON.stringify(landTerms))
     await page.setViewportSize({width:315,height:600})
     await page.selectOption('#pathPick','1')
     await inspect(true,[paths[1]])

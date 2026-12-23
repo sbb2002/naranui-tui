@@ -115,6 +115,57 @@ assert.ok(data.pipeline,data.error)
     })
     await frame.locator('#criteria [data-complete=true]').waitFor({state:'attached'})
     assert.equal(await count.textContent(),'1/2')
+
+    // v0.4.1 checks: status color, working tabs, #tools hit area + history action, notes protocol, canvas menu, user-select
+    assert.ok(await card.getAttribute('data-status'))
+    assert.equal(await card.evaluate(el=>getComputedStyle(el).userSelect),'none')
+    assert.equal(await frame.locator('#drawer .pane-scroll').evaluate(el=>getComputedStyle(el).userSelect),'text')
+    // Canvas menu zoom/fit/center/reset
+    await frame.locator('#zoomInBtn').click()
+    assert.equal(await frame.locator('#zoomResetBtn').textContent(),'115%')
+    await frame.locator('#fitBtn').click()
+    await frame.locator('#centerBtn').click()
+    await frame.locator('#zoomResetBtn').click()
+    assert.equal(await frame.locator('#zoomResetBtn').textContent(),'100%')
+    // More menu (#tools) clickable & history button posts {action:'history'}
+    await page.evaluate(()=>{
+      window.planMessages=[]
+      window.addEventListener('message',e=>{if(e.data&&typeof e.data==='object')window.planMessages.push(e.data)})
+    })
+    await frame.locator('#tools summary').click()
+    assert.equal(await frame.locator('#tools').evaluate(el=>el.open),true)
+    await frame.locator('#historyBtn').click()
+    await page.waitForFunction(()=>window.planMessages.some(m=>m.action==='history'))
+    // Workspace notes protocol: no author selector, add/edit/delete messages, error preserves draft, HTML escaped
+    await card.click()
+    assert.equal(await frame.locator('#newNoteAuthor').count(),0)
+    const noteNode=await card.getAttribute('data-node-id')
+    await frame.locator('#newNoteBody').fill('<img src=x onerror=alert(1)> memo')
+    await frame.locator('#noteForm button[type=submit]').click()
+    await page.waitForFunction(()=>window.planMessages.some(m=>m.action==='note'&&m.op==='add'))
+    const addMsg=await page.evaluate(()=>window.planMessages.find(m=>m.action==='note'&&m.op==='add'))
+    assert.equal(addMsg.node,noteNode)
+    assert.equal(addMsg.id,undefined)
+    // Error notice preserves input
+    await page.evaluate(()=>{document.querySelector('iframe.plan').contentWindow.postMessage({notice:'저장 실패'},'*')})
+    await frame.locator('#toast.show').waitFor()
+    assert.equal(await frame.locator('#newNoteBody').inputValue(),'<img src=x onerror=alert(1)> memo')
+    // App pushes updated notes -> renders escaped text and clears submitted draft
+    await page.evaluate(({node})=>{
+      document.querySelector('iframe.plan').contentWindow.postMessage({
+        notes:{[node]:[{id:'n1',author:'user',body:'<img src=x onerror=alert(1)> memo',updatedAt:'14:00'}]}
+      },'*')
+    },{node:noteNode})
+    await frame.locator('#noteList .note-body').waitFor()
+    assert.equal(await frame.locator('#noteList .note-body').textContent(),'<img src=x onerror=alert(1)> memo')
+    assert.equal(await frame.locator('#noteList img').count(),0)
+    // Delete sends op:'delete' without body
+    await frame.locator('#noteList [data-del]').click()
+    await page.waitForFunction(()=>window.planMessages.some(m=>m.action==='note'&&m.op==='delete'))
+    const delMsg=await page.evaluate(()=>window.planMessages.find(m=>m.action==='note'&&m.op==='delete'))
+    assert.equal(delMsg.id,'n1')
+    assert.equal(delMsg.body,undefined)
+    await frame.locator('#closeDrawer').click()
     if(process.argv[2]){
       await page.goto(pathToFileURL(path.resolve(__dirname,'../prototypes/neon/index.html')).href+'#open')
       await page.locator('#openProject').waitFor()
