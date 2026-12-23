@@ -204,6 +204,12 @@ function inspectPrompt(id){
     return
   }
   if(s.repaint)return
+  // cmd and bash report their prompt too, but it does not look like PowerShell's.
+  if(prompt)s.nested=s.prompted=false
+  else if(s.prompted&&line&&!line.startsWith('PS ')){
+    s.prompted=false;s.nested=true;s.launch=''
+    return finish(id)
+  }
   if(s.launch&&!prompt)return
   if(prompt)s.launch=''
   if(['running','needs'].includes(s.status)){
@@ -249,7 +255,10 @@ function create(cwd,kept){
   sessions.set(id,{term,el,fit,cwd,status:'starting',dirty:!!kept,repaint:!!kept})
   term.onWriteParsed(()=>inspectPrompt(id))
   term.parser.registerOscHandler(9,data=>{
-    if(data.startsWith('9;'))moved(id,data.slice(2),true)
+    if(data.startsWith('9;')){
+      sessions.get(id).prompted=true
+      moved(id,data.slice(2).replace(/^[a-z]:\/.*/i,p=>p.replaceAll('/','\\')),true) // Git Bash writes C:/
+    }
     return true
   })
   term.parser.registerOscHandler(133,data=>{
@@ -356,12 +365,12 @@ host.output((id,text,ended)=>{
   if(ended){s.override='';status(id,ended==='error'?'error':'ended');s.ended=true;paintStatus(id);s.term.write('\r\n[세션 종료]')}
 })
 async function paste(id){
-  const {term,auto,status:now}=sessions.get(id)
+  const {term,auto,nested,status:now}=sessions.get(id)
   host.shell('input',id) // no message may slip in while the clipboard is read
   const text=await host.clip()
   if(!sessions.has(id))return
   // No text: the program may take an image itself. Several lines at a PowerShell prompt: PSReadLine inserts them without running each one.
-  if(!text||/[\r\n]/.test(text)&&!term.modes.bracketedPasteMode&&!auto&&now!=='running')term.input('\x16')
+  if(!text||/[\r\n]/.test(text)&&!term.modes.bracketedPasteMode&&!auto&&!nested&&now!=='running')term.input('\x16')
   else term.paste(text)
 }
 function paneMenu(id,x,y){
@@ -540,6 +549,7 @@ async function follow(){
   if((data?.pipeline||data?.error)&&!opened.has(data.root)){
     opened.add(data.root)
     if(!visible)return toggle()
+    if(first.closed){first.closed=false;return draw()}
   }
   if(visible&&(changed||!same))draw()
 }
@@ -556,21 +566,26 @@ async function pick(p){
   store(data)
   if(p!==plans[0])p.root=data.root
   else if(!sessions.size)return add(null,dir)
-  else if(s&&atPrompt(s)){
-    // PowerShell also ends a quoted text at curly quotes.
-    s.term.input("cd -LiteralPath '"+dir.replace(/['‘’‚‛]/g,'$&$&')+"'")
+  else if(s&&goTo(s,dir)){
+    s.term.input(goTo(s,dir))
     s.term.input('\r')
   }else if(s){s.plan=dir;return follow()} // busy: only the 설계도 changes, until this terminal moves
   draw()
 }
-// An empty PowerShell prompt: no agent, no running command, no draft.
-function atPrompt(s){
-  const b=s.term.buffer.active
-  return !s.auto&&!s.ended&&!s.composing&&['idle','done'].includes(s.status)&&rowText(b,b.baseY+b.cursorY)==='PS '+s.cwd+'>'
+// The cd command for the shell in front. Empty unless its prompt is: no agent, no running command, no draft.
+function goTo(s,dir){
+  const b=s.term.buffer.active,line=rowText(b,b.baseY+b.cursorY)
+  if(s.auto||s.ended||s.composing||!['idle','done'].includes(s.status))return ''
+  // PowerShell also ends a quoted text at curly quotes. cmd expands %names% even inside quotes.
+  if(line==='PS '+s.cwd+'>')return "cd -LiteralPath '"+dir.replace(/['‘’‚‛]/g,'$&$&')+"'"
+  if(line===s.cwd+'>'&&!dir.includes('%'))return 'cd /d "'+dir+'"'
+  if(line==='$'&&s.nested)return "cd '"+dir.replaceAll("'","'\\''")+"'"
+  return ''
 }
 function toggle(){
   if(!sessions.size)return
   visible=!visible
+  if(visible)plans[0].closed=false
   draw()
   if(!visible)sessions.get(focus)?.term.focus()
 }
@@ -713,7 +728,7 @@ function divide(n,r){
 function planArea(r){
   const strip=element('strip')
   place(strip,{...r,h:34})
-  for(const p of plans){
+  for(const p of plans.filter(p=>!p.closed)){
     const tab=element(p===plan?'tab active':'tab','div',strip),btn=element('select','button',tab)
     const {name,root}=designs.get(p.root)?.data||{},first=p===plans[0]
     element('name','span',btn).textContent=first?'설계도':name||'새 설계도'
@@ -727,10 +742,14 @@ function planArea(r){
       choose.onclick=()=>{plan=p;pick(p)}
     }
     const end=element('end','button',tab)
-    end.textContent=first?'−':'×';end.title=first?'설계도 접기':'설계도 탭 닫기';end.setAttribute('aria-label',end.title)
-    end.onclick=first?toggle:()=>{
-      plans.splice(plans.indexOf(p),1)
-      if(plan===p)plan=plans[0]
+    end.textContent='×';end.title='설계도 탭 닫기';end.setAttribute('aria-label',end.title)
+    end.onclick=()=>{
+      // The first tab returns with the 설계도 button or the next project.
+      if(first)p.closed=true
+      else plans.splice(plans.indexOf(p),1)
+      const left=plans.filter(p=>!p.closed)
+      if(plan===p)plan=left.at(-1)||plans[0]
+      if(!left.length)return toggle()
       draw()
       sessions.get(focus)?.term.focus()
     }

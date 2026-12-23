@@ -70,8 +70,8 @@
       "anchor": "~pty.spawn(powershell()",
       "note": "탭별 PowerShell을 연다. 프롬프트마다 현재 폴더를 알린다.",
       "kind": "문자열",
-      "start": 173,
-      "end": 178,
+      "start": 185,
+      "end": 190,
       "digest": "1a2f2034ad5fd3abd8440dd295075e20201458f5fb9ac55208d48eaae97b1077"
     },
     "scan": {
@@ -191,9 +191,9 @@
       "anchor": "~function toggle()",
       "note": "설계도가 있으면 그림을, 없으면 안내를 보여 준다.",
       "kind": "문자열",
-      "start": 439,
-      "end": 444,
-      "digest": "91013d7f1ca52a85155ee38f5c7f366498b8a93af554461cd06bb28b226e9988"
+      "start": 453,
+      "end": 458,
+      "digest": "89fc64bf79c0620fee9cfc3d8f486d342211d30df935d129aaa209e63cc6a90e"
     },
     "layout": {
       "id": "layout",
@@ -202,8 +202,8 @@
       "anchor": "~function layout(",
       "note": "분할 비율에 맞게 터미널과 그래픽 창의 크기를 조절한다.",
       "kind": "문자열",
-      "start": 510,
-      "end": 515,
+      "start": 525,
+      "end": 530,
       "digest": "de0f840e572f5a92f016c7455960b2e36e12bbc5ef242a1140c2499ffbfec6d0"
     },
     "snapshot": {

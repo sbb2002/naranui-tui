@@ -93,6 +93,15 @@ const net=require('node:net')
 const crypto=require('node:crypto')
 const {Core,CLEAN}=require('./core.cjs')
 const testing=process.argv.includes('--test-hidden')
+// Chromium's caches cannot be shared: a second NARANUI (or a test) would only get errors. Each takes the first folder whose owner is gone.
+for(let n=0;;n++){
+  const dir=join(testing?require('node:os').tmpdir():app.getPath('userData'),'naranui-session',String(n)),owner=join(dir,'owner')
+  try{process.kill(Number(fs.readFileSync(owner,'utf8')),0);continue}catch(e){if(e.code==='EPERM')continue}
+  fs.mkdirSync(dir,{recursive:true})
+  fs.writeFileSync(owner,String(process.pid))
+  app.setPath('sessionData',dir)
+  break
+}
 // Not localStorage: with a second window open, Chromium waits 6 s for its lock.
 const workflow=require('./bridge/mode.cjs')
 const overlay=theme=>theme==='light'?{color:'#eaf0f7',symbolColor:'#24344b',height:46}:{color:'#1e222d',symbolColor:'#edf1f7',height:46}
@@ -101,6 +110,9 @@ let win,broker,settings,core,coreError='',restored=[],mail,keep=false,last=0,cwd
 const powershell=()=>join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe')
 // Every prompt reports its folder (OSC 9;9), so the 설계도 can follow cd.
 const HOOK='function global:/nara {nara.cmd @args};$global:nara_prompt=$function:prompt;function global:prompt{"$([char]27)]9;9;$($PWD.ProviderPath)$([char]7)"+(& $global:nara_prompt)}'
+// The same for cmd and Git Bash when started inside a terminal; both read their prompt from the environment.
+const PROMPTS={PROMPT:'$e]9;9;$P$e\\'+(process.env.PROMPT||'$P$G'),
+  PROMPT_COMMAND:`printf '\\033]9;9;%s\\033\\\\' "$(pwd -W 2>/dev/null)"`+(process.env.PROMPT_COMMAND?';'+process.env.PROMPT_COMMAND:'')}
 const lost={lost:'프로그램을 찾을 수 없습니다.',holder_lost:'터미널 프로세스가 예기치 않게 종료됐습니다.',
   server_stop:'Herdr Core가 중지됐습니다.',host_shutdown:'Windows가 종료됐습니다.',stopped_by_restart:'Herdr Core 재시작 중에 종료됐습니다.',killed:'외부에서 종료했습니다.'}
 const listen=pipe=>new Promise(resolve=>{
@@ -212,7 +224,7 @@ ipcMain.on('shell',(e,op,id,a,b)=>{
   const shell=shells.get(id)
   if(op==='open' && !shell && shells.size<12){
     try{
-      const own={...broker.register(id),TERM:'xterm-256color'}
+      const own={...broker.register(id),...PROMPTS,TERM:'xterm-256color'}
       const pathKey=Object.keys(process.env).find(k=>k.toLowerCase()==='path')||'Path'
       own[pathKey]=join(__dirname,'bridge')+';'+process.env[pathKey]
       const args=['-NoLogo','-NoProfile'],cwd=usable(a)?a:root

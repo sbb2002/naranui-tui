@@ -86,7 +86,7 @@ try{
   await p.getByRole('button',{name:'프로젝트 폴더 선택',exact:true}).click()
   await block('delta')
   assert.equal(await p.evaluate(()=>sessions.get(1).cwd),odd)
-  await until('the shell to settle',()=>p.evaluate(()=>atPrompt(sessions.get(1))))
+  await until('the shell to settle',()=>p.evaluate(()=>!!goTo(sessions.get(1),'C:\\')))
   await choose(path.join(base,'none'));await p.click('.tab .folder')
   await p.getByText('none에는 .dev 폴더가 없습니다.').waitFor()
   await p.locator('.strip:not([data-active]) .select').first().click();await block('delta')
@@ -98,6 +98,30 @@ try{
   // Once the terminal moves by itself, the tab follows it again.
   await p.evaluate(()=>sessions.get(1).term.focus());await p.keyboard.press('Escape');await run(`cd '${bare}'`)
   await until('the tab to follow again',async()=>(await tabs())[0]==='설계도bare')
+
+  // cmd and Git Bash started inside the terminal report their folder and take the folder choice too.
+  const bash=path.join(process.env.ProgramFiles,'Git/bin/bash.exe')
+  for(const [start,cd] of [['cmd',dir=>`cd /d "${dir}"`],[`& '${bash}'`,dir=>`cd '${dir}'`]]){
+    await run(start)
+    await until(start+' prompt',()=>p.evaluate(()=>sessions.get(1).nested&&sessions.get(1).status!=='running'))
+    await run(cd(path.join(main,'src')));await block('gamma')
+    assert.equal(await p.evaluate(()=>sessions.get(1).cwd),path.join(main,'src'))
+    await until(start+' to settle',()=>p.evaluate(()=>!!goTo(sessions.get(1),'C:\\')))
+    await choose(odd);await p.click('.tab .folder');await block('delta')
+    assert.equal(await p.evaluate(()=>sessions.get(1).cwd),odd)
+    await p.evaluate(()=>sessions.get(1).term.focus());await run('exit')
+    await until('PowerShell again',()=>p.evaluate(()=>!sessions.get(1).nested))
+    await until('PowerShell to settle',()=>p.evaluate(()=>!!goTo(sessions.get(1),'C:\\')))
+  }
+
+  // Every tab closes with the same button. The first one comes back with the 설계도 button.
+  await choose(tree);await p.click('.addPlan');await block('beta')
+  await p.locator('.strip:not([data-active]) .end').first().click()
+  assert.deepEqual(await tabs(),['worktree'])
+  await p.locator('.strip:not([data-active]) .end').first().click()
+  assert.equal(await p.evaluate(()=>visible),false)
+  await require('./settings.cjs')(p,'#gui');assert.equal((await tabs()).length,1)
+  await p.evaluate(()=>sessions.get(1).term.focus())
 
   // A program started right after cd, before any prompt (Herdr Core only).
   if(process.env.NARANUI_BACKEND!=='native'){
