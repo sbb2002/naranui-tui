@@ -55,10 +55,7 @@ try{
   await gui.locator('.filter-chip.active',{hasText:'전체 비교'}).waitFor({state:'attached'})
   await down(true)
   const paths=await gui.locator('.filter-chip').count()-1
-  // Paths that share blocks are joined into one flow; the others keep a lane each.
-  const merged=await gui.locator('.merged-route').count()
-  await until('every path in the comparison',()=>gui.locator(merged?'.merge-fork .merge-branch':'.route').count().then(n=>merged?n>=paths&&n%paths===0:n===paths))
-  if(merged)assert.equal(await gui.locator('.flow-terminal').count(),1)
+  await until('one lane per path',()=>gui.locator('.route').count().then(n=>n===paths))
   await choose('axis y')
   await right(true)
   await click(gui.locator('.filter-chip').nth(1))
