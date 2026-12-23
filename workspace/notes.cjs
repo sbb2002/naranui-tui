@@ -1,14 +1,16 @@
 const fs=require('node:fs')
 const path=require('node:path')
 const {randomUUID}=require('node:crypto')
+const maxBytes=2*1024*1024
 const text=(v,max)=>typeof v==='string'&&v.trim()!==''&&v.length<=max&&!/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(v)
 const own=(o,k)=>Object.hasOwn(o,k)
 // Memos on blocks live in the project, so the user and every agent see the same ones.
 function load(root){
   const dev=path.join(root,'.dev'),file=path.join(dev,'notes.json')
+  if(!fs.lstatSync(dev).isDirectory())throw Error('.dev · 일반 폴더 필요')
   let stat
   try{stat=fs.lstatSync(file)}catch(e){if(e.code==='ENOENT')return {file,notes:{}};throw e}
-  if(!fs.lstatSync(dev).isDirectory()||!stat.isFile()||stat.nlink!==1||stat.size>2*1024*1024)throw Error('.dev/notes.json · 2 MB 이하 일반 파일 필요')
+  if(!stat.isFile()||stat.nlink!==1||stat.size>maxBytes)throw Error('.dev/notes.json · 2 MB 이하 일반 파일 필요')
   let data
   try{data=JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,''))}catch{throw Error('.dev/notes.json · JSON 형식 확인 필요')}
   const notes=data?.notes
@@ -35,9 +37,11 @@ function change(project,{op,node,id,body},author){
     else throw Error('알 수 없는 작업')
     if(!list.length)delete notes[node]
   }
+  const output=JSON.stringify({notes},null,2)+'\n'
+  if(Buffer.byteLength(output)>maxBytes)throw Error('.dev/notes.json · 2 MB를 초과해 저장하지 않았습니다. 기존 메모를 정리해 주세요.')
   const tmp=file+'.'+randomUUID()+'.tmp'
   try{
-    fs.writeFileSync(tmp,JSON.stringify({notes},null,2)+'\n',{flag:'wx'})
+    fs.writeFileSync(tmp,output,{flag:'wx'})
     fs.renameSync(tmp,file)
   }finally{fs.rmSync(tmp,{force:true})}
   return notes
