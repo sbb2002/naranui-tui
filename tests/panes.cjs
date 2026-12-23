@@ -42,12 +42,12 @@ try{
   const click=locator=>locator.evaluate(el=>el.click()) // a mouse injected into a hidden window sometimes loses the click
   const flow=()=>gui.locator('.graph-node').evaluateAll(all=>{
     const r=all.map(n=>n.getBoundingClientRect())
-    return {dx:r[1].left-r[0].left,dy:r[1].top-r[0].top,overlap:r.some((a,i)=>r.some((b,j)=>i<j&&a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom))}
+    return {w:r[0].width,h:r[0].height,dx:r[1].left-r[0].left,dy:r[1].top-r[0].top,overlap:r.some((a,i)=>r.some((b,j)=>i<j&&a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom))}
   })
   await gui.locator('.graph-node').nth(1).waitFor()
   // In the comparison the second block may sit in another lane; it still comes after the first one.
-  const down=lanes=>until('a diagram read downward',async()=>{const f=await flow();return f.dy>60&&(lanes||Math.abs(f.dx)<2)&&!f.overlap})
-  const right=lanes=>until('a diagram read to the right',async()=>{const f=await flow();return f.dx>200&&(lanes||Math.abs(f.dy)<2)&&!f.overlap})
+  const down=lanes=>until('a diagram read downward',async()=>{const f=await flow();return f.dy>f.h&&(lanes||Math.abs(f.dx)<2)&&!f.overlap})
+  const right=lanes=>until('a diagram read to the right',async()=>{const f=await flow();return f.dx>f.w&&(lanes||Math.abs(f.dy)<2)&&!f.overlap})
   await down()
   await click(gui.locator('.feature-card',{hasText:'에이전트 통신'}))
   await gui.locator('.graph-node',{hasText:'명령 전송'}).first().waitFor()
@@ -55,7 +55,10 @@ try{
   await gui.locator('.filter-chip.active',{hasText:'전체 비교'}).waitFor({state:'attached'})
   await down(true)
   const paths=await gui.locator('.filter-chip').count()-1
-  await until('one lane per path',()=>gui.locator('.route').count().then(n=>n===paths))
+  // Paths that share blocks are joined into one flow; the others keep a lane each.
+  const merged=await gui.locator('.merged-route').count()
+  await until('every path in the comparison',()=>gui.locator(merged?'.merge-fork .merge-branch':'.route').count().then(n=>merged?n>=paths&&n%paths===0:n===paths))
+  if(merged)assert.equal(await gui.locator('.flow-terminal').count(),1)
   await choose('axis y')
   await right(true)
   await click(gui.locator('.filter-chip').nth(1))
