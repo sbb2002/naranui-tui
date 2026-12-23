@@ -87,7 +87,7 @@ const cases={
       await t.type(1,'echo ("한글"+" 유지 🎵"); "ENV:"+@(gci env: | ? Name -match "^(HC_|XDG_)").Count+":"+$env:NARA_CANARY+":"')
       await t.has(1,'한글 유지 🎵')
       await t.has(1,'ENV:0::') // no core variables and nothing of the app's own environment
-      await t.p.click('#workflow') // Test ordinary messages without an L2 greeting.
+      await require('./settings.cjs')(t.p,'#workflow') // Test ordinary messages without an L2 greeting.
       await t.type(1,'.\\claude.exe')
       await t.p.waitForFunction(()=>sessions.get(1).ready)
       await t.p.click('.add');await t.state(2,'idle')
@@ -144,7 +144,7 @@ const cases={
     const t=await open(at)
     try{
       await t.state(1,'idle')
-      await t.p.click('#workflow') // Test ordinary messages without an L2 greeting.
+      await require('./settings.cjs')(t.p,'#workflow') // Test ordinary messages without an L2 greeting.
       await t.type(1,'.\\claude.exe')
       await t.p.waitForFunction(()=>sessions.get(1).ready)
       await t.p.click('.add');await t.state(2,'idle')
@@ -242,7 +242,7 @@ const cases={
     const t=await open(at)
     try{
       await t.state(1,'idle')
-      await t.p.click('#workflow') // Test ordinary messages without an L2 greeting.
+      await require('./settings.cjs')(t.p,'#workflow') // Test ordinary messages without an L2 greeting.
       await t.type(1,'.\\claude.exe')
       await second(t)
       for(const [i,change] of ['blocked','stream'].entries()){
@@ -275,7 +275,7 @@ const cases={
     const t=await open(at)
     try{
       await t.state(1,'idle')
-      await t.p.click('#workflow') // Test ordinary messages without an L2 greeting.
+      await require('./settings.cjs')(t.p,'#workflow') // Test ordinary messages without an L2 greeting.
       await t.type(1,'.\\claude.exe')
       await t.p.waitForFunction(()=>sessions.get(1).ready)
       await second(t)

@@ -36,7 +36,7 @@ const path=require('node:path')
     // Window without focus: one alert, redraws do not repeat it.
     await focus(false)
     await cmd('nara status error');await status(1,'error');await settle()
-    await p.click('#gui');await p.click('#gui');await settle()
+    await require('./settings.cjs')(p,'#gui');await require('./settings.cjs')(p,'#gui');await settle()
     let list=await notes()
     assert.equal(list.length,1)
     assert.match(list[0].title,/ · 오류$/);assert.equal(list[0].body,'tests · n1')

@@ -32,10 +32,22 @@ let agent
   await assert.rejects(cli(['on','extra']))
   assert.equal((await cli(['on'])).mode,true)
   const pipeline=JSON.parse(mode.on.match(/\{.*\}/)[0])
+  assert.ok(pipeline.goal)
+  assert.equal(pipeline.criteria[0].requireVerification,true)
+  assert.ok(pipeline.criteria[0].steps.every(k=>pipeline.nodes[k]))
   fs.mkdirSync(path.join(tmp,'.dev'))
   const write=()=>fs.writeFileSync(path.join(tmp,'.dev','pipeline.json'),JSON.stringify(pipeline))
   write()
   assert.equal(design(tmp).pipeline.nodes.a.status,'planned')
+  for(const status of ['in_progress','review','done','blocked','verified']){
+    pipeline.nodes.a.status=status
+    write()
+    assert.equal(design(tmp).pipeline.nodes.a.status,status)
+  }
+  pipeline.nodes.a.file='partial'
+  write()
+  assert.equal(design(tmp).pipeline,null)
+  delete pipeline.nodes.a.file
   delete pipeline.nodes.a.status
   write()
   assert.equal(design(tmp).pipeline,null)
@@ -61,6 +73,10 @@ let agent
   await broker.flush(p)
   assert.equal(writes.length,2)
   p.ready=false
+  mode.setLevel(p,'L4')
+  assert.equal(broker.info(p).level,'L4')
+  assert.equal(broker.info(q).level,'L2')
+  assert.match(mode.instruction(p.level),/L4 적용.*최종 산출물.*중간 검토/)
   await cli(['off'])
   p.ready=true
   await broker.flush(p)
@@ -74,11 +90,13 @@ let agent
   kept.shell=p.shell
   await broker.identify()
   assert.equal(kept.mode,false)
+  assert.equal(kept.level,'L4')
   assert.equal(broker.info(kept).notice,'submitted')
   await cli(['on'])
   kept.state='idle';kept.ready=true
   kept.shell.write=s=>{writes.push(s);kept.revision++}
   await broker.flush(kept)
+  assert.match(writes[4],/NARANUI ON · L4 적용/)
   assert.equal(writes.length,5)
   assert.equal(broker.info(kept).notice,'draft')
   console.log('PASS L2, CLI, isolation, planned graph, approval hold, direct agent, toggle, restore, draft')

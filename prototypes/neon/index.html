@@ -895,9 +895,11 @@
   .canvas-stage-wrap{display:flex;padding:16px;background-color:var(--bg)}
   .graph-stage{margin:auto;flex:none;min-height:0}
   .graph-node{display:flex;justify-content:center;align-items:center;gap:10px;border:1px solid var(--border-strong);height:58px;font-size:14px;font-weight:650;color:var(--ink)}
-  .graph-node small{font:12px var(--font-mono);color:var(--note)}
+  .graph-node small{white-space:nowrap;flex:none;font:12px var(--font-mono);color:var(--note)}
   .graph-node i{position:absolute;right:7px;top:7px;background:var(--note);width:6px;height:6px;border-radius:50%}
-  .hover-bar{justify-content:center;min-height:54px;line-height:1.6;text-align:center;color:var(--ink-2);font-size:13px;white-space:normal}
+  /* Hover must not resize the canvas and replace the button beneath the pointer. */
+  #hoverText{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+  .hover-bar{justify-content:center;flex:0 0 60px;line-height:1.6;text-align:center;color:var(--ink-2);font-size:13px;white-space:normal}
   #drawer{min-width:0;box-shadow:var(--shadow-md);z-index:5}
   #drawer summary{cursor:pointer;color:var(--ink-2);font-size:13px;font-weight:600}
   #drawer .inspector-head p{font-size:14px;line-height:1.6;margin-bottom:0}
@@ -911,9 +913,43 @@
     .search-input{width:105px}
     #projectBadge{display:none}
   }
+  :root[data-theme=light]{--bg:#e8eff7;--surface-2:#f4f8fc;--border:#cddae8;--border-strong:#a7bace}
+  .graph-node{word-break:keep-all;overflow-wrap:anywhere;line-height:1.3}
+  :root[data-theme=dark]{
+    --bg:#192334;--surface:#222f42;--surface-2:#1b2839;--surface-3:#304157;
+    --ink:#edf4ff;--ink-2:#c1cfe1;--ink-3:#a3b5cd;--border:#374a63;--border-strong:#57708e;
+    --observed:#9ac6ff;--observed-bg:#233957;--observed-border:#527cb0;
+    --curated:#ffd192;--curated-bg:#413628;--curated-border:#ae8649;
+    --note:#74e5ca;--note-bg:#173f40;--note-border:#458e85;--path-shared:#a4bbd4
+  }
+  .graph-node.working{outline:2px solid var(--note);background:var(--note-bg)}
+  @media(prefers-reduced-motion:no-preference){
+    .graph-node.working{animation:progressGlow 1.7s ease-in-out infinite alternate}
+    @keyframes progressGlow{to{box-shadow:0 0 0 6px color-mix(in srgb,var(--note) 22%,transparent)}}
+  }
+  .app:has(#objective:not([hidden])){grid-template-rows:auto auto minmax(0,1fr)}
+  #objective{background:var(--surface-2);border-bottom:1px solid var(--border);font-size:13px;min-width:0}
+  #objective summary{display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer;list-style:none}
+  #objective summary:after{content:"⌄";color:var(--ink-2)}
+  #objective[open] summary:after{transform:rotate(180deg)}
+  #goal{flex:1;min-width:0;line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+  #goal:before{content:"최종 목표";font-size:11px;font-weight:700;color:var(--note);margin-right:9px}
+  #goalCount{color:var(--note);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+  #criteria{max-height:30vh;overflow:auto;padding:0 10px 8px}
+  #criteria button{font:inherit;display:flex;text-align:left;align-items:center;gap:8px;color:var(--ink);width:100%;border:0;background:transparent;padding:7px;border-radius:6px;cursor:pointer}
+  #criteria button:hover{background:var(--surface-3)}
+  #criteria small{margin-left:auto;color:var(--ink-2);white-space:nowrap}
+  #criteria [data-complete=true] small{color:var(--note)}
+  #objective[open] #goal{display:block;max-height:12vh;overflow:auto}
+  @media(max-width:320px){#objective summary{flex-wrap:wrap}#goal{flex-basis:100%}#criteria button{flex-wrap:wrap}}
 </style>
 </head>
 <body>
+<div id="openProject" hidden style="padding:32px;color:var(--ink)">
+  <h2>나란히 설계도</h2>
+  <p>프로젝트의 .dev 폴더에서 pipeline.json을 선택하세요.</p>
+  <button type="button" class="btn" onclick="$('fileInput').click()">설계도 열기</button>
+</div>
 <div class="app">
   <!-- Top Workspace Header -->
   <header class="topbar">
@@ -938,6 +974,10 @@
       </details>
     </div>
   </header>
+  <details id="objective" hidden>
+    <summary><span id="goal"></span><span id="goalCount" aria-live="polite"></span></summary>
+    <div id="criteria"></div>
+  </details>
   <main class="workspace">
     <!-- Center Pane: Architecture / Path Canvas -->
     <section class="pane center-pane" aria-label="경로 및 구조 캔버스">
@@ -958,7 +998,7 @@
     </section>
     <aside class="pane" id="drawer" hidden aria-label="블록 상세">
       <div class="pane-header"><span id="selectedIdLabel" class="mono"></span>
-        <button class="btn" id="closeDrawer" aria-label="상세 닫기">닫기 ×</button>
+        <button class="btn" id="closeDrawer" aria-label="상세 닫기">×</button>
       </div>
       <div class="pane-scroll" id="inspectorBody"></div>
     </aside>
@@ -1326,7 +1366,7 @@ const state = {
   selectedNodeId: null,
   hoveredNodeId: null,
   searchQuery: "",
-  notes: structuredClone(INITIAL_NOTES),
+  notes: ['#workspace','#open'].includes(location.hash)?{}:structuredClone(INITIAL_NOTES),
   nextNoteSeq: 3,
   editingNoteId: null,
   theme: "light"
@@ -1512,7 +1552,48 @@ function computeGraphLayout(feature, visiblePaths) {
   return { tall, PAD_X, LANE_W, laneNames, nodeIds, membership, edges, pos, usedLanes, laneRowIndex, width, height, PAD_Y, LANE_H };
 }
 
+// This is progress reported by the project, not an independent execution check.
+function renderGoal() {
+  const {goal,criteria,nodes}=state.data;
+  const panel=$("objective"), list=$("criteria");
+  panel.hidden=typeof goal!=="string" || !goal.trim();
+  if(panel.hidden)return;
+  $("goal").textContent=goal;
+  $("goal").title=goal;
+  const items=Array.isArray(criteria)?criteria:[];
+  list.replaceChildren();
+  let count=0;
+  for(const item of items){
+    const valid=typeof item?.label==="string" && item.label.trim() &&
+      (item.requireVerification===undefined || typeof item.requireVerification==="boolean") &&
+      Array.isArray(item.steps) && item.steps.length && item.steps.every(k=>typeof k==="string" && Object.hasOwn(nodes,k));
+    const row=document.createElement("button");
+    row.type="button";
+    list.append(row);
+    if(!valid){
+      row.textContent="조건 형식 또는 연결된 블록 확인 필요";
+      row.disabled=true;
+      continue;
+    }
+    const steps=item.steps.map(k=>nodes[k]);
+    const pending=steps.find(n=>!(n.status==="verified" && typeof n.evidence==="string" && n.evidence.trim()) &&
+      !(n.status==="done" && !item.requireVerification));
+    const target=pending||steps.at(-1);
+    const badge=document.createElement("small");
+    badge.textContent=!pending?"✓ 충족":pending.status==="verified"?"근거 필요":
+      pending.status==="done"?"검증 필요":progressLabel(pending)||"미확인";
+    row.textContent=item.label;
+    row.dataset.complete=String(!pending);
+    row.append(badge);
+    row.title=target.name;
+    row.onclick=()=>{panel.open=false;selectNodeAndEnsureFeature(target.id)};
+    if(!pending)count++;
+  }
+  if(!items.length)list.textContent="완료 조건이 등록되지 않았습니다.";
+  $("goalCount").textContent=items.length?"완료 조건 "+count+" / "+items.length:"조건 미등록";
+}
 function renderTopbar() {
+  renderGoal();
   $("projectBadge").textContent = state.data.name || "프로젝트";
   $("baselineBadge").textContent = `기준 커밋 ${state.data.baseline || "미지정"}`;
   $("totalNotesBadge").textContent = `메모 ${getTotalNoteCount()}건 · 메모리 내`;
@@ -1527,7 +1608,8 @@ function renderLeftPane() {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "feature-card" + (f.id === state.activeFeatureId ? " active" : "");
-    btn.textContent = f.name;
+    const working=f.paths.some(p=>p.steps.some(id=>state.data.nodes[id].status==='in_progress'));
+    btn.textContent = (working?'● ':'')+f.name;
     btn.title = f.question || "";
     btn.setAttribute("aria-pressed", f.id === state.activeFeatureId);
     btn.addEventListener("click", () => {
@@ -1555,11 +1637,11 @@ function renderLeftPane() {
     btn.innerHTML = `
       <span class="node-index-left">
         <span>${escapeHtml(n.name)}</span>
-        <span class="node-index-file">${n.status==="planned" ? "소스 연결 전" : escapeHtml(n.file)}</span>
+        <span class="node-index-file">${!n.digest ? "소스 연결 전" : escapeHtml(n.file)}</span>
       </span>
       <span class="node-index-badges">
         ${notes.length ? `<span class="note-dot" title="메모리 내 메모 ${notes.length}건">✎ ${notes.length}</span>` : ""}
-        <span class="kind-chip">${n.status==="planned" ? "예정" : escapeHtml(n.kind)}</span>
+        <span class="kind-chip">${progressLabel(n) || escapeHtml(n.kind || "소스")}</span>
       </span>
     `;
     btn.addEventListener("click", () => selectNodeAndEnsureFeature(n.id));
@@ -1571,7 +1653,10 @@ function renderLeftPane() {
 
 function renderCanvas() {
   const feature = getActiveFeature();
-  $("canvasQuestion").textContent = "정적 설계도 · 실행 미확인";
+  const steps=[...new Set(feature.paths.flatMap(p=>p.steps))].map(id=>state.data.nodes[id]);
+  const active=steps.find(n=>n.status==='in_progress')||steps.find(n=>['blocked','review'].includes(n.status));
+  $("canvasQuestion").textContent = active ? progressLabel(active)+' · '+active.name :
+    steps.some(n=>progressLabel(n)) ? '진행 상태 · 에이전트 보고 기준' : '정적 설계도 · 실행 미확인';
 
   // Path filter bar
   const filterBar = $("pathFilterBar");
@@ -1741,7 +1826,9 @@ function renderCanvas() {
     card.dataset.nodeId = id;
     card.setAttribute("aria-pressed", id === state.selectedNodeId ? "true" : "false");
 
-    card.textContent = (node.status==="planned" ? "예정 · " : "") + node.name;
+    card.classList.toggle("working",node.status==="in_progress");
+    const label=progressLabel(node);
+    card.textContent = (label ? label+" · " : "") + node.name;
     if (p.step) card.insertAdjacentHTML("afterbegin", `<small>${String(p.step).padStart(2,"0")}</small>`);
     if (notes.length) card.insertAdjacentHTML("beforeend", '<i title="메모 있음"></i>');
     card.addEventListener("click", () => selectNodeAndEnsureFeature(id));
@@ -1773,20 +1860,20 @@ function renderInspector() {
   $("selectedIdLabel").textContent = `#${node.id}`;
   const refs = findNodeReferences(node.id);
   const notes = getNodeNotes(node.id);
-  const planned = node.status === "planned";
+  const unlinked = !node.digest;
   const isStringAnchor = node.kind === "문자열" || String(node.anchor).startsWith("~");
 
   body.innerHTML = `
     <div class="inspector-head">
       <div class="inspector-title-row">
         <div class="inspector-name">${escapeHtml(node.name)}</div>
-        <span class="pill observed">${planned ? "예정" : escapeHtml(node.kind)+" 관측"}</span>
+        <span class="pill observed">${progressLabel(node) || escapeHtml(node.kind || "소스")+" 관측"}</span>
       </div>
-      <div class="inspector-sub">${planned ? "소스 연결 전" : escapeHtml(node.file)+" · "+node.start+"–"+node.end+"줄 (탐색 힌트)"}</div>
+      <div class="inspector-sub">${unlinked ? "소스 연결 전" : escapeHtml(node.file)+" · "+node.start+"–"+node.end+"줄 (탐색 힌트)"}</div>
       <p>${escapeHtml(node.note)}</p>
     </div>
 
-    ${planned ? "" : `
+    ${unlinked ? "" : `
     <details class="card observed-card"><summary>소스 위치와 해시</summary>
       <div class="kv-grid">
         <div class="kv-key">파일 경로</div>
@@ -1832,6 +1919,11 @@ function renderInspector() {
     </section>
   `;
 
+  if(typeof node.evidence==="string" && node.evidence.trim()){
+    const proof=document.createElement("p");
+    proof.textContent="검증 근거 · "+node.evidence;
+    body.querySelector(".inspector-head").append(proof);
+  }
   // Copy digest button
   $("copyDigestBtn")?.addEventListener("click", () => {
     copyText(node.digest, "SHA-256 해시를 복사했습니다.");
@@ -2074,13 +2166,16 @@ $("fileInput").addEventListener("change", (ev) => {
       }
       if (!parsed.features.length || !parsed.nodes || Array.isArray(parsed.nodes) ||
           Object.entries(parsed.nodes).some(([key,n]) => !n || n.id !== key || !n.name || typeof n.note !== "string" ||
-            (n.status !== "planned" && (!Number.isInteger(n.start) || !Number.isInteger(n.end) || !/^[a-f0-9]{64}$/.test(n.digest)))) ||
+            (["file","anchor","start","end","digest"].some(k=>Object.hasOwn(n,k)) ?
+              (!n.file || !n.anchor || !Number.isInteger(n.start) || !Number.isInteger(n.end) || !/^[a-f0-9]{64}$/.test(n.digest)) : !progressLabel(n))) ||
           parsed.features.some(f => !f.paths.length || f.paths.some(p =>
             !p.steps.length || p.steps.some(k => !Object.hasOwn(parsed.nodes,k))))) {
-        throw new Error("예정 블록 또는 소스 위치가 있는 탐색기 JSON을 선택하세요.");
+        throw new Error("진행 상태 또는 소스 위치가 있는 탐색기 JSON을 선택하세요.");
       }
       if (getTotalNoteCount() && !confirm("지도를 바꾸면 현재 메모가 지워집니다. 계속할까요?")) return;
       state.notes = {};
+      $("openProject").hidden=true;
+      document.querySelector(".app").hidden=false;
       state.data = parsed;
       state.activeFeatureId = parsed.features[0]?.id || "";
       state.activePathIndex = 0;
@@ -2098,6 +2193,10 @@ $("fileInput").addEventListener("change", (ev) => {
   ev.target.value = "";
 });
 
+function progressLabel(n) {
+  return new Map([['planned','예정'],['in_progress','구현 중'],['review','검토 대기'],
+    ['blocked','중단'],['done','완료 보고'],['verified','검증 보고']]).get(n.status) || '';
+}
 function closeDrawer() {
   const id = state.selectedNodeId;
   state.selectedNodeId = state.editingNoteId = null;
@@ -2105,6 +2204,9 @@ function closeDrawer() {
   [...document.querySelectorAll(".graph-node")].find(el=>el.dataset.nodeId===id)?.focus();
 }
 $("closeDrawer").onclick = closeDrawer;
+document.addEventListener("click", e=>{
+  if(state.selectedNodeId && !e.target.closest("#drawer,.graph-node,.node-index-item,#objective")) closeDrawer();
+}, true);
 document.addEventListener("click", e=>{
   if (!e.target.closest("#tools")) $("tools").open = false;
   if (!e.target.closest(".top-actions") && state.searchQuery) {
@@ -2131,19 +2233,33 @@ document.addEventListener("keydown", ev=>{
   }
 });
 if (location.hash === '#workspace') {
-  document.body.style.visibility='hidden';
+  document.querySelector('.app').hidden=true;
+  $("themeBtn").hidden=true;
   window.addEventListener('message', e=>{
-    if(e.source!==parent || !e.data?.pipeline)return;
+    if(e.source!==parent)return;
+    if(e.data?.theme)document.documentElement.dataset.theme=e.data.theme;
+    if(!e.data?.pipeline)return;
+    document.querySelector('.app').hidden=false;
     state.data=e.data.pipeline;
     // The same project may be sent again after its file changed: keep the place if it still exists.
     const feature=state.data.features.find(f=>f.id===state.activeFeatureId)||state.data.features[0];
     if(feature.id!==state.activeFeatureId||!feature.paths[state.activePathIndex]&&state.activePathIndex!==-1)state.activePathIndex=0;
     state.activeFeatureId=feature.id;
     if(!state.data.nodes[state.selectedNodeId])state.selectedNodeId=state.editingNoteId=null;
-    renderAll();
-    document.body.style.visibility='visible';
+    // Keep unsaved drafts and keyboard focus when an agent updates the graph.
+    if(state.selectedNodeId && ($("newNoteBody")?.value || state.editingNoteId)){
+      const updated=state.data.nodes[state.selectedNodeId];
+      $("drawer").querySelector(".pill.observed").textContent=progressLabel(updated)||"소스 관측";
+      renderTopbar();
+      renderLeftPane();
+      renderCanvas();
+    }else renderAll();
   });
   parent.postMessage('pipeline-ready','*');
+} else if(location.hash==='#open'){
+  document.documentElement.dataset.theme=state.theme='dark';
+  document.querySelector('.app').hidden=true;
+  $('openProject').hidden=false;
 } else renderAll();
 const paneSize = () => $("canvasWrap").clientWidth + "x" + $("canvasWrap").clientHeight + isTall();
 let lastSize = paneSize();

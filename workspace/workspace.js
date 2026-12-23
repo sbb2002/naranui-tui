@@ -2,8 +2,8 @@ const $=id=>document.getElementById(id)
 const desk=$('desk'), menu=document.querySelector('details')
 const sessions=new Map()
 let next=0, visible=false, focus=1, boxes=[]
-// The window holds two areas, terminals and 설계도, at 2:1. The terminal area divides into panes, each a set of tabs.
-const mode={axis:'x',first:'term',big:'term'}
+// The window holds two areas, terminals and 설계도, with an adjustable divider. The terminal area divides into panes, each a set of tabs.
+const mode={axis:'x',first:'term',big:'term',ratio:2/3}
 let root=null // a pane, or {axis,a,b,ratio}
 const pane=(...ids)=>({ids,active:ids[0]})
 const leaves=n=>!n?[]:n.ids?[n]:[...leaves(n.a),...leaves(n.b)]
@@ -38,8 +38,12 @@ function paintMode(){
   button.setAttribute('aria-pressed',String(on))
   button.toggleAttribute('data-wait',!!notice&&s.notice!=='submitted')
   button.textContent='나란히 '+(on?'ON':'OFF')+(notice?' · '+notice:'')
-  button.title='n'+focus+' · 이 터미널의 L2 협업 전환. 빈 입력창에 지침을 자동 전송합니다. 응답을 확인한 뒤 요청하세요.'
+  $('level').disabled=button.disabled||!on
+  $('level').value=s?.level||'L2'
+  $('scope').textContent={L1:'지정한 단위만 수행',L2:'설계와 범위 합의 후 구현',L3:'목표와 제약 안에서 구현과 검증 위임',L4:'최종 목표까지 자율 진행 · 승인 범위 유지'}[$('level').value]
+  button.title='n'+focus+' · 이 터미널의 단계별 안내 전환. 빈 입력창에 지침을 자동 전송합니다. 응답을 확인한 뒤 요청하세요.'
 }
+$('level').onchange=e=>host.shell('level',focus,e.target.value)
 $('workflow').onclick=()=>{
   const s=sessions.get(focus)
   if(s&&!s.ended){host.shell('mode',focus,!s.mode);s.term.focus()}
@@ -79,7 +83,7 @@ host.peer(info=>{
   if(info.offline){s.ready=false;clearTimeout(s.settle);s.settle=null}
   const was=s.reported||''
   s.reported=info.reported||''
-  Object.assign(s,{mode:info.mode,notice:info.notice,name:info.name,auto:info.auto,agent:info.agent,override:info.override,unread:info.unread})
+  Object.assign(s,{level:info.level,mode:info.mode,notice:info.notice,name:info.name,auto:info.auto,agent:info.agent,override:info.override,unread:info.unread})
   if(changed){
     clearTimeout(s.settle);s.settle=null
     s.dirty=!!info.auto&&!!s.dirty;s.ready=false;s.launch=''
@@ -211,11 +215,27 @@ function inspectPrompt(id){
   }
   if(prompt)finish(id)
 }
+let theme='dark'
+function terminalTheme(){
+  return theme==='light'?{background:'#ffffff',foreground:'#20314a',cursor:'#057761',selectionBackground:'#c9dffa'}:
+    {background:'#13161e',foreground:'#e1e7f2',cursor:'#75eacf',selectionBackground:'#374763'}
+}
+function setTheme(value){
+  theme=value
+  document.body.dataset.theme=value
+  for(const btn of document.querySelectorAll('button[data-theme]'))btn.setAttribute('aria-pressed',btn.dataset.theme===value)
+  for(const s of sessions.values())s.term.options.theme=terminalTheme()
+  for(const d of designs.values())d.el?.contentWindow.postMessage({theme},'*')
+}
+for(const btn of document.querySelectorAll('button[data-theme]'))btn.onclick=()=>{
+  setTheme(btn.dataset.theme)
+  host.messages('theme',theme)
+}
 function create(cwd,kept){
   const id=kept||++next
   next=Math.max(next,id)
   const term=new Terminal({fontFamily:'Consolas, "Malgun Gothic", monospace',fontSize:14,lineHeight:1.13,
-    cursorBlink:true,scrollback:5000,theme:{background:'#13161e',foreground:'#e1e7f2',cursor:'#75eacf',selectionBackground:'#374763'}})
+    minimumContrastRatio:4.5,cursorBlink:true,scrollback:5000,theme:terminalTheme()})
   const fit=new FitAddon.FitAddon()
   term.loadAddon(fit)
   const el=document.createElement('div')
@@ -399,13 +419,13 @@ function store(data){
   const old=designs.get(data.root),json=JSON.stringify(data)
   if(old?.json===json)return false
   designs.set(data.root,{...old,data,json})
-  if(data.pipeline)old?.el?.contentWindow.postMessage({pipeline:data.pipeline},'*')
+  if(data.pipeline)old?.el?.contentWindow.postMessage({theme,pipeline:data.pipeline},'*')
   return true
 }
 window.addEventListener('message',e=>{
   if(e.data!=='pipeline-ready')return
   const d=[...designs.values()].find(d=>d.el?.contentWindow===e.source)
-  if(d?.data.pipeline)e.source.postMessage({pipeline:d.data.pipeline},'*')
+  if(d?.data.pipeline)e.source.postMessage({theme,pipeline:d.data.pipeline},'*')
 })
 // A prompt also comes after every command, so the file is read again even in the same folder.
 function moved(id,dir,prompt){
@@ -461,7 +481,40 @@ function toggle(){
   if(!visible)sessions.get(focus)?.term.focus()
 }
 host.toggle(toggle)
-$('gui').onclick=toggle
+$('gui').onclick=()=>{menu.open=false;toggle()}
+$('mail').addEventListener('click',()=>{menu.open=false})
+// Local raster images only. No project scripts or supplied HTML run here.
+const viewer=$('viewer'),images=$('images'),resultImage=$('resultImage')
+let files=[],index=0
+function showImage(step){
+  if(!files.length)return
+  index=(index+files.length+step)%files.length
+  const file=files[index]
+  URL.revokeObjectURL(resultImage.src)
+  resultImage.src=URL.createObjectURL(file)
+  $('caption').textContent=(index+1)+' / '+files.length+'　'+file.name+' · '+new Date(file.lastModified).toLocaleString()
+  $('prevImage').disabled=$('nextImage').disabled=files.length===1
+}
+$('preview').onclick=()=>{menu.open=false;images.click()}
+images.onchange=()=>{
+  files=[...images.files].filter(f=>['image/png','image/jpeg','image/webp'].includes(f.type))
+  images.value=''
+  if(!files.length)return
+  index=0
+  showImage(0)
+  viewer.showModal()
+}
+$('prevImage').onclick=()=>showImage(-1)
+$('nextImage').onclick=()=>showImage(1)
+$('closeViewer').onclick=()=>viewer.close()
+viewer.onkeydown=e=>{
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight')showImage(e.key==='ArrowLeft'?-1:1)
+}
+viewer.onclose=()=>{
+  URL.revokeObjectURL(resultImage.src)
+  resultImage.removeAttribute('src')
+  files=[]
+}
 function add(target,cwd=home){
   if(sessions.size>=12)return
   const id=create(target?sessions.get(target.active).cwd:cwd)
@@ -471,7 +524,9 @@ function add(target,cwd=home){
 }
 for(const btn of document.querySelectorAll('[data-mode]'))btn.onclick=()=>{
   const [key,value]=btn.dataset.mode.split(' ')
+  menu.open=false
   mode[key]=value
+  if(key==='big')mode.ratio=value==='term'?2/3:1/3
   if(visible)draw()
   else toggle()
   sessions.get(focus)?.term.focus()
@@ -529,17 +584,19 @@ function handle(r,axis,pos,move){
 function layout(all){
   let term=all
   if(visible){
-    const {axis,first,big}=mode,dim=axis==='x'?'w':'h',span=all[dim]-6
-    const cut=Math.round(span*(first===big?2:1)/3)
+    const {axis,first,ratio}=mode,dim=axis==='x'?'w':'h',span=all[dim]-6
+    const margin=Math.min(axis==='x'?150:100,Math.floor(span/3))
+    const clamp=x=>Math.max(margin,Math.min(span-margin,x))
+    const cut=clamp(Math.round(span*(first==='term'?ratio:1-ratio)))
     const parts=[{...all,[dim]:cut},{...all,[axis]:cut+6,[dim]:span-cut}]
     if(first!=='term')parts.reverse()
     term=parts[0]
     planArea(parts[1])
-    // Only 2:1 and 1:2 exist, so the bar jumps between them.
     handle(all,axis,cut,e=>{
-      const at=axis==='x'?e.clientX:e.clientY-desk.offsetTop
-      const wide=at>all[dim]/2?first:first==='term'?'plan':'term'
-      if(wide!==mode.big){mode.big=wide;draw()}
+      const at=clamp(axis==='x'?e.clientX:e.clientY-desk.offsetTop)
+      mode.ratio=(first==='term'?at:span-at)/span
+      mode.big=mode.ratio>=.5?'term':'plan'
+      draw()
     })
   }
   $('empty')?.remove()
@@ -718,6 +775,18 @@ for(const dialog of document.querySelectorAll('dialog')){
 }
 window.addEventListener('blur',()=>{menu.open=false;$('paneMenu').hidePopover()})
 document.addEventListener('keydown',e=>{if(e.key==='Escape')menu.open=false})
+// Refresh the selected design even while the agent has not returned to its shell.
+let reading=false
+setInterval(async()=>{
+  if(reading||document.hidden||!visible||!plan.root||plan.missing)return
+  reading=true
+  const current=plan,dir=current.root
+  try{
+    const data=await host.plan(dir)
+    if(current===plan&&dir===current.root&&data?.root===dir&&store(data))draw()
+  }finally{reading=false}
+},2500)
+host.messages().then(data=>setTheme(data.theme==='light'?'light':'dark'))
 host.project(false).then(data=>{
   home=data.root;problem=data.coreError
   next=data.last // before any new tab, so it gets no address the kept history uses

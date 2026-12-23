@@ -46,9 +46,9 @@ try{
   assert.equal(await p.evaluate(()=>document.querySelector('.plan').mark),1)
 
   // Collapsed stays collapsed in that project.
-  await p.click('#gui');await run('cd ..');await p.waitForTimeout(700)
+  await require('./settings.cjs')(p,'#gui');await run('cd ..');await p.waitForTimeout(700)
   assert.equal(await p.evaluate(()=>visible),false)
-  await p.click('#gui');await block('gamma')
+  await require('./settings.cjs')(p,'#gui');await block('gamma')
 
   // An extra tab stays on its project while the terminal moves.
   await choose(path.join(base,'none'))

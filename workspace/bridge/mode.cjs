@@ -1,6 +1,13 @@
 // These are user-level workflow instructions, never a permission grant.
-const on='NARANUI ON · L2 협업. 이 터미널에서 다음 규칙을 유지하고 먼저 ON을 확인해 주세요. 현재 프로젝트의 기존 설계와 실제 변경을 읽기 전용으로 비교하고 차이를 알리세요. 새 프로젝트라면 목표와 위임 범위를 물으세요. 사용자의 요청과 제안, 합의 사항을 구분하고 기능별 실행 경로와 검증 방법을 함께 설계하세요. 사용자가 목표를 정하면 설계 초안만 .dev/pipeline.json에 작성 가능. 기존 설계는 동의 없이 덮어쓰지 마세요. 형식 예시 {"nodes":{"a":{"id":"a","name":"시작","note":"역할","status":"planned"}},"features":[{"id":"f","name":"기능","paths":[{"label":"기본","steps":["a"]}]}]}. 사용자가 설계와 구현 범위를 직접 승인하기 전에는 코드나 에셋 변경, 설치, 구현 위임을 하지 말고 기다리세요. 승인 후 합의 범위만 구현하고 검증 근거를 보고하세요. 설계 변경은 다시 합의하세요.'
-const off='NARANUI OFF. 이 터미널의 나란히 L2 절차와 설계도 갱신 의무를 해제하고 OFF를 확인해 주세요. 기존 사용자 지시와 권한 제한은 유지됩니다. 이 전환 자체는 구현 승인이 아닙니다.'
+const levels=['L1','L2','L3','L4']
+function instruction(level='L2'){
+  return 'NARANUI ON · '+level+' 적용. 단계와 최종 목표, 완료 조건을 요약하세요. 사용자가 이후 직접 단계를 지정하면 그 단계가 우선합니다. 단계 변경만으로 작업을 시작하거나 권한을 확대하지 마세요. '+
+    'L1 보조는 지시한 단위만 수행. L2 협업은 대안을 비교하고 설계와 범위 승인 후 구현. L3 위임은 합의한 목표와 제약 내에서 구현과 검증을 주도. L1~L3 설계 변경은 사전 합의. '+
+    'L4 자율은 사용자가 정한 최종 산출물까지 조사·설계·구현·검증·보고를 연속 수행합니다. AI가 제안한 중간 검토는 진행 보고로 처리하고 계속하세요. 예컨대 체험 웹이 목표면 이미지 생성 후 웹 이동과 충돌을 실제로 검증할 때까지 진행하세요. 사용자 지정 승인 지점은 지키고, 범위 충돌이나 권한 부족 등 실제 차단 사유가 있으면 즉시 구체적으로 질문하세요. 범위 내 설계 변경은 사후 검토 메모를 남기세요. '+
+    '기존 설계와 실제 변경을 먼저 비교하고, 목표가 없으면 질문하세요. 합의와 제안을 구분하고 사용자 설계를 보존하세요. 설계도는 HTML 없이 .dev/pipeline.json 데이터만 작성하세요. 예시 {"goal":"최종 산출물","criteria":[{"label":"동작 검증","steps":["a"],"requireVerification":true}],"nodes":{"a":{"id":"a","name":"시작","note":"역할","status":"planned"}},"features":[{"id":"f","name":"기능","paths":[{"label":"기본","steps":["a"]}]}]}. 각 단계 시작과 종료에 status를 planned/in_progress/review/blocked/done/verified 중 하나로 갱신하세요. goal과 criteria는 사용자 목표와 완료 조건이며 steps는 기존 블록 ID 목록입니다. 검증 필수 조건은 requireVerification:true로 지정하세요. done은 구현 완료, verified는 실제 확인 후 블록 evidence에 측정값이나 검증 기록을 남긴 경우에만 사용하세요. 재개 시 기존 설계와 산출물을 읽고 완료한 작업은 보존하세요. 매 단계마다 모든 조건을 대조하고 L4에서는 미충족 조건이 있으면 승인 범위 안에서 계속하세요. 최종 보고에 결과 경로·검증 근거·미충족 조건을 포함하세요.'
+}
+const on=instruction()
+const off='NARANUI OFF. 이 터미널의 나란히 절차와 설계도 갱신 의무를 해제하고 OFF를 확인해 주세요. 기존 사용자 지시와 권한 제한은 유지됩니다. 이 전환 자체는 구현 승인이 아닙니다.'
 
 function connect(peer,pid){
   const previous=peer.guide
@@ -15,8 +22,13 @@ function setMode(peer,value){
   const informed=previous?.read||previous?.informed
   peer.guide=peer.agent&&(value||informed)?{pid:peer.agent,on:value,informed}:null
 }
+function setLevel(peer,level){
+  if(!levels.includes(level)||peer.level===level)return
+  peer.level=level
+  if(peer.mode&&peer.agent)peer.guide={pid:peer.agent,on:true,informed:peer.guide?.read||peer.guide?.informed}
+}
 function state(peer){
   const g=peer.guide
-  return {mode:peer.mode,notice:g?.delivery||(g?'queued':peer.auto&&!peer.agent?'indirect':'')}
+  return {level:peer.level,mode:peer.mode,notice:g?.delivery||(g?'queued':peer.auto&&!peer.agent?'indirect':'')}
 }
-module.exports={connect,setMode,state,on,off}
+module.exports={levels,instruction,setLevel,connect,setMode,state,on,off}

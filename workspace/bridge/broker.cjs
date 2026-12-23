@@ -96,7 +96,7 @@ class Broker{
     try{
       if(!await current()||!available())return
       // A single PowerShell comment if the CLI exits during the handoff.
-      const text=instruction?' # '+(guide.on?mode.on:mode.off):' # <nara from="'+msg.src+'"> '+msg.wire.replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]/g,' ')+' </nara>'+
+      const text=instruction?' # '+(guide.on?mode.instruction(peer.level):mode.off):' # <nara from="'+msg.src+'"> '+msg.wire.replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]/g,' ')+' </nara>'+
         (msg.reply?' 답은 이 화면에만 쓰면 전달되지 않습니다. 처리한 뒤 셸에서 실행해 회신하세요: '+msg.reply:'')
       const revision=peer.revision,menus=peer.menus
       peer.ready=false
@@ -145,6 +145,7 @@ class Broker{
     const peer={id,key:this.key(id),reported:'',revision:0,state:'starting',auto:'',label:'',override:'',messages:this.kept?.get(id)||[],menus:0}
     this.kept?.delete(id)
     const saved=this.savedModes?.get(id)
+    peer.level=mode.levels.includes(saved?.level)?saved.level:'L2'
     peer.mode=saved?.mode!==false
     peer.guide=saved?.guide
     this.savedModes?.delete(id)
@@ -162,7 +163,7 @@ class Broker{
   // Everything the next window needs to go on with the same terminals: history, unread messages and sequence numbers.
   dump(){
     const all=new Set([...this.history,...[...this.peers.values()].flatMap(p=>p.messages)])
-    const modes=[...this.peers.values()].map(({id,mode,guide})=>[id,{mode,guide}])
+    const modes=[...this.peers.values()].map(({id,mode,guide,level})=>[id,{mode,guide,level}])
     return {modes,seq:[...this.seq],messages:[...all].map(m=>({entry:m,show:this.presentation.get(m),recent:this.history.includes(m)}))}
   }
   // ids: terminals that are still running. Messages to any other stay in the history only.

@@ -81,3 +81,26 @@ dialog button[value=close]{background:#aa3946;color:white;float:right}
 #feedback span{padding:7px 15px;background:#183e39;border-radius:8px}
 body.drag iframe{pointer-events:none}
 .xterm:focus-within{outline:none}
+
+header{-webkit-app-region:drag;padding-right:calc(100vw - env(titlebar-area-width,100vw) + 8px)}
+header button,header details,header section{-webkit-app-region:no-drag}
+header summary{font:20px "Segoe UI Symbol";width:36px}
+header section{width:318px;max-height:calc(100vh - 52px);overflow:auto;padding:12px;gap:3px}
+header section b{padding:7px 9px}
+header section label{display:flex;align-items:center;justify-content:space-between;padding:5px 9px}
+header section select{font:inherit;color:inherit;background:#30394a;border:1px solid #55627a;border-radius:6px;padding:6px}
+header section svg{vertical-align:middle;margin-right:6px}
+body[data-theme=light]{background:#d9e1ed;color:#23334a}
+body[data-theme=light] :is(header,.strip){background:#eaf0f7}
+body[data-theme=light] :is(.panel,section,#paneMenu,select,#confirmClose,#empty){background:#fff;color:#23334a;border-color:#cbd5e1}
+body[data-theme=light] :is(header,.strip,section,#paneMenu,#confirmClose) :is(button,summary,#folder,small,.modeRow,b,i,.name,.status){color:#344b66}
+body[data-theme=light] :is(header,.strip,#paneMenu) :is(button:hover,summary:hover,.tab.active,button[aria-pressed=true],details[open] summary){background:#cce9e6;color:#12554b}
+body[data-theme=light] .handle{background:#a5b7ce}
+body[data-theme=light] .handle:hover{background:#138675}
+
+#viewer{padding:10px;max-width:95vw}
+#viewer div{display:flex;align-items:center;gap:6px}
+#viewer button{font-size:22px;color:inherit}
+#caption{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#viewer img{display:block;max-width:90vw;max-height:76vh;margin:auto}
+body[data-theme=light] #viewer{background:white;color:#24344b}

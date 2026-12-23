@@ -10,9 +10,12 @@ function project(root){
     const data=JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,''))
     const {nodes,features}=data
     const string=s=>typeof s==='string'&&s.trim().length>0
+    // Progress is independent of source evidence. Reject partial coordinates.
+    const progress=new Set(['planned','in_progress','review','blocked','done','verified'])
+    const unlinked=n=>progress.has(n.status)&&!['file','anchor','start','end','digest'].some(k=>Object.hasOwn(n,k))
     if(!nodes||Array.isArray(nodes)||!Array.isArray(features)||!features.length||
       Object.entries(nodes).some(([id,n])=>!string(id)||id in Object.prototype||n.id!==id||
-        !string(n.name)||typeof n.note!=='string'||(n.status!=='planned'&&(
+        !string(n.name)||typeof n.note!=='string'||(!unlinked(n)&&(
         !string(n.file)||!string(n.anchor)||
         !Number.isInteger(n.start)||!Number.isInteger(n.end)||typeof n.digest!=='string'||!/^[a-f0-9]{64}$/.test(n.digest))))||
       features.some(f=>!string(f.id)||!string(f.name)||!Array.isArray(f.paths)||!f.paths.length||

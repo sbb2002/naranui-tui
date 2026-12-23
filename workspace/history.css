@@ -86,3 +86,9 @@
   #mailSearch{animation:historyDrop .16s ease-out}
   @keyframes historyDrop{from{transform:translateY(-100%);opacity:.5}to{transform:none;opacity:1}}
 }
+
+body[data-theme=light] #mailbox{--dim:#455870;--edge:#d1dce9;--mint:#086859;background:#fff;color:#223650}
+body[data-theme=light] #mailbox :is(.mailTop,footer,#history,#mailSearch,#mailCount,#mailFind,select){background:#eff4fa;color:#233650}
+body[data-theme=light] #mailbox :is(label,.meta,.meta b,.stream .text,.route,.stamp){color:#344b66}
+body[data-theme=light] #mailbox.stream .text{color:#24364c}
+body[data-theme=light] #mailbox .draft,body[data-theme=light] #mailbox .waiting{color:#904718}

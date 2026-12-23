@@ -59,7 +59,9 @@ const crypto=require('node:crypto')
 const {Core,CLEAN}=require('./core.cjs')
 const testing=process.argv.includes('--test-hidden')
 // Not localStorage: with a second window open, Chromium waits 6 s for its lock.
-const prefs={a2a:true,view:'bubble'}
+const workflow=require('./bridge/mode.cjs')
+const overlay=theme=>theme==='light'?{color:'#eaf0f7',symbolColor:'#24344b',height:46}:{color:'#1e222d',symbolColor:'#edf1f7',height:46}
+const prefs={theme:'dark',a2a:true,view:'bubble'}
 let win,broker,settings,core,coreError='',restored=[],mail,keep=false,last=0,cwds={}
 const powershell=()=>join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe')
 // Every prompt reports its folder (OSC 9;9), so the 설계도 can follow cd.
@@ -154,9 +156,13 @@ ipcMain.handle('messages',async(e,op,a,b)=>{
   if(!win||e.senderFrame!==win.webContents.mainFrame)throw Error('workspace only')
   await ready
   if(op==='toggle'&&typeof a==='boolean')broker.enabled=prefs.a2a=a
+  if(op==='theme'&&['dark','light'].includes(a)){
+    prefs.theme=a
+    if(process.platform==='win32')win.setTitleBarOverlay(overlay(a))
+  }
   if(op==='view'&&['bubble','stream'].includes(a))prefs.view=a
   if(op&&!testing)fs.writeFileSync(settings,JSON.stringify(prefs))
-  return {...broker.snapshot(),view:prefs.view}
+  return {...broker.snapshot(),theme:prefs.theme,view:prefs.view}
 })
 function send(...args){
   if(win && !win.isDestroyed()) win.webContents.send('output', ...args)
@@ -188,6 +194,11 @@ ipcMain.on('shell',(e,op,id,a,b)=>{
   if(op==='alert'&&['needs','error'].includes(a)&&typeof b==='string')return tabAlert(id,a,b.slice(0,60))
   if(!shell)return
   const peer=broker.peers.get('n'+id)
+  if(op==='level'&&workflow.levels.includes(a)){
+    workflow.setLevel(peer,a)
+    broker.update({...broker.info(peer),probe:true})
+    broker.flush(peer)
+  }
   if(op==='mode'&&typeof a==='boolean')broker.command(peer,'mode',[a?'on':'off'])
   if(op==='state'&&states.includes(a)){
     peer.state=a
@@ -218,6 +229,7 @@ app.whenReady().then(()=>{
   if(!testing){
     try{
       const saved=JSON.parse(fs.readFileSync(settings,'utf8'))
+      if(saved.theme==='light')prefs.theme='light'
       prefs.a2a=saved.a2a!==false
       if(saved.view==='stream')prefs.view='stream'
     }catch{}
@@ -226,7 +238,9 @@ app.whenReady().then(()=>{
   startCore().then(link=>{broker=new Broker(broadcast,prefs.a2a,link);loadMail();started()})
   session.defaultSession.setPermissionRequestHandler((_w,permission,cb)=>cb(false))
   // A hidden window delays terminal parsing by ~1s, longer than the 350ms menu check in broker flush().
-  win=new BrowserWindow({width:1450,height:950,minWidth:800,minHeight:540,backgroundColor:'#13161e',show:!process.argv.includes('--test-hidden'),
+  win=new BrowserWindow({
+    ...(process.platform==='win32'?{titleBarStyle:'hidden',titleBarOverlay:overlay(prefs.theme)}:{}),
+    width:1450,height:950,minWidth:800,minHeight:540,backgroundColor:'#13161e',show:!process.argv.includes('--test-hidden'),
     webPreferences:{backgroundThrottling:false,preload:join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false}})
   win.removeMenu()
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}))
