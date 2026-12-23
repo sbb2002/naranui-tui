@@ -50,7 +50,7 @@ try{
   const right=lanes=>until('a diagram read to the right',async()=>{const f=await flow();return f.dx>200&&(lanes||Math.abs(f.dy)<2)&&!f.overlap})
   await down()
   await click(gui.locator('.feature-card',{hasText:'에이전트 통신'}))
-  await gui.locator('.graph-node',{hasText:'기록 검색'}).first().waitFor()
+  await gui.locator('.graph-node',{hasText:'명령 전송'}).first().waitFor()
   await click(gui.locator('.filter-chip').first())
   await gui.locator('.filter-chip.active',{hasText:'전체 비교'}).waitFor({state:'attached'})
   await down(true)

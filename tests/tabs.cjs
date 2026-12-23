@@ -80,7 +80,7 @@ try{
  assert(await p.isVisible('[data-session="1"]'))
  await close(1)
  await p.locator('#launcher').waitFor()
- await app.evaluate(({dialog})=>{dialog.showOpenDialog=async()=>({filePaths:[require('node:os').tmpdir()]})})
+ await app.evaluate(({dialog},dir)=>{dialog.showOpenDialog=async()=>({filePaths:[dir]})},require('node:os').tmpdir())
  await p.click('[data-project=open]')
  await p.locator('[data-tab="3"][data-status=idle]').waitFor()
  await command('exit')

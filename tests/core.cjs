@@ -135,9 +135,9 @@ const cases={
       const {list,c}=await look(at.home)
       assert.equal(list.length,1)
       await c.close()
-      await t.type(1,'exit')
-      await t.state(1,'ended')
-    }finally{await t.quit(1)}
+      await t.type(1,'exit') // the last terminal leads back to the start screen
+      await t.p.locator('#launcher').waitFor()
+    }finally{await t.quit()}
   },
   async 'reported status'(){
     const at=place('status')

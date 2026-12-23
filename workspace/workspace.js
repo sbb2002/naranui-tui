@@ -899,6 +899,11 @@ for(const dialog of document.querySelectorAll('dialog')){
 }
 window.addEventListener('blur',()=>{menu.open=false;$('paneMenu').hidePopover()})
 document.addEventListener('keydown',e=>{if(e.key==='Escape')menu.open=false})
+// Typing goes on in the terminal once the settings close, unless something else took the focus.
+menu.addEventListener('toggle',()=>{
+  const at=document.activeElement
+  if(!menu.open&&!document.querySelector('dialog[open]')&&(at===document.body||menu.contains(at)))sessions.get(focus)?.term.focus()
+})
 // Refresh the selected design even while the agent has not returned to its shell.
 let reading=false
 setInterval(async()=>{

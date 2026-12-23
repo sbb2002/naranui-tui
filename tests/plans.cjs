@@ -16,7 +16,7 @@ const base=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'nara 설
 const main=make('본체','alpha'),tree=make('worktree','beta'),bare=make('bare')
 fs.mkdirSync(path.join(base,'none'))
 ;(async()=>{
-const app=await _electron.launch({executablePath:require('electron'),args:[path.resolve(__dirname,'..'),'--test-hidden'],timeout:20000})
+const app=await _electron.launch({executablePath:require('electron'),args:[path.resolve(__dirname,'..'),'--test-hidden','--project='+os.homedir()],timeout:20000})
 try{
   const p=await app.firstWindow()
   p.setDefaultTimeout(12000)
