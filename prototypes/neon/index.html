@@ -852,9 +852,9 @@
   .search-input:not(:focus):placeholder-shown::placeholder{color:transparent}
   .search-input:focus,.search-input:not(:placeholder-shown){position:absolute;right:42px;width:min(230px,65vw);background:var(--surface);cursor:text;z-index:2}
   #tools summary{padding:6px;list-style:none}
-  #goalToggle{border:1px solid var(--note-border);border-radius:13px;display:grid;align-content:center;gap:2px;width:60px;height:60px;flex:none;color:var(--note);background:var(--note-bg);cursor:pointer}
-  #goalToggle span{font-size:10px;white-space:nowrap}
-  #goalToggle strong{font:700 17px/1.2 var(--font-sans);font-variant-numeric:tabular-nums}
+  #goalToggle{border:1px solid var(--note-border);border-radius:9px;display:grid;align-content:center;justify-items:center;gap:0;min-width:62px;width:auto;height:38px;padding:3px 9px;flex:none;color:var(--note);background:var(--note-bg);cursor:pointer;line-height:1.1}
+  #goalToggle span{font-size:9px;font-weight:700;letter-spacing:0.04em;white-space:nowrap}
+  #goalToggle strong{font:700 13px/1.15 var(--font-sans);font-variant-numeric:tabular-nums}
   #goalToggle:hover{border-color:var(--note)}
   #objective{position:fixed;inset:8px auto auto 8px;margin:0;padding:14px;border:1px solid var(--border-strong);color:var(--ink);background:var(--surface);border-radius:14px;box-shadow:0 14px 46px #0005;width:min(420px,100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto}
   #objective:popover-open{display:flex;flex-direction:column;gap:10px}
@@ -907,8 +907,8 @@
     .topbar{padding:8px;gap:7px}
     .feature-card,.feature-card.active{padding:7px 5px;font-size:12px}
     .feature-list{flex-wrap:wrap;max-height:72px;gap:2px}
-    #goalToggle{width:55px;height:55px}
-    .canvas-stage-wrap{padding:12px 8px}
+    #goalToggle{height:34px;min-width:54px;padding:2px 7px}
+    .canvas-stage-wrap{padding:0}
     .canvas-toolbar{padding:6px 8px}
   }
   @media(max-width:320px){
@@ -919,7 +919,19 @@
   #changeToggle{display:inline-flex;gap:3px;padding:6px;align-items:center}
   #changeToggle svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.65}
   #changeToggle.attention,.sourceCheck.attention{background:var(--curated-bg);color:var(--curated);border-color:var(--curated-border)}
-  #changes{inset:6px 6px auto auto;margin:0;padding:15px;width:min(420px,100vw - 12px);max-height:calc(100dvh - 12px);overflow:auto;background:var(--surface);color:var(--ink);border:1px solid var(--border-strong);border-radius:14px;box-shadow:0 14px 40px #0005;font-size:13px}
+  #changes{position:fixed;inset:auto 12px 0 auto;margin:0;padding:0;width:min(440px,100vw - 24px);height:min(65dvh,480px);max-height:100dvh;overflow:hidden;background:var(--surface);color:var(--ink);border:1px solid var(--border-strong);border-bottom:0;border-radius:16px 16px 0 0;box-shadow:0 -12px 36px #0004;font-size:13px}
+  #changes:popover-open{display:flex;flex-direction:column}
+  #changes.expanded{height:100dvh;border-radius:0}
+  #changes.dragging{transition:none!important}
+  #changesHandle{width:100%;height:18px;flex:none;cursor:ns-resize;display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none}
+  #changesHandle:before{content:"";width:38px;height:4px;border-radius:4px;background:var(--border-strong);opacity:0.75}
+  #changesHandle:hover:before,#changesHandle:focus-visible:before{background:var(--observed);opacity:1}
+  #changesHandle:focus-visible{outline:2px solid var(--observed);outline-offset:-2px}
+  .changes-inner{flex:1;min-height:0;overflow:auto;padding:4px 15px 15px;display:flex;flex-direction:column;gap:8px;overscroll-behavior:contain}
+  .changes-actions{display:inline-flex;align-items:center;gap:4px}
+  @media(orientation:portrait){
+    #changes{inset:auto 0 0 0;width:100%;border-left:0;border-right:0}
+  }
   #checkSummary,.sourceCheck{color:var(--ink-2);font-size:12px;white-space:pre-line;line-height:1.5;padding:8px 0}
   #changeList{margin:12px 0;overflow-wrap:anywhere}
   .changeRow{padding:10px 8px;border-left:3px solid var(--edge,var(--border-strong));background:var(--surface-2);margin-bottom:6px}
@@ -1121,18 +1133,51 @@
     .compare .flow-terminal{margin-left:0;margin-top:auto}
   }
 
+  /* Merged diamond & end-block flowchart */
+  .merged-route{align-items:center;gap:0}
+  .merge-fork{display:flex;align-items:center;gap:0;flex:none}
+  .merge-branches{
+    display:flex;flex-direction:column;gap:10px;
+    padding:8px 10px;border-radius:12px;
+    border:1px dashed var(--border-strong);
+    background:color-mix(in srgb,var(--surface-2) 65%,transparent);
+  }
+  .merge-branch{
+    display:flex;align-items:center;gap:0;min-height:46px;
+    padding:4px 6px;border-radius:9px;
+    border-left:3px solid var(--route,var(--observed));
+    background:color-mix(in srgb,var(--route,var(--observed)) 6%,transparent);
+  }
+  .branch-label{
+    flex:none;display:inline-flex;flex-direction:column;gap:2px;
+    min-width:74px;max-width:118px;margin-right:8px;
+    font-size:11px;font-weight:700;color:var(--ink-2);overflow-wrap:anywhere;
+  }
+  .branch-bypass{
+    flex:1;min-width:72px;height:2px;margin-inline:4px;
+    background:repeating-linear-gradient(90deg,var(--route,var(--border-strong)) 0 5px,transparent 5px 9px);
+    position:relative;
+  }
+  .branch-bypass:after{
+    content:"직통";position:absolute;left:50%;top:-9px;transform:translateX(-50%);
+    font-size:10px;font-weight:600;color:var(--ink-3);background:var(--bg);padding:0 4px;
+  }
+
   /* Canvas pan/zoom/fit menu bar */
   .center-pane{position:relative}
+  .canvas-stage-wrap{padding:0!important;overflow:hidden;position:relative}
   #canvasWrap.can-pan{cursor:grab}
   #canvasWrap.panning{cursor:grabbing}
-  .graph-stage{transform-origin:0 0}
+  .graph-stage{transform-origin:0 0;margin:0}
   .canvas-menu{
     position:absolute;left:12px;bottom:12px;z-index:4;
     display:inline-flex;align-items:center;gap:3px;padding:4px;
     border-radius:10px;border:1px solid var(--border-strong);
     background:color-mix(in srgb,var(--surface) 92%,transparent);
     backdrop-filter:blur(6px);box-shadow:var(--shadow-md);
+    opacity:0.5;transition:opacity 0.16s ease;
   }
+  .canvas-menu:hover,.canvas-menu:focus-within{opacity:1}
   .canvas-menu .btn{
     padding:4px 8px;font-size:11.5px;min-height:26px;border-color:transparent;background:transparent;
   }
@@ -1160,7 +1205,14 @@
       cursor:ns-resize;flex:none;
     }
     #drawerHandle:before{width:38px;height:4px}
-    #drawer.expanded{width:100%;height:min(88%,760px)}
+    #drawer.expanded{width:100%;height:100%;max-height:100%;border-radius:0}
+    .merged-route{flex-direction:column;align-items:center;width:max-content}
+    .merge-fork{flex-direction:column;align-items:center}
+    .merge-branches{flex-direction:row;align-items:stretch;gap:8px;padding:8px}
+    .merge-branch{flex-direction:column;align-items:center;min-width:136px;border-left:0;border-top:3px solid var(--route,var(--observed));padding:6px}
+    .branch-label{margin-right:0;margin-bottom:6px;align-items:center;text-align:center;max-width:160px}
+    .branch-bypass{width:2px;min-width:0;min-height:48px;height:auto;margin-inline:0;margin-block:4px;background:repeating-linear-gradient(180deg,var(--route,var(--border-strong)) 0 5px,transparent 5px 9px)}
+    .branch-bypass:after{left:50%;top:50%;transform:translate(-50%,-50%)}
   }
   @media(prefers-reduced-motion:reduce){
     .working,.graph-node.working,#goalToggle.live,.lamp{animation:none!important}
@@ -1177,7 +1229,7 @@
   <!-- Top Workspace Header -->
   <header class="topbar">
     <button id="goalToggle" type="button" popovertarget="objective" hidden>
-      <span>완료 조건</span><strong id="goalCount" aria-live="polite"></strong>
+      <span>COMPLETE</span><strong id="goalCount" aria-live="polite"></strong>
     </button>
     <nav class="feature-list" id="featureList" aria-label="기능"></nav>
     <div id="compactNav">
@@ -1210,11 +1262,20 @@
     <div id="legend" aria-label="상태 범례"></div>
   </div>
   <div id="changes" popover="auto" role="dialog" aria-label="설계 변경 내역">
-    <div class="goal-heading"><strong>변경 사항</strong><button class="btn" popovertarget="changes" popovertargetaction="hide" aria-label="변경 내역 닫기">×</button></div>
-    <div id="checkSummary"></div>
-    <label><input type="checkbox" id="showChanges"> 설계도에 추가·수정 표시</label>
-    <div id="changeList"></div>
-    <button class="btn" id="saveBaseline">현재 설계로 비교 기준 갱신</button>
+    <div id="changesHandle" role="separator" tabindex="0" aria-label="변경 사항 창 높이 조절 (드래그 또는 방향키, Enter로 확장/복원)"></div>
+    <div class="changes-inner">
+      <div class="goal-heading">
+        <strong>변경 사항</strong>
+        <div class="changes-actions">
+          <button type="button" class="btn" id="expandChanges" aria-label="변경 사항 확장" title="확장/복원">⤢</button>
+          <button type="button" class="btn" popovertarget="changes" popovertargetaction="hide" aria-label="변경 내역 닫기">×</button>
+        </div>
+      </div>
+      <div id="checkSummary"></div>
+      <label><input type="checkbox" id="showChanges"> 설계도에 추가·수정 표시</label>
+      <div id="changeList"></div>
+      <button class="btn" id="saveBaseline">현재 설계로 비교 기준 갱신</button>
+    </div>
   </div>
   <main class="workspace">
     <!-- Center Pane: Architecture / Path Canvas -->
@@ -1230,11 +1291,10 @@
         <div class="graph-stage" id="graphStage"></div>
       </div>
       <div class="canvas-menu" role="toolbar" aria-label="캔버스 보기 도구">
-        <button type="button" class="btn" id="fitBtn" title="전체 블록 맞춤">맞춤</button>
-        <button type="button" class="btn" id="centerBtn" title="중앙 정렬">중앙</button>
+        <button type="button" class="btn" id="fitBtn" title="화면에 맞추기 (원래대로)">맞춤</button>
         <span class="sep" aria-hidden="true"></span>
         <button type="button" class="btn" id="zoomOutBtn" aria-label="축소" title="축소">−</button>
-        <button type="button" class="btn" id="zoomResetBtn" aria-label="원래대로" title="원래대로 (100%)">100%</button>
+        <button type="button" class="btn" id="zoomResetBtn" aria-label="원래대로" title="맞춤 상태로 복귀">100%</button>
         <button type="button" class="btn" id="zoomInBtn" aria-label="확대" title="확대">+</button>
       </div>
 
@@ -1728,7 +1788,7 @@ const state = {
   theme: "light"
 };
 
-const viewState = { zoom: 1, panX: 0, panY: 0 };
+const viewState = { zoom: 1, panX: 0, panY: 0, userMoved: false };
 
 function applyCanvasTransform() {
   const stage = $("graphStage");
@@ -1744,51 +1804,41 @@ function applyCanvasTransform() {
 }
 
 function setCanvasZoom(nextZoom) {
-  viewState.zoom = Math.max(0.35, Math.min(2, Math.round(nextZoom * 100) / 100));
+  viewState.userMoved = true;
+  viewState.zoom = Math.max(0.2, Math.min(2, Math.round(nextZoom * 100) / 100));
   applyCanvasTransform();
 }
 
-function centerCanvas() {
+function fitCanvas(force = false) {
   const wrap = $("canvasWrap");
   const stage = $("graphStage");
   if (!wrap || !stage) return;
-  viewState.panX = 0;
-  viewState.panY = 0;
-  applyCanvasTransform();
-  const sw = stage.offsetWidth * viewState.zoom;
-  const sh = stage.offsetHeight * viewState.zoom;
+  if (!force && viewState.userMoved) {
+    applyCanvasTransform();
+    return;
+  }
   const cw = wrap.clientWidth;
   const ch = wrap.clientHeight;
-  wrap.scrollLeft = Math.max(0, Math.round((sw - cw) / 2));
-  wrap.scrollTop = Math.max(0, Math.round((sh - ch) / 2));
-  if (sw < cw) viewState.panX = Math.max(0, (cw - sw) / 2 - 14);
-  if (sh < ch) viewState.panY = Math.max(0, (ch - sh) / 2 - 14);
-  applyCanvasTransform();
-}
-
-function fitCanvas() {
-  const wrap = $("canvasWrap");
-  const stage = $("graphStage");
-  if (!wrap || !stage) return;
-  const sw = stage.scrollWidth || stage.offsetWidth;
-  const sh = stage.scrollHeight || stage.offsetHeight;
-  const cw = Math.max(120, wrap.clientWidth - 36);
-  const ch = Math.max(120, wrap.clientHeight - 64);
+  if (cw < 40 || ch < 40) return;
+  stage.style.transform = "";
+  const sw = Math.max(stage.scrollWidth, stage.offsetWidth);
+  const sh = Math.max(stage.scrollHeight, stage.offsetHeight);
   if (!sw || !sh) return;
-  const ratio = Math.min(cw / sw, ch / sh, 1.35);
-  viewState.zoom = Math.max(0.35, Math.min(1.5, Math.round(ratio * 100) / 100));
-  viewState.panX = Math.max(0, (cw - sw * viewState.zoom) / 2);
-  viewState.panY = Math.max(0, (ch - sh * viewState.zoom) / 2);
+  const padX = Math.max(16, Math.min(28, Math.floor(cw * 0.04)));
+  const padY = Math.max(16, Math.min(28, Math.floor(ch * 0.04)));
+  const availW = Math.max(40, cw - padX * 2);
+  const availH = Math.max(40, ch - padY * 2);
+  const ratio = Math.min(availW / sw, availH / sh, 1);
+  viewState.zoom = Math.max(0.2, Math.floor(ratio * 1000) / 1000);
+  viewState.panX = Math.round((cw - sw * viewState.zoom) / 2);
+  viewState.panY = Math.round((ch - sh * viewState.zoom) / 2);
   wrap.scrollTo(0, 0);
   applyCanvasTransform();
 }
 
 function resetCanvas() {
-  viewState.zoom = 1;
-  viewState.panX = 0;
-  viewState.panY = 0;
-  applyCanvasTransform();
-  $("canvasWrap")?.scrollTo(0, 0);
+  viewState.userMoved = false;
+  fitCanvas(true);
 }
 
 const $ = (id) => document.getElementById(id);
@@ -1910,15 +1960,24 @@ function renderActivity(){
   btn.disabled=!target;
   btn.onclick=()=>{if(target)selectNodeAndEnsureFeature(target.id)};
 }
-function criterionFeatures(item) {
+function criterionFeature(item) {
   const features = state.data.features || [];
   if (item?.feature) {
     const match = features.find((f) => f.id === item.feature);
-    if (match) return [match];
+    if (match) return match;
   }
-  if (!Array.isArray(item?.steps) || !item.steps.length) return [];
-  const stepSet = new Set(item.steps);
-  return features.filter((f) => f.paths.some((p) => p.steps.some((s) => stepSet.has(s))));
+  if (!Array.isArray(item?.steps) || !item.steps.length) return null;
+  let best = null, bestCount = 0;
+  for (const f of features) {
+    const fSteps = new Set(f.paths.flatMap((p) => p.steps));
+    let count = 0;
+    for (const s of item.steps) if (fSteps.has(s)) count++;
+    if (count > bestCount) {
+      bestCount = count;
+      best = f;
+    }
+  }
+  return best;
 }
 
 function criterionStatus(item, nodes) {
@@ -1954,15 +2013,15 @@ function renderGoal(){
     const {status,target}=info;
     if(info.working)working=true;
     if(status==='done')count++;
-    const linked=criterionFeatures(item);
-    const isActiveFeat=linked.some(f=>f.id===state.activeFeatureId);
+    const ownerFeat=criterionFeature(item);
+    const isActiveFeat=ownerFeat?.id===state.activeFeatureId;
     row.dataset.complete=String(status==='done');
     row.dataset.activeFeature=String(isActiveFeat);
     row.append(lamp(status),item.label);
-    if(linked.length){
+    if(ownerFeat){
       const tag=document.createElement('span');
       tag.className='criterion-tab-tag';
-      tag.textContent=linked[0].name+(linked.length>1?' +'+(linked.length-1):'');
+      tag.textContent=ownerFeat.name;
       row.append(tag);
     }
     row.title=target.name;
@@ -1970,15 +2029,15 @@ function renderGoal(){
     row.setAttribute('aria-label',item.label+' · '+lamps[status]+' · '+target.name);
     row.onclick=()=>{
       panel.hidePopover();
-      if(item.feature && state.data.features.some(f=>f.id===item.feature)){
-        state.activeFeatureId=item.feature;
+      if(ownerFeat && state.data.features.some(f=>f.id===ownerFeat.id)){
+        state.activeFeatureId=ownerFeat.id;
       }
       selectNodeAndEnsureFeature(target.id);
     };
   }
   if(!items.length)list.textContent='완료 조건 미등록';
   toggle.classList.toggle('live',working);
-  toggle.setAttribute('aria-label','완료 조건 '+count+' / '+items.length);
+  toggle.setAttribute('aria-label','COMPLETE '+count+' / '+items.length);
   $('goalCount').textContent=count+'/'+items.length;
 }
 function renderTopbar() {
@@ -2007,7 +2066,7 @@ function renderLeftPane() {
     btn.className = "feature-card" + (f.id === state.activeFeatureId ? " active" : "") + (working ? " working" : "");
     btn.textContent=f.name;
     if(working)btn.prepend(lamp('working'));
-    const featCriteria = criteria.filter(c=>criterionFeatures(c).some(cf=>cf.id===f.id));
+    const featCriteria = criteria.filter(c=>criterionStatus(c,state.data.nodes).valid && criterionFeature(c)?.id===f.id);
     if(featCriteria.length){
       const doneCount = featCriteria.filter(c=>criterionStatus(c,state.data.nodes).status==='done').length;
       const badge=document.createElement('span');
@@ -2068,6 +2127,91 @@ function pathAggregateStatus(steps) {
   return ['blocked', 'working', 'review', 'proof', 'planned', 'done'].find((k) => states.includes(k)) || 'planned';
 }
 
+function planMergedFlow(visiblePaths) {
+  if (visiblePaths.length < 2) return null;
+  for (const p of visiblePaths) {
+    if (new Set(p.steps).size !== p.steps.length) return null;
+  }
+  const counts = new Map();
+  for (const p of visiblePaths) {
+    for (const id of p.steps) counts.set(id, (counts.get(id) || 0) + 1);
+  }
+  // Reject partial overlaps (node shared by some paths but not all) so every block is drawn once.
+  for (const c of counts.values()) {
+    if (c > 1 && c < visiblePaths.length) return null;
+  }
+  const common = visiblePaths[0].steps.filter((id) => counts.get(id) === visiblePaths.length);
+  for (const p of visiblePaths) {
+    let prev = -1;
+    for (const id of common) {
+      const idx = p.steps.indexOf(id);
+      if (idx <= prev) return null;
+      prev = idx;
+    }
+  }
+  const segments = [];
+  const cursors = visiblePaths.map(() => 0);
+  for (let ai = 0; ai <= common.length; ai++) {
+    const anchor = ai < common.length ? common[ai] : null;
+    const branches = visiblePaths.map((p, pi) => {
+      const end = anchor ? p.steps.indexOf(anchor) : p.steps.length;
+      const slice = p.steps.slice(cursors[pi], end);
+      cursors[pi] = anchor ? end + 1 : end;
+      return { path: p, steps: slice };
+    });
+    if (branches.some((b) => b.steps.length > 0)) {
+      segments.push({ type: 'fork', branches });
+    }
+    if (anchor) segments.push({ type: 'node', id: anchor });
+  }
+  return segments;
+}
+
+function buildNodeCard(id, position, stepNum, isAgain = false) {
+  const node = state.data.nodes[id];
+  const st = statusOf(node);
+  const card = document.createElement('button');
+  card.className = 'graph-node';
+  card.dataset.nodeId = id;
+  card.dataset.position = position;
+  card.dataset.status = st;
+  const selected = id === state.selectedNodeId && (!state.position || state.position === position);
+  card.classList.toggle('selected', selected);
+  card.classList.toggle('dimmed', !matchesSearch(node));
+  card.classList.toggle('working', isWorking(id));
+  card.setAttribute('aria-pressed', String(selected));
+  const num = document.createElement('small');
+  num.textContent = String(stepNum).padStart(2, '0');
+  const name = document.createElement('span');
+  name.className = 'node-title';
+  name.textContent = node.name;
+  if (isAgain) {
+    const again = document.createElement('em');
+    again.textContent = '다시';
+    name.prepend(again);
+  }
+  card.append(num, name);
+  if (node.status || isWorking(id)) card.append(lamp(st));
+  if (getNodeNotes(id).length) card.insertAdjacentHTML('beforeend', '<i title="메모 있음"></i>');
+  card.title = [isWorking(id) ? '구현 중' : progressLabel(node), node.note].filter(Boolean).join(' · ');
+  changes.decorate(card, id);
+  card.onclick = () => selectNodeAndEnsureFeature(id, position);
+  return card;
+}
+
+function buildTerminal(steps) {
+  const endConn = document.createElement('span');
+  endConn.className = 'end-connector';
+  endConn.setAttribute('aria-hidden', 'true');
+  const terminal = document.createElement('div');
+  const laneStatus = pathAggregateStatus(steps);
+  terminal.className = 'flow-terminal';
+  terminal.dataset.status = laneStatus;
+  terminal.setAttribute('aria-label', '종료 · ' + lamps[laneStatus]);
+  terminal.append(lamp(laneStatus), document.createTextNode('종료'));
+  return [endConn, terminal];
+}
+
 function renderCanvas() {
   const feature = getActiveFeature();
   const picker=$('pathPick');
@@ -2108,92 +2252,137 @@ function renderCanvas() {
   const visiblePaths = getVisiblePaths(feature);
   const stage=$('graphStage');
   stage.replaceChildren();
-  stage.classList.toggle('compare',visiblePaths.length>1);
-  visiblePaths.forEach((path, laneIdx)=>{
-    const lane=document.createElement('div');
-    lane.className='route';
-    lane.style.setProperty('--route',PATH_COLORS[path.idx%PATH_COLORS.length]);
-    lane.setAttribute('role','group');
-    lane.setAttribute('aria-label',path.label);
-    const role = inferPathRole(path, path.idx, feature.paths.length);
-    if(role)lane.dataset.role=role;
-    if(visiblePaths.length>1){
-      const heading=document.createElement('div');
-      heading.className='route-title';
-      const labelEl=document.createElement('span');
-      labelEl.textContent=path.label;
-      heading.append(labelEl);
-      if(role){
-        const roleTag=document.createElement('span');
-        roleTag.className='route-role '+role;
-        roleTag.textContent=role==='primary'?'기본':'폴백';
-        heading.append(roleTag);
-      }
-      lane.append(heading);
-    }
-    if(role==='fallback' || path.when){
-      const diamond=document.createElement('div');
-      diamond.className='flow-diamond';
-      diamond.setAttribute('aria-label','분기 조건: '+(path.when||'폴백'));
-      diamond.innerHTML=`<span class="diamond-icon" aria-hidden="true"></span><span>${escapeHtml(path.when||'폴백 분기')}</span>`;
-      const conn=document.createElement('span');
-      conn.className='branch-connector';
-      conn.setAttribute('aria-hidden','true');
-      lane.append(diamond,conn);
-    }
-    const seen=new Set();
-    path.steps.forEach((id,i)=>{
-      const node=state.data.nodes[id];
-      const st=statusOf(node);
-      if(i){
-        const arrow=document.createElement('span');
-        arrow.className='flow-arrow';
-        arrow.setAttribute('aria-hidden','true');
+  const mergedPlan = visiblePaths.length > 1 ? planMergedFlow(visiblePaths) : null;
+  stage.classList.toggle('compare', visiblePaths.length > 1);
+  stage.classList.toggle('merged', !!mergedPlan);
+
+  if (mergedPlan) {
+    const lane = document.createElement('div');
+    lane.className = 'route merged-route';
+    lane.dataset.merged = 'true';
+    lane.style.setProperty('--route', 'var(--path-shared)');
+    lane.setAttribute('role', 'group');
+    lane.setAttribute('aria-label', feature.name + ' 통합 흐름');
+    let stepSeq = 0;
+    mergedPlan.forEach((seg, si) => {
+      if (si > 0) {
+        const arrow = document.createElement('span');
+        arrow.className = 'flow-arrow';
+        arrow.setAttribute('aria-hidden', 'true');
         lane.append(arrow);
       }
-      const card=document.createElement('button');
-      card.className='graph-node';
-      card.dataset.nodeId=id;
-      card.dataset.position=path.idx+'-'+i;
-      card.dataset.status=st;
-      const selected=id===state.selectedNodeId&&(!state.position||state.position===card.dataset.position);
-      card.classList.toggle('selected',selected);
-      card.classList.toggle('dimmed',!matchesSearch(node));
-      card.classList.toggle('working',isWorking(id));
-      card.setAttribute('aria-pressed',String(selected));
-      const num=document.createElement('small');
-      num.textContent=String(i+1).padStart(2,'0');
-      const name=document.createElement('span');
-      name.className='node-title';
-      name.textContent=node.name;
-      if(seen.has(id)){
-        const again=document.createElement('em');
-        again.textContent='다시';
-        name.prepend(again);
+      if (seg.type === 'node') {
+        stepSeq++;
+        lane.append(buildNodeCard(seg.id, 'm-' + stepSeq, stepSeq, false));
+      } else {
+        const fork = document.createElement('div');
+        fork.className = 'merge-fork';
+        const fallbackBranch = seg.branches.find((b) => inferPathRole(b.path, b.path.idx, feature.paths.length) === 'fallback' || b.path.when);
+        const diamond = document.createElement('div');
+        diamond.className = 'flow-diamond';
+        const condText = fallbackBranch?.path.when || '분기';
+        diamond.setAttribute('aria-label', '분기 조건: ' + condText);
+        diamond.innerHTML = `<span class="diamond-icon" aria-hidden="true"></span><span>${escapeHtml(condText)}</span>`;
+        const conn = document.createElement('span');
+        conn.className = 'branch-connector';
+        conn.setAttribute('aria-hidden', 'true');
+        const branchesEl = document.createElement('div');
+        branchesEl.className = 'merge-branches';
+        seg.branches.forEach((b) => {
+          const role = inferPathRole(b.path, b.path.idx, feature.paths.length);
+          const br = document.createElement('div');
+          br.className = 'merge-branch';
+          br.dataset.pathIndex = String(b.path.idx);
+          if (role) br.dataset.role = role;
+          br.style.setProperty('--route', PATH_COLORS[b.path.idx % PATH_COLORS.length]);
+          const lbl = document.createElement('div');
+          lbl.className = 'branch-label';
+          const nameEl = document.createElement('span');
+          nameEl.textContent = b.path.label;
+          lbl.append(nameEl);
+          if (role) {
+            const rTag = document.createElement('span');
+            rTag.className = 'route-role ' + role;
+            rTag.textContent = role === 'primary' ? '기본' : (b.path.when || '폴백');
+            lbl.append(rTag);
+          }
+          br.append(lbl);
+          if (!b.steps.length) {
+            const bypass = document.createElement('span');
+            bypass.className = 'branch-bypass';
+            bypass.setAttribute('aria-label', '직통');
+            br.append(bypass);
+          } else {
+            b.steps.forEach((id, bi) => {
+              if (bi > 0) {
+                const a = document.createElement('span');
+                a.className = 'flow-arrow';
+                a.setAttribute('aria-hidden', 'true');
+                br.append(a);
+              }
+              const posIdx = b.path.steps.indexOf(id);
+              br.append(buildNodeCard(id, b.path.idx + '-' + posIdx, posIdx + 1, false));
+            });
+          }
+          branchesEl.append(br);
+        });
+        fork.append(diamond, conn, branchesEl);
+        lane.append(fork);
       }
-      seen.add(id);
-      card.append(num,name);
-      if(node.status||isWorking(id))card.append(lamp(st));
-      if(getNodeNotes(id).length)card.insertAdjacentHTML('beforeend','<i title="메모 있음"></i>');
-      card.title=[isWorking(id)?'구현 중':progressLabel(node),node.note].filter(Boolean).join(' · ');
-      changes.decorate(card,id);
-      card.onclick=()=>selectNodeAndEnsureFeature(id,card.dataset.position);
-      lane.append(card);
     });
-    const endConn=document.createElement('span');
-    endConn.className='end-connector';
-    endConn.setAttribute('aria-hidden','true');
-    const terminal=document.createElement('div');
-    const laneStatus=pathAggregateStatus(path.steps);
-    const cellCode=visiblePaths.length>1?' '+String.fromCharCode(65+(laneIdx%26)):'';
-    terminal.className='flow-terminal';
-    terminal.dataset.status=laneStatus;
-    terminal.setAttribute('aria-label','종료'+cellCode+' · '+lamps[laneStatus]);
-    terminal.append(lamp(laneStatus),document.createTextNode('COMPLETE'+cellCode));
-    lane.append(endConn,terminal);
+    const allSteps = [...new Set(visiblePaths.flatMap((p) => p.steps))];
+    lane.append(...buildTerminal(allSteps));
     stage.append(lane);
-  });
-  applyCanvasTransform();
+  } else {
+    visiblePaths.forEach((path)=>{
+      const lane=document.createElement('div');
+      lane.className='route';
+      lane.style.setProperty('--route',PATH_COLORS[path.idx%PATH_COLORS.length]);
+      lane.setAttribute('role','group');
+      lane.setAttribute('aria-label',path.label);
+      const role = inferPathRole(path, path.idx, feature.paths.length);
+      if(role)lane.dataset.role=role;
+      if(visiblePaths.length>1){
+        const heading=document.createElement('div');
+        heading.className='route-title';
+        const labelEl=document.createElement('span');
+        labelEl.textContent=path.label;
+        heading.append(labelEl);
+        if(role){
+          const roleTag=document.createElement('span');
+          roleTag.className='route-role '+role;
+          roleTag.textContent=role==='primary'?'기본':'폴백';
+          heading.append(roleTag);
+        }
+        lane.append(heading);
+      }
+      if(role==='fallback' || path.when){
+        const diamond=document.createElement('div');
+        diamond.className='flow-diamond';
+        diamond.setAttribute('aria-label','분기 조건: '+(path.when||'폴백'));
+        diamond.innerHTML=`<span class="diamond-icon" aria-hidden="true"></span><span>${escapeHtml(path.when||'폴백 분기')}</span>`;
+        const conn=document.createElement('span');
+        conn.className='branch-connector';
+        conn.setAttribute('aria-hidden','true');
+        lane.append(diamond,conn);
+      }
+      const seen=new Set();
+      path.steps.forEach((id,i)=>{
+        if(i){
+          const arrow=document.createElement('span');
+          arrow.className='flow-arrow';
+          arrow.setAttribute('aria-hidden','true');
+          lane.append(arrow);
+        }
+        const card = buildNodeCard(id, path.idx + '-' + i, i + 1, seen.has(id));
+        seen.add(id);
+        lane.append(card);
+      });
+      lane.append(...buildTerminal(path.steps));
+      stage.append(lane);
+    });
+  }
+  fitCanvas(false);
 }
 function renderInspector() {
   $("drawer").hidden = !state.selectedNodeId;
@@ -2455,9 +2644,9 @@ function resetSearch() {
 function changePath(index) {
   state.activePathIndex = index;
   state.selectedNodeId = state.editingNoteId = null;
+  viewState.userMoved = false;
   resetSearch();
   renderAll();
-  $("canvasWrap").scrollTo(0,0);
 }
 function selectNodeAndEnsureFeature(nodeId,position) {
   state.position=position;
@@ -2508,9 +2697,6 @@ function renderAll() {
   renderLeftPane();
   renderInspector();
   renderCanvas();
-
-  const selected=document.querySelector('.graph-node.selected');
-  if(selected)selected.scrollIntoView({block:'nearest',inline:'nearest'});
 }
 
 /* Event wiring */
@@ -2551,6 +2737,7 @@ $("fileInput").addEventListener("change", (ev) => {
       state.activeFeatureId = parsed.features[0]?.id || "";
       state.activePathIndex = 0;
       state.selectedNodeId = null;
+      viewState.userMoved = false;
       resetSearch();
       state.editingNoteId = null;
       renderAll();
@@ -2620,7 +2807,7 @@ $("expandDrawer").onclick = toggleDrawerExpand;
       startW: rect.width,
       startH: rect.height,
       maxW: Math.max(260, wsRect.width * 0.92),
-      maxH: Math.max(200, wsRect.height * 0.92),
+      maxH: Math.max(200, wsRect.height),
       lastW: rect.width,
       lastH: rect.height
     };
@@ -2668,7 +2855,7 @@ $("expandDrawer").onclick = toggleDrawerExpand;
     if (portrait && (ev.key === "ArrowUp" || ev.key === "ArrowDown")) {
       ev.preventDefault();
       const delta = ev.key === "ArrowUp" ? 48 : -48;
-      const nextH = Math.min(wsRect.height * 0.92, rect.height + delta);
+      const nextH = Math.min(wsRect.height, rect.height + delta);
       if (nextH < 150) closeDrawer();
       else drawer.style.height = Math.round(nextH) + "px";
     } else if (!portrait && (ev.key === "ArrowLeft" || ev.key === "ArrowRight")) {
@@ -2681,12 +2868,95 @@ $("expandDrawer").onclick = toggleDrawerExpand;
   });
 })();
 
-/* Canvas menu controls & drag-to-pan + Ctrl+Wheel zoom */
-$("fitBtn").onclick = fitCanvas;
-$("centerBtn").onclick = centerCanvas;
+/* Changes popover bottom-sheet drag-to-expand (100%) and drag-to-close */
+(() => {
+  const panel = $("changes");
+  const handle = $("changesHandle");
+  const expandBtn = $("expandChanges");
+  if (!panel || !handle) return;
+  let drag = null;
+
+  function resetChangesSize() {
+    panel.classList.remove("expanded");
+    panel.style.height = "";
+    expandBtn?.setAttribute("aria-pressed", "false");
+  }
+  function toggleChangesExpand() {
+    panel.style.height = "";
+    const expanded = panel.classList.toggle("expanded");
+    expandBtn?.setAttribute("aria-pressed", String(expanded));
+  }
+  expandBtn?.addEventListener("click", toggleChangesExpand);
+  panel.addEventListener("toggle", (ev) => {
+    if (ev.newState === "closed") resetChangesSize();
+  });
+
+  handle.addEventListener("pointerdown", (ev) => {
+    if (ev.button !== 0 && ev.pointerType === "mouse") return;
+    ev.preventDefault();
+    const rect = panel.getBoundingClientRect();
+    drag = {
+      id: ev.pointerId,
+      startY: ev.clientY,
+      startH: rect.height,
+      maxH: window.innerHeight,
+      lastH: rect.height
+    };
+    panel.classList.add("dragging");
+    panel.classList.remove("expanded");
+    handle.setPointerCapture?.(ev.pointerId);
+  });
+  handle.addEventListener("pointermove", (ev) => {
+    if (!drag || ev.pointerId !== drag.id) return;
+    const nextH = Math.max(80, Math.min(drag.maxH, drag.startH + (drag.startY - ev.clientY)));
+    drag.lastH = nextH;
+    panel.style.height = Math.round(nextH) + "px";
+  });
+  function finishChangesDrag(ev) {
+    if (!drag || (ev && ev.pointerId !== drag.id)) return;
+    const d = drag;
+    drag = null;
+    panel.classList.remove("dragging");
+    if (d.lastH < 150) {
+      panel.hidePopover();
+    } else if (d.lastH >= window.innerHeight - 24) {
+      panel.style.height = "";
+      panel.classList.add("expanded");
+      expandBtn?.setAttribute("aria-pressed", "true");
+    }
+  }
+  handle.addEventListener("pointerup", finishChangesDrag);
+  handle.addEventListener("pointercancel", finishChangesDrag);
+  handle.addEventListener("dblclick", toggleChangesExpand);
+  handle.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" || ev.key === " ") {
+      ev.preventDefault();
+      toggleChangesExpand();
+      return;
+    }
+    if (ev.key === "ArrowUp" || ev.key === "ArrowDown") {
+      ev.preventDefault();
+      const rect = panel.getBoundingClientRect();
+      const nextH = Math.min(window.innerHeight, rect.height + (ev.key === "ArrowUp" ? 48 : -48));
+      if (nextH < 150) panel.hidePopover();
+      else panel.style.height = Math.round(nextH) + "px";
+    }
+  });
+})();
+
+/* Canvas menu controls, ResizeObserver auto-fit, drag-to-pan, Ctrl+Wheel zoom */
+$("fitBtn").onclick = resetCanvas;
 $("zoomInBtn").onclick = () => setCanvasZoom(viewState.zoom + 0.15);
 $("zoomOutBtn").onclick = () => setCanvasZoom(viewState.zoom - 0.15);
 $("zoomResetBtn").onclick = resetCanvas;
+
+if (typeof ResizeObserver !== "undefined") {
+  new ResizeObserver(() => {
+    if (!viewState.userMoved && !document.querySelector(".app")?.hidden) {
+      fitCanvas(true);
+    }
+  }).observe($("canvasWrap"));
+}
 
 (() => {
   const wrap = $("canvasWrap");
@@ -2700,8 +2970,6 @@ $("zoomResetBtn").onclick = resetCanvas;
       id: ev.pointerId,
       startX: ev.clientX,
       startY: ev.clientY,
-      scrollL: wrap.scrollLeft,
-      scrollT: wrap.scrollTop,
       panX: viewState.panX,
       panY: viewState.panY
     };
@@ -2714,15 +2982,13 @@ $("zoomResetBtn").onclick = resetCanvas;
     if (!pan || ev.pointerId !== pan.id) return;
     const dx = ev.clientX - pan.startX;
     const dy = ev.clientY - pan.startY;
-    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
-    if (viewState.zoom !== 1 || viewState.panX !== 0 || viewState.panY !== 0) {
-      viewState.panX = pan.panX + dx;
-      viewState.panY = pan.panY + dy;
-      applyCanvasTransform();
-    } else {
-      wrap.scrollLeft = pan.scrollL - dx;
-      wrap.scrollTop = pan.scrollT - dy;
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+      moved = true;
+      viewState.userMoved = true;
     }
+    viewState.panX = pan.panX + dx;
+    viewState.panY = pan.panY + dy;
+    applyCanvasTransform();
   });
 
   function endPan(ev) {

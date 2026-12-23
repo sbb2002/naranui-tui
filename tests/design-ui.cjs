@@ -120,13 +120,14 @@ assert.ok(data.pipeline,data.error)
     assert.ok(await card.getAttribute('data-status'))
     assert.equal(await card.evaluate(el=>getComputedStyle(el).userSelect),'none')
     assert.equal(await frame.locator('#drawer .pane-scroll').evaluate(el=>getComputedStyle(el).userSelect),'text')
-    // Canvas menu zoom/fit/center/reset
+    // Canvas menu translucent at rest, zoom & reset back to auto-fit
+    assert.equal(await frame.locator('.canvas-menu').evaluate(el=>getComputedStyle(el).opacity),'0.5')
+    const baseZoom=await frame.locator('#zoomResetBtn').textContent()
     await frame.locator('#zoomInBtn').click()
-    assert.equal(await frame.locator('#zoomResetBtn').textContent(),'115%')
+    assert.notEqual(await frame.locator('#zoomResetBtn').textContent(),baseZoom)
     await frame.locator('#fitBtn').click()
-    await frame.locator('#centerBtn').click()
-    await frame.locator('#zoomResetBtn').click()
-    assert.equal(await frame.locator('#zoomResetBtn').textContent(),'100%')
+    assert.equal(await frame.locator('#zoomResetBtn').textContent(),baseZoom)
+    assert.match(await frame.locator('#goalToggle').innerText(),/^COMPLETE\s+\d+\/\d+$/)
     // More menu (#tools) clickable & history button posts {action:'history'}
     await page.evaluate(()=>{
       window.planMessages=[]

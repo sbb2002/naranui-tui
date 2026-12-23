@@ -4,12 +4,25 @@ const {chromium}=require('playwright-core')
 const path=require('node:path')
 const {pathToFileURL}=require('node:url')
 const data={
-  goal:'Walk',criteria:[{label:'Landscape',steps:['a','b'],feature:'main'},{label:'Web',steps:['c','d']}],
-  nodes:Object.fromEntries(['a','b','c','d'].map((id,i)=>[id,{id,name:'Block '+id,note:'Details '+id,status:['done','done','in_progress','planned'][i]}])),
-  features:[{id:'main',name:'Landscape',paths:[
-    {label:'Main',role:'primary',steps:['a','b','c','d']},{label:'Revision',role:'fallback',when:'수정 시',steps:['b','a','b']},
-    {label:'Retry',steps:['d','d','c']}
-  ]}]
+  goal:'Walk',criteria:[{label:'Landscape',steps:['a','b'],feature:'main'},{label:'Web',steps:['c','d']},{label:'Swim',steps:['s']}],
+  nodes:{
+    ...Object.fromEntries(['a','b','c','d'].map((id,i)=>[id,{id,name:'Block '+id,note:'Details '+id,status:['done','done','in_progress','planned'][i]}])),
+    s:{id:'s',name:'Swim',note:'Water branch',status:'done'}
+  },
+  features:[
+    {id:'main',name:'Landscape',paths:[
+      {label:'Main',role:'primary',steps:['a','b','c','d']},{label:'Revision',role:'fallback',when:'수정 시',steps:['b','a','b']},
+      {label:'Retry',steps:['d','d','c']}
+    ]},
+    {id:'merge',name:'Walk',paths:[
+      {label:'기본',role:'primary',steps:['a','b','c','d']},
+      {label:'물에 들어갈 때',role:'fallback',when:'수심 1.3m',steps:['b','s','c','d']}
+    ]},
+    {id:'extra',name:'Extra',paths:[
+      {label:'단일',steps:['a','c','d']},
+      {label:'폴백',steps:['b','c','d']}
+    ]}
+  ]
 }
 ;(async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true})
@@ -47,28 +60,55 @@ const data={
     const box=await card.first().boundingBox()
     await page.click('#goalToggle')
     assert.deepEqual(await card.first().boundingBox(),box)
-    assert.equal(await page.textContent('#goalCount'),'1/2')
+    assert.equal(await page.textContent('#goalCount'),'2/3')
     assert.equal(await page.locator('#legend .lamp').count(),6)
     assert.equal(await page.locator('#criteria .lamp[data-status=working]').count(),1)
-    assert.equal(await page.locator('#criteria button[data-active-feature=true]').count(),2)
-    assert.equal(await page.locator('.feature-card.working').count(),1)
-    assert.equal(await page.locator('.feature-card .tab-criteria-badge').textContent(),'1/2')
+    // Exclusive tab criteria assignment: sum of tab badges equals total valid criteria (3)
+    const tabTotals=await page.locator('.feature-card .tab-criteria-badge').evaluateAll(els=>els.map(e=>Number(e.textContent.split('/')[1])))
+    assert.equal(tabTotals.reduce((a,b)=>a+b,0),3,JSON.stringify(tabTotals))
+    assert.equal(await page.locator('.feature-card.working').count(),3)
     await page.keyboard.press('Escape')
     await page.click('.filter-chip:first-child')
     await inspect(true,paths)
     assert.equal(await page.locator('.graph-node.working').count(),2)
     assert.equal(await page.locator('.flow-diamond').count(),2)
     assert.equal(await page.locator('.flow-terminal').count(),3)
-    // Portrait compare: COMPLETE A/B/C cells align at bottom with equal height
+    // Separated fallback lanes end with '종료' aligned at bottom with equal height
     const portTerms=await page.locator('.flow-terminal').evaluateAll(els=>els.map(e=>({text:e.textContent.trim(),...e.getBoundingClientRect().toJSON()})))
-    assert.equal(portTerms[0].text,'COMPLETE A')
-    assert.equal(portTerms[1].text,'COMPLETE B')
+    assert.equal(portTerms[0].text,'종료')
+    assert.equal(portTerms[1].text,'종료')
     assert.ok(Math.abs(portTerms[0].bottom-portTerms[1].bottom)<=2&&Math.abs(portTerms[0].height-portTerms[1].height)<=2,JSON.stringify(portTerms))
     await page.setViewportSize({width:1100,height:485})
     await inspect(false,paths)
-    // Landscape compare: COMPLETE A/B/C cells align at right edge with equal height
     const landTerms=await page.locator('.flow-terminal').evaluateAll(els=>els.map(e=>({text:e.textContent.trim(),...e.getBoundingClientRect().toJSON()})))
     assert.ok(Math.abs(landTerms[0].right-landTerms[1].right)<=2&&Math.abs(landTerms[0].height-landTerms[1].height)<=2,JSON.stringify(landTerms))
+    // Merged flow check + 0 off-screen blocks across 480x900 and 1000x480 for all 3 tabs x (primary, all)
+    for(const [w,h] of [[480,900],[1000,480]]){
+      await page.setViewportSize({width:w,height:h})
+      for(let fi=0;fi<data.features.length;fi++){
+        await page.locator('.feature-card').nth(fi).click()
+        for(const all of [false,true]){
+          await page.locator('.filter-chip').nth(all?0:1).click()
+          await page.waitForTimeout(80)
+          const off=await page.evaluate(()=>{
+            const c=document.querySelector('#canvasWrap').getBoundingClientRect()
+            return [...document.querySelectorAll('.graph-node,.flow-terminal')].filter(e=>{
+              const r=e.getBoundingClientRect()
+              return r.left<c.left-1||r.right>c.right+1||r.top<c.top-1||r.bottom>c.bottom+1
+            }).length
+          })
+          assert.equal(off,0,`off-screen blocks at ${w}x${h} feat=${fi} all=${all}`)
+          if(fi===1&&all){
+            assert.equal(await page.locator('.merged-route').count(),1)
+            assert.equal(await page.locator('.flow-terminal').count(),1)
+            assert.ok(await page.locator('.flow-diamond').count()>=1)
+            // Common blocks b, c, d drawn once each
+            for(const id of ['b','c','d'])assert.equal(await page.locator(`.graph-node[data-node-id=${id}]`).count(),1)
+          }
+        }
+      }
+    }
+    await page.locator('.feature-card').first().click()
     await page.setViewportSize({width:315,height:600})
     await page.selectOption('#pathPick','1')
     await inspect(true,[paths[1]])
