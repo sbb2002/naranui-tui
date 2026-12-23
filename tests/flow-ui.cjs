@@ -90,16 +90,26 @@ const data={
         for(const all of [false,true]){
           await page.locator('.filter-chip').nth(all?0:1).click()
           await page.waitForTimeout(80)
-          const off=await page.evaluate(()=>{
+          const {off,overlap}=await page.evaluate(()=>{
             const c=document.querySelector('#canvasWrap').getBoundingClientRect()
-            return [...document.querySelectorAll('.graph-node,.flow-terminal')].filter(e=>{
-              const r=e.getBoundingClientRect()
-              return r.left<c.left-1||r.right>c.right+1||r.top<c.top-1||r.bottom>c.bottom+1
-            }).length
+            const m=document.querySelector('.canvas-menu').getBoundingClientRect()
+            const els=[...document.querySelectorAll('.graph-node,.flow-terminal,.flow-diamond')]
+            return {
+              off:els.filter(e=>{
+                const r=e.getBoundingClientRect()
+                return r.left<c.left-1||r.right>c.right+1||r.top<c.top-1||r.bottom>c.bottom+1
+              }).length,
+              overlap:els.filter(e=>{
+                const r=e.getBoundingClientRect()
+                return r.left<m.right&&m.left<r.right&&r.top<m.bottom&&m.top<r.bottom
+              }).length
+            }
           })
           assert.equal(off,0,`off-screen blocks at ${w}x${h} feat=${fi} all=${all}`)
+          assert.equal(overlap,0,`menu overlaps block at ${w}x${h} feat=${fi} all=${all}`)
           if(fi===1&&all){
             assert.equal(await page.locator('.merged-route').count(),1)
+            assert.equal(await page.locator('.merged-route .graph-node small').count(),0)
             assert.equal(await page.locator('.flow-terminal').count(),1)
             assert.ok(await page.locator('.flow-diamond').count()>=1)
             // Common blocks b, c, d drawn once each

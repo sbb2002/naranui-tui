@@ -1825,13 +1825,16 @@ function fitCanvas(force = false) {
   const sh = Math.max(stage.scrollHeight, stage.offsetHeight);
   if (!sw || !sh) return;
   const padX = Math.max(16, Math.min(28, Math.floor(cw * 0.04)));
-  const padY = Math.max(16, Math.min(28, Math.floor(ch * 0.04)));
+  const padTop = Math.max(16, Math.min(28, Math.floor(ch * 0.04)));
+  const menuEl = document.querySelector(".canvas-menu");
+  const menuReserve = menuEl ? menuEl.offsetHeight + 20 : 0;
+  const padBottom = Math.max(padTop, menuReserve);
   const availW = Math.max(40, cw - padX * 2);
-  const availH = Math.max(40, ch - padY * 2);
+  const availH = Math.max(40, ch - padTop - padBottom);
   const ratio = Math.min(availW / sw, availH / sh, 1);
   viewState.zoom = Math.max(0.2, Math.floor(ratio * 1000) / 1000);
   viewState.panX = Math.round((cw - sw * viewState.zoom) / 2);
-  viewState.panY = Math.round((ch - sh * viewState.zoom) / 2);
+  viewState.panY = Math.round(padTop + (availH - sh * viewState.zoom) / 2);
   wrap.scrollTo(0, 0);
   applyCanvasTransform();
 }
@@ -2180,8 +2183,6 @@ function buildNodeCard(id, position, stepNum, isAgain = false) {
   card.classList.toggle('dimmed', !matchesSearch(node));
   card.classList.toggle('working', isWorking(id));
   card.setAttribute('aria-pressed', String(selected));
-  const num = document.createElement('small');
-  num.textContent = String(stepNum).padStart(2, '0');
   const name = document.createElement('span');
   name.className = 'node-title';
   name.textContent = node.name;
@@ -2190,7 +2191,12 @@ function buildNodeCard(id, position, stepNum, isAgain = false) {
     again.textContent = '다시';
     name.prepend(again);
   }
-  card.append(num, name);
+  if (stepNum != null) {
+    const num = document.createElement('small');
+    num.textContent = String(stepNum).padStart(2, '0');
+    card.append(num);
+  }
+  card.append(name);
   if (node.status || isWorking(id)) card.append(lamp(st));
   if (getNodeNotes(id).length) card.insertAdjacentHTML('beforeend', '<i title="메모 있음"></i>');
   card.title = [isWorking(id) ? '구현 중' : progressLabel(node), node.note].filter(Boolean).join(' · ');
@@ -2273,7 +2279,7 @@ function renderCanvas() {
       }
       if (seg.type === 'node') {
         stepSeq++;
-        lane.append(buildNodeCard(seg.id, 'm-' + stepSeq, stepSeq, false));
+        lane.append(buildNodeCard(seg.id, 'm-' + stepSeq, null, false));
       } else {
         const fork = document.createElement('div');
         fork.className = 'merge-fork';
@@ -2321,7 +2327,7 @@ function renderCanvas() {
                 br.append(a);
               }
               const posIdx = b.path.steps.indexOf(id);
-              br.append(buildNodeCard(id, b.path.idx + '-' + posIdx, posIdx + 1, false));
+              br.append(buildNodeCard(id, b.path.idx + '-' + posIdx, null, false));
             });
           }
           branchesEl.append(br);
