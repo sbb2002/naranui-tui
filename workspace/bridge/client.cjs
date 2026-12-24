@@ -37,7 +37,7 @@ async function main([action,...args]){
     return
   }
   if(!['ls','send','reply','receipt','inbox','wait','status','step','note','notes','name'].includes(action)){
-    console.log('nara [on|off] | nara ls | send n2 "message" | send n2 --file PATH | send n2 - (UTF-8 stdin) | reply n1 (same forms as send) | receipt SEQ | inbox [--all] | wait [seconds] | sync ID [--file PATH] [--anchor TEXT] [--note TEXT] | step ID | step --clear | notes [ID] | note ID "메모" (same forms as send) | status idle|running|done|needs|error|auto | name LABEL|auto')
+    console.log('nara [on|off] | nara ls | send n2 "message" | send n2 --file PATH | send n2 - (UTF-8 stdin) | reply n1 (same forms as send) | receipt SEQ | inbox [--all] | wait [seconds] | sync ID [--file PATH] [--anchor TEXT] [--note TEXT] | step ID [다음ID …] | step --clear | notes [ID] | note ID "메모" (same forms as send) | status idle|running|done|needs|error|auto | name LABEL|auto')
     return
   }
   const sends=['send','reply','note'].includes(action)

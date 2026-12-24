@@ -29,13 +29,13 @@ try{
   const choose=value=>p.evaluate(v=>document.querySelector(`[data-mode="${v}"]`).click(),value)
   const areas=()=>p.evaluate(()=>[document.querySelector('[data-session="1"]'),document.querySelector('.plan:not([hidden])')].map(e=>({x:e.offsetLeft,y:e.offsetTop-34,w:e.offsetWidth,h:e.offsetHeight+34})))
   for(const axis of ['x','y'])for(const first of ['term','plan'])for(const big of ['term','plan']){
-    for(const v of ['axis '+axis,'first '+first,'big '+big])await choose(v)
+    for(const v of ['axis '+axis+' first '+first,'big '+big])await choose(v)
     const [t,g]=await areas(),dim=axis==='x'?'w':'h',other=axis==='x'?'h':'w',label=[axis,first,big].join()
     assert(Math.abs((big==='term'?t[dim]/g[dim]:g[dim]/t[dim])-2)<.03&&t[other]===g[other],label+JSON.stringify([t,g]))
     assert.equal(t[axis]<g[axis],first==='term',label)
-    assert.equal(await p.locator('[data-mode][aria-pressed=true]').count(),3)
+    assert.equal(await p.locator('[data-mode][aria-pressed=true]').count(),2)
   }
-  for(const v of ['axis x','first term','big term'])await choose(v)
+  for(const v of ['axis x first term','big term'])await choose(v)
 
   // Diagram: down in a tall pane, right in a wide one, for one path and for the comparison.
   const gui=p.frameLocator('.plan:not([hidden])')
@@ -56,12 +56,12 @@ try{
   await down(true)
   const paths=await gui.locator('.filter-chip').count()-1
   await until('one lane per path',()=>gui.locator('.route').count().then(n=>n===paths))
-  await choose('axis y')
+  await choose('axis y first term')
   await right(true)
   await click(gui.locator('.filter-chip').nth(1))
   await gui.locator('.filter-chip.active',{hasText:'A2A'}).waitFor({state:'attached'})
   await right()
-  await choose('axis x')
+  await choose('axis x first term')
   await down()
 
   // Dragging over text copies it.
@@ -120,11 +120,11 @@ try{
   all=await panes();const c=all.find(x=>x.id!==1&&x.id!==b.id);b=all.find(x=>x.id===b.id)
   assert(all.length===3&&c.y>b.y+100&&c.x===b.x&&b.x>a.x+100,JSON.stringify(all))
   // The chosen directions stay when the area changes its shape.
-  await choose('axis y');await choose('big plan')
+  await choose('axis y first term');await choose('big plan')
   all=await panes()
   const [ra,rb,rc]=[1,b.id,c.id].map(id=>all.find(x=>x.id===id))
   assert(rb.x>ra.x+100&&rc.y>rb.y&&rc.x===rb.x,JSON.stringify(all))
-  await choose('axis x');await choose('big term')
+  await choose('axis x first term');await choose('big term')
   assert.equal(await p.evaluate(()=>focus),c.id)
   await menu(c.id,'이 터미널 닫기')
   await p.click('#confirmClose [value=close]')

@@ -60,6 +60,7 @@ PowerShell에서 `nara send n1 "사용 중인 모델 이름을 알려줘."`를 �
 | `nara wait 30` | 메시지가 올 때까지 최대 30초 대기하고 도착 시 조회. 한 번에 최대 300초 |
 | `nara name Neon` · `nara name auto` | 현재 탭 이름 직접 지정 또는 자동 식별 복귀 |
 | `nara status needs` · `nara status auto` | 상태 고정 또는 자동 판정 복귀. idle, running, done, needs, error 지원 |
+| `nara step 지금ID 다음ID` · `nara step --clear` | 설계도에 지금 작업하는 블록과 이어서 맡은 블록을 표시하거나 지움. 다음 ID는 생략하거나 여러 개 적을 수 있음 |
 
 자동 식별은 1초마다 PowerShell 자식 프로세스의 실행 파일 이름과 부모 PID를 확인한다. codex.exe, claude.exe, agy.exe, gemini.exe, grok.exe, qwen.exe가 대상이다. 모델 세부 버전, 사용자 계정 또는 node.exe 뒤에 있는 도구까지 추측하지 않는다. 탭 이름을 직접 지정해 구분할 수 있다.
 

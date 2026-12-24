@@ -82,20 +82,28 @@ function watch(id,session,status){
     if(!document.hasFocus())host.shell('alert',id,status,session.name||'Terminal '+id)
   },1000)
 }
+let pointed // the setting under the pointer or the focus
 function paintMode(){
   const s=sessions.get(focus),button=$('workflow')
-  const notice={queued:'대기',draft:'초안 확인',submitted:'전송됨',indirect:'직접 실행 필요'}[s?.notice]
+  const notice={queued:'지침 전송 대기',draft:'지침 초안 확인 필요',submitted:'지침 전송됨',indirect:'에이전트 직접 실행 필요'}[s?.notice]
   const on=s?.mode!==false
   button.disabled=!s||s.ended||s.mode===undefined
   button.setAttribute('aria-pressed',String(on))
   button.toggleAttribute('data-wait',!!notice&&s.notice!=='submitted')
-  button.textContent='나란히 '+(on?'ON':'OFF')+(notice?' · '+notice:'')
+  button.setAttribute('aria-label','n'+focus+' 나란히 '+(on?'ON':'OFF')+(notice?' · '+notice:''))
   $('useDefaults').hidden=!s?.pinned
   $('level').disabled=button.disabled||!on
-  $('level').value=s?.level||'L2'
-  $('scope').textContent={L1:'지정한 단위만 수행',L2:'설계와 범위 합의 후 구현',L3:'목표와 제약 안에서 구현과 검증 위임',L4:'최종 목표까지 자율 진행 · 승인 범위 유지'}[$('level').value]
-  button.title='n'+focus+' · 이 터미널의 단계별 안내 전환. 빈 입력창에 지침을 자동 전송합니다. 응답을 확인한 뒤 요청하세요.'
+  const level=$('level').querySelector('[value='+(s?.level||'L2')+']')
+  level.checked=true
+  // One line tells what is pointed at, otherwise what holds for this terminal.
+  $('scope').textContent=(pointed?.isConnected&&!pointed.hidden?pointed:button.hasAttribute('data-wait')||!on?button:level).ariaLabel
 }
+const settings=menu.querySelector('section')
+const point=el=>{pointed=el?.closest('label')?.control||el?.closest('button');paintMode()}
+settings.onpointerover=e=>point(e.target)
+settings.onpointerleave=()=>point()
+settings.addEventListener('focusin',e=>point(e.target))
+menu.addEventListener('toggle',()=>point())
 $('useDefaults').onclick=()=>host.shell('defaults',focus)
 $('level').onchange=e=>host.shell('level',focus,e.target.value)
 $('workflow').onclick=()=>{
@@ -112,7 +120,8 @@ function paintStatus(id){
   const tab=desk.querySelector('[data-tab="'+id+'"]')
   if(!tab)return
   tab.dataset.status=status
-  const btn=tab.querySelector('button')
+  const btn=tab.querySelector('button'),face=btn.querySelector('.face'),kind=session.auto?agentKind(session.auto):''
+  if(face.dataset.kind!==kind){face.dataset.kind=kind;face.innerHTML=kind&&agentFace(kind)}
   const name=session.name||'Terminal '+id
   const label=btn.querySelector('.name')
   label.textContent=name
@@ -489,15 +498,17 @@ let plans=[{}],plan=plans[0],opened=new Set(),problem=''
 // One frame per project, never removed: it holds the user's notes.
 const designs=new Map()
 let queued=false
+// The agents at work in a project: which block each has reported, what it does next and its state.
 function activityFor(project){
-  const steps=new Set()
-  let busy=false
-  for(const s of sessions.values()){
+  const agents=[]
+  for(const [id,s] of sessions){
     if(s.ended||s.mode===false)continue
-    if(s.step?.root===project)steps.add(s.step.id)
-    if(s.auto&&s.project===project&&(s.override||s.status)==='running')busy=true
+    const status=s.override||s.status,step=s.step?.root===project?s.step:null
+    const here=s.project?s.project===project:(s.cwd+'\\').startsWith(project+'\\') // its project is unknown until its tab has been open
+    if(!step&&!(s.auto&&here&&['running','needs','error'].includes(status)))continue
+    agents.push({id:'n'+id,name:s.name||'Terminal',face:faces[agentKind(s.auto||'')],status,step:step?.id,next:step?.next||[]})
   }
-  return {steps:[...steps],busy}
+  return {agents}
 }
 function queueActivity(){
   if(queued)return
@@ -709,11 +720,13 @@ function add(target,cwd=space.dir){
   else root=pane(id)
   select(id)
 }
+// 'axis x first term' → {axis:'x',first:'term'}
+const layoutOf=btn=>Object.fromEntries(btn.dataset.mode.match(/\w+ \w+/g).map(pair=>pair.split(' ')))
 for(const btn of document.querySelectorAll('[data-mode]'))btn.onclick=()=>{
-  const [key,value]=btn.dataset.mode.split(' ')
+  const chosen=layoutOf(btn)
   menu.open=false
-  mode[key]=value
-  if(key==='big')mode.ratio=value==='term'?2/3:1/3
+  Object.assign(mode,chosen)
+  if(chosen.big)mode.ratio=chosen.big==='term'?2/3:1/3
   if(visible)draw()
   else toggle()
   sessions.get(focus)?.term.focus()
@@ -763,19 +776,19 @@ function place(el,{x,y,w,h}){
 function element(cls,tag='div',parent=desk){
   const el=document.createElement(tag);el.className=cls;parent.append(el);return el
 }
+let map // the design on screen. Hiding it, even for a moment, would take the cursor out of a memo or the search.
 function draw(){
   boxes=[]
   paintSpaces()
   desk.querySelectorAll('.strip,.handle').forEach(e=>e.remove())
   $('gui').setAttribute('aria-pressed',visible)
-  for(const btn of document.querySelectorAll('[data-mode]')){
-    const [key,value]=btn.dataset.mode.split(' ')
-    btn.setAttribute('aria-pressed',mode[key]===value)
-  }
+  for(const btn of document.querySelectorAll('[data-mode]'))
+    btn.setAttribute('aria-pressed',Object.entries(layoutOf(btn)).every(([key,value])=>mode[key]===value))
   for(const [id,s] of sessions)s.el.hidden=find(id)?.active!==id
-  for(const d of designs.values())if(d.el)d.el.hidden=true
   $('noPlan')?.remove()
+  map=null
   layout({x:0,y:0,w:desk.clientWidth,h:desk.clientHeight})
+  for(const d of designs.values())if(d.el)d.el.hidden=d.el!==map
   mark(focus)
 }
 const spot=(e,axis)=>axis==='x'?e.clientX-desk.offsetLeft:e.clientY-desk.offsetTop
@@ -863,8 +876,9 @@ function planArea(r){
       d.el.setAttribute('sandbox','allow-scripts allow-modals allow-forms')
       d.el.src='../prototypes/neon/index.html#workspace'
     }
-    d.el.hidden=false
-    return place(d.el,body)
+    map=d.el
+    map.hidden=false
+    return place(map,body)
   }
   const empty=element('panel')
   empty.id='noPlan'
@@ -885,6 +899,7 @@ function paneArea(n,r){
     tab.dataset.tab=id
     const btn=element('select','button',tab)
     const name='Terminal '+id
+    element('face','span',btn)
     element('name','span',btn).textContent=name
     element('addr','span',btn).textContent='n'+id
     element('status','span',btn)

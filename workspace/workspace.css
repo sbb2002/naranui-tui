@@ -7,16 +7,22 @@ i{color:#6ce4c1;font-size:18px}
 .space{flex:1}
 button,summary{list-style:none;background:transparent;color:#bfc7d7;border:0;padding:7px 12px;border-radius:6px;font:inherit;cursor:pointer;white-space:nowrap}
 button:hover,summary:hover,details[open] summary{background:#353b4b;color:white}
-#workflow{font-weight:600;font-size:12px;padding:6px 10px;border:1px solid #424859}
-#workflow[data-wait]{color:#ffce84;background:#403322}
-#workflow[aria-pressed=true],#gui[aria-pressed=true]{color:#91efd7;background:#24403e}
-section{position:absolute;right:12px;top:42px;display:grid;padding:7px;background:#222734;box-shadow:0 8px 32px #0006;border-radius:10px;border:1px solid #424859}
-section button{text-align:left;padding:10px}
+section{position:absolute;right:12px;top:42px;display:grid;background:#222734;box-shadow:0 8px 32px #0006;border-radius:12px;border:1px solid #424859}
 b{color:#85dec8;margin-right:10px}
 small{padding:9px;color:#a2abbf}
-.modeRow{display:grid;grid-template-columns:56px 1fr 1fr;align-items:center;gap:4px;padding:3px 9px;color:#a2abbf}
-section .modeRow button{text-align:center;padding:8px 14px}
-.modeRow [aria-pressed=true]{color:#91efd7;background:#24403e}
+/* The settings: four icons a row. The line below names the one pointed at. */
+.set{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;min-width:0;margin:0;padding:4px;border:0;border-radius:9px;background:#1a1f2a}
+.set :is(button,label){position:relative;display:grid;place-items:center;height:38px;padding:0;border-radius:6px;color:#bfc7d7;font-weight:600;cursor:pointer}
+.set :is(button,label):hover{background:#353b4b;color:#fff}
+.set :is([aria-pressed=true],:has(:checked)){background:#24403e;color:#91efd7}
+.set :is(:disabled,:disabled label){opacity:.45;cursor:default}
+.set #workflow[data-wait]{background:#403322;color:#ffce84}
+.set input{position:absolute;inset:0;margin:0;opacity:0;cursor:inherit}
+.set label:has(:focus-visible){outline:2px solid #6ce4c1;outline-offset:-2px}
+.set .part{fill:currentColor;stroke:none;opacity:.42}
+section .note{display:flex;align-items:center;gap:6px;min-height:38px;padding:0 5px}
+section .note small{flex:1;padding:0;font-size:12px;line-height:1.5;word-break:keep-all}
+section .note button{display:grid;place-items:center;width:30px;height:30px;padding:0}
 #paneMenu{position:fixed;inset:auto;margin:0;padding:6px;background:#222734;box-shadow:0 8px 32px #0006;border-radius:10px;border:1px solid #424859}
 #paneMenu button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px}
 #paneMenu svg{width:16px;height:16px;flex:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;fill:none}
@@ -76,6 +82,10 @@ header svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.65;stroke-l
 .tab .folder{display:grid;place-items:center;width:21px;height:21px;padding:0;border-radius:50%;cursor:pointer}
 .tab .folder:hover{background:#505868}
 .tab .folder svg{width:13px;height:13px;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;fill:none}
+.tab .face{flex:none;display:grid;place-items:center;width:20px;height:20px;margin-left:-3px;border-radius:50%;background:#2b3242;box-shadow:0 0 0 1px #ffffff2e}
+.tab .face:empty{display:none}
+.face img{display:block;width:100%;height:100%;border-radius:50%}
+.tab .face svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
 .tab .addr{flex:none;font-size:10px;color:#9aa6ba}
 .tab .status{font-size:10px;color:var(--dot)}
 .tab .status:before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:4px;vertical-align:1px}
@@ -108,16 +118,19 @@ body.drag iframe{pointer-events:none}
 header{-webkit-app-region:drag;padding-right:calc(100vw - env(titlebar-area-width,100vw) + 8px)}
 header button,header details,header section{-webkit-app-region:no-drag}
 header summary{font:20px "Segoe UI Symbol";width:36px}
-header section{width:318px;max-height:calc(100vh - 52px);overflow:auto;padding:12px;gap:3px}
-header section b{padding:7px 9px}
-header section label{display:flex;align-items:center;justify-content:space-between;padding:5px 9px}
-header section select{font:inherit;color:inherit;background:#30394a;border:1px solid #55627a;border-radius:6px;padding:6px}
-header section svg{vertical-align:middle;margin-right:6px}
+header section{width:248px;max-height:calc(100vh - 52px);overflow:auto;padding:8px;gap:6px}
 body[data-theme=light]{background:#d9e1ed;color:#23334a}
 body[data-theme=light] :is(header,.strip){background:#eaf0f7}
 body[data-theme=light] :is(.panel,section,#paneMenu,select,#confirmClose,#empty){background:#fff;color:#23334a;border-color:#cbd5e1}
-body[data-theme=light] :is(header,.strip,section,#paneMenu,#confirmClose) :is(button,summary,#folder,small,.modeRow,b,i,.name,.status){color:#344b66}
+body[data-theme=light] :is(header,.strip,section,#paneMenu,#confirmClose) :is(button,summary,#folder,small,label,b,i,.name,.status){color:#344b66}
 body[data-theme=light] :is(header,.strip,#paneMenu) :is(button:hover,summary:hover,.tab.active,button[aria-pressed=true],details[open] summary){background:#cce9e6;color:#12554b}
+body[data-theme=light] .strip :is(.add,.addPlan){background:#d8e4f0}
+body[data-theme=light] .tab[data-status=needs]{background:#fbe8c8}
+body[data-theme=light] .tab[data-status=error]{background:#fbdcdc}
+body[data-theme=light] .set{background:#eaf0f7}
+body[data-theme=light] .set :is(button,label):hover{background:#d8e4f0;color:#23334a}
+body[data-theme=light] .set :is([aria-pressed=true],:has(:checked)){background:#cce9e6;color:#12554b}
+body[data-theme=light] .set #workflow[data-wait]{background:#fbe8c8;color:#7a4b00}
 body[data-theme=light] #side{background:#eaf0f7;border-color:#cbd5e1}
 body[data-theme=light] #side :is(#sideTitle,button){color:#344b66}
 body[data-theme=light] #side button:hover{background:#d8e4f0}

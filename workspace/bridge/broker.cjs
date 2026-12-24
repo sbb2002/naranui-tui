@@ -161,6 +161,12 @@ class Broker{
       override:peer.override,unread:peer.messages.filter(m=>!m.read).length,next:(this.seq.get(peer.id)||0)+1}
   }
   notify(peer){this.update(this.info(peer))}
+  // An agent that has finished leaves its block, unless it has more to go on with. One that waits for the user stays on it.
+  leave(peer){
+    if(!peer.step||peer.step.next.length)return
+    peer.step=null
+    this.notify(peer)
+  }
   snapshot(){
     return {enabled:this.enabled,peers:[...this.peers.values()].map(p=>this.info(p)),history:this.history.map(m=>({...m,...this.presentation.get(m),reason:this.receipt(m).reason}))}
   }
@@ -203,13 +209,15 @@ class Broker{
         break
       }
       case 'step':{
-        ensure(args.length===1&&arg,'nara step ID | nara step --clear')
+        ensure(arg&&(arg!=='--clear'||!rest.length),'nara step ID [다음ID …] | nara step --clear')
         if(arg==='--clear')peer.step=null
         else{
           ensure(peer.mode,'NARANUI OFF')
           const project=require('../project.cjs').design(peer.cwd,peer.boundary)
-          ensure(project?.pipeline&&Object.hasOwn(project.pipeline.nodes,arg),'unknown design block')
-          peer.step={root:project.root,id:arg}
+          ensure(project?.pipeline&&args.every(id=>Object.hasOwn(project.pipeline.nodes,id)),'unknown design block')
+          // The first is in work, the others are assigned. Moving on without a new list keeps what is left of the old one.
+          const left=rest.length?rest:peer.step?.root===project.root?peer.step.next:[]
+          peer.step={root:project.root,id:arg,next:[...new Set(left)].filter(id=>id!==arg)}
         }
         break
       }
@@ -224,7 +232,7 @@ class Broker{
       }
       case 'status':
         ensure([...states.slice(0,5),'auto'].includes(arg),'invalid status')
-        if(arg!=='running'&&arg!=='auto')peer.step=null
+        if(['idle','done'].includes(arg))this.leave(peer)
         peer.override=arg==='auto'?'':arg
         break
       case 'inbox':{

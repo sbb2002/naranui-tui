@@ -1,3 +1,12 @@
+// Which agent a name stands for, and its face. The tabs use both, too.
+function agentKind(name){
+  if(/codex|gpt|gpchan|지피/i.test(name))return 'gpt'
+  if(/claude|클로드/i.test(name))return 'claude'
+  if(/gemini|antigravity|gemchan|젬|^agy$|^neon$/i.test(name))return 'gemini'
+  return 'other'
+}
+const agentFace=kind=>faces[kind]?'<img src="'+faces[kind]+'" alt="">':
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3Z M7 9l3 3-3 3 M13 15h4"/></svg>'
 // The dialog owns its shortcuts and search state. Only the layout preference persists.
 function initHistory(restoreFocus){
   const $=id=>document.getElementById(id)
@@ -6,15 +15,11 @@ function initHistory(restoreFocus){
   bubble:'M4 4h16v12H9l-5 4Z M8 9h8 M8 12h5',
   stream:'M4 5h2v2H4z M10 6h10 M4 11h2v2H4z M10 12h10 M4 17h2v2H4z M10 18h10',
   close:'M6 6l12 12M18 6 6 18',up:'M6 15l6-6 6 6',down:'M6 9l6 6 6-6',
-  other:'M3 5h18v14H3Z M7 9l3 3-3 3 M13 15h4',
   history:'M3 11a9 9 0 1 1 3 7.7 M3 5v6h6 M12 7v5l3 2',
   search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6',
   arrow:'M3 12h17m-6-5 6 5-6 5',
   check:'M2 12l5 5L17 7M10 16l2 2L22 8',
   wait:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',
-  gpt:'m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16',
-  gemini:'M12 2Q13 11 22 12Q13 13 12 22Q11 13 2 12Q11 11 12 2Z',
-  claude:Array.from({length:12},(_,i)=>{const a=i*Math.PI/6;return "M"+(12+Math.cos(a)*3)+" "+(12+Math.sin(a)*3)+"L"+(12+Math.cos(a)*9)+" "+(12+Math.sin(a)*9)}).join(" "),
   me:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 1 1 16 0',
   }
   const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'
@@ -33,14 +38,7 @@ function initHistory(restoreFocus){
   }
   // Two agents can share a name. The address tells them apart and can be searched.
   const who=(name,id)=>id==='human'||name===id?name:name+' · '+id
-  const theme=m=>{
-    if(m.src==='human')return 'me'
-    const name=m.agent||m.sender
-    if(/codex|gpt|gpchan|지피/i.test(name))return 'gpt'
-    if(/claude|클로드/i.test(name))return 'claude'
-    if(/gemini|antigravity|gemchan|젬|^agy$|^neon$/i.test(name))return 'gemini'
-    return 'other'
-  }
+  const theme=m=>m.src==='human'?'me':agentKind(m.agent||m.sender)
   function node(parent,tag,cls,text){
     const el=document.createElement(tag)
     el.className=cls
@@ -88,7 +86,7 @@ function initHistory(restoreFocus){
       if(day!==label){day=label;node(log,'div','date',day)}
       const item=node(log,'article',theme(m))
       item.dataset.key=key(m)
-      node(item,'div','avatar').innerHTML=icon(theme(m))
+      node(item,'div','avatar').innerHTML=m.src==='human'?icon('me'):agentFace(theme(m))
       const content=node(item,'div','content'),meta=node(content,'div','meta')
       node(meta,'b','sender',who(m.sender,m.src))
       node(meta,'span','arrow').innerHTML=icon('arrow')

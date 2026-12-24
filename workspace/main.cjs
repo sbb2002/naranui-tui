@@ -271,7 +271,7 @@ ipcMain.on('shell',(e,op,id,a,b)=>{
   if(op==='mode'&&typeof a==='boolean')broker.command(peer,'mode',[a?'on':'off'])
   if(op==='state'&&states.includes(a)){
     peer.state=a
-    if(peer.step&&['done','needs','error'].includes(a)){peer.step=null;broker.notify(peer)}
+    if(a==='done')broker.leave(peer)
     // Done becomes Idle when the user looks at the tab. The prompt is still just as ready.
     if(!['idle','done'].includes(a))peer.ready=false
   }

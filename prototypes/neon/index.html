@@ -152,20 +152,6 @@
     flex-wrap: wrap;
   }
 
-  .search-input {
-    width: 210px;
-    padding: 5px 10px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border);
-    background: var(--surface-2);
-    font-size: 12.5px;
-    outline: none;
-  }
-  .search-input:focus {
-    border-color: var(--observed);
-    background: var(--surface);
-  }
-
   .btn {
     display: inline-flex;
     align-items: center;
@@ -516,8 +502,8 @@
     background: var(--observed-bg);
     box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.18), var(--shadow-md);
   }
-  .graph-node.dimmed {
-    opacity: 0.32;
+  .graph-node.dimmed > * {
+    opacity: 0.45;
   }
   .graph-node-top {
     display: flex;
@@ -803,10 +789,8 @@
   .feature-card:hover{background:var(--surface-2)}
   .feature-card.active{background:var(--note-bg);color:var(--note)}
   .top-actions{position:relative}
-  .search-input{width:150px}
-  .tools-list,#results{position:absolute;top:calc(100% + 8px);right:0;z-index:20;border:1px solid var(--border);background:var(--surface);box-shadow:var(--shadow-md);padding:12px;border-radius:12px;max-height:60vh;overflow:auto}
+  .tools-list{position:absolute;top:calc(100% + 8px);right:0;z-index:20;border:1px solid var(--border);background:var(--surface);box-shadow:var(--shadow-md);padding:12px;border-radius:12px;max-height:60vh;overflow:auto}
   .tools-list{display:grid;gap:8px;width:210px}
-  #results{width:min(320px,90vw)}
   .tools-list small{color:var(--ink-2)}
   .canvas-toolbar{padding:14px 24px}
   .canvas-question{font-size:12px;color:var(--ink-2);font-weight:500}
@@ -825,7 +809,6 @@
     .feature-list{order:3;width:100%;justify-content:center}
     .topbar,.canvas-toolbar{padding:8px 12px}
     .feature-card,.feature-card.active{padding:7px;font-size:13px}
-    .search-input{width:105px}
   }
   :root[data-theme=light]{--bg:#e8eff7;--surface-2:#f4f8fc;--border:#cddae8;--border-strong:#a7bace}
   .graph-node{word-break:keep-all;overflow-wrap:anywhere;line-height:1.3}
@@ -844,13 +827,19 @@
   .app{grid-template-rows:auto minmax(0,1fr)}
   .workspace,.center-pane,.canvas-toolbar,.canvas-title-row{min-width:0}
   .topbar{display:flex;gap:10px;flex-wrap:nowrap;padding:9px 12px;min-width:0}
-  .feature-list{order:0;flex:1;width:auto;min-width:0;justify-content:flex-start;flex-wrap:nowrap;overflow:auto;scrollbar-width:thin}
+  .feature-list{order:0;flex:1;width:auto;min-width:0;justify-content:flex-start}
+  /* One line of tabs. No scrollbar: the side that holds more fades out, the wheel moves the line. */
+  @property --fade-l{syntax:'<length>';inherits:false;initial-value:0px}
+  @property --fade-r{syntax:'<length>';inherits:false;initial-value:0px}
+  .feature-list,.path-filter-bar,#activity,#livePick{
+    flex-wrap:nowrap;max-width:100%;padding:3px;overflow:auto hidden;scrollbar-width:none;overscroll-behavior-x:contain;scroll-padding-inline:44px;
+    mask-image:linear-gradient(90deg,#0000,#000 var(--fade-l),#000 calc(100% - var(--fade-r)),#0000);
+    animation:fadeEdges linear both;animation-timeline:scroll(self inline);
+  }
+  @keyframes fadeEdges{0%{--fade-l:0px;--fade-r:36px}8%{--fade-l:36px}92%{--fade-r:36px}100%{--fade-l:36px;--fade-r:0px}}
   .feature-card,.filter-chip{white-space:nowrap;flex:none;display:flex;align-items:center;gap:6px}
   .feature-card,.feature-card.active{padding:8px 10px;font-size:13px}
   .top-actions{flex:none;gap:5px;flex-wrap:nowrap}
-  .search-input{width:30px;min-width:0;padding:5px;cursor:pointer;background:var(--surface-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238797ad' stroke-width='2'%3E%3Ccircle cx='10' cy='10' r='6'/%3E%3Cpath d='M15 15l5 5'/%3E%3C/svg%3E") center / 18px no-repeat}
-  .search-input:not(:focus):placeholder-shown::placeholder{color:transparent}
-  .search-input:focus,.search-input:not(:placeholder-shown){position:absolute;right:42px;width:min(230px,65vw);background:var(--surface);cursor:text;z-index:2}
   #tools summary{padding:6px;list-style:none}
   #goalToggle{border:1px solid var(--note-border);border-radius:9px;display:grid;align-content:center;justify-items:center;gap:0;min-width:62px;width:auto;height:38px;padding:3px 9px;flex:none;color:var(--note);background:var(--note-bg);cursor:pointer;line-height:1.1}
   #goalToggle span{font-size:9px;font-weight:700;letter-spacing:0.04em;white-space:nowrap}
@@ -866,22 +855,47 @@
   #criteria button:hover{background:var(--surface-3)}
   #legend{display:flex;gap:9px 14px;flex-wrap:wrap;padding:12px 4px 0;color:var(--ink-2);border-top:1px solid var(--border);font-size:11px}
   #legend>span,#activity{display:inline-flex;align-items:center;gap:6px}
-  .lamp{width:9px;height:9px;border-radius:50%;background:var(--light,#8a99ac);flex:none;display:inline-block;box-shadow:0 0 0 3px color-mix(in srgb,var(--light,#8a99ac) 13%,transparent)}
+  .lamp{position:relative;width:9px;height:9px;border-radius:50%;background:var(--light,#8a99ac);flex:none;display:inline-block;box-shadow:0 0 0 3px color-mix(in srgb,var(--light,#8a99ac) 13%,transparent)}
+  .lamp:before{content:"";position:absolute;inset:-10px} /* easier to point at than the 9px dot */
+  #tip{position:fixed;left:0;top:0;z-index:60;max-width:min(320px,calc(100vw - 12px));padding:6px 10px;border-radius:8px;background:var(--ink);color:var(--surface);font-size:12px;font-weight:600;line-height:1.45;white-space:pre-line;overflow-wrap:anywhere;box-shadow:var(--shadow-md);pointer-events:none;opacity:0;visibility:hidden;transition:opacity .12s,visibility .12s}
+  #tip.show{opacity:1;visibility:visible}
   [data-status=working]{--light:#46a5ff}
   [data-status=done]{--light:#24bd93}
   [data-status=review]{--light:#dfa423}
   [data-status=proof]{--light:#ac85ed}
   [data-status=blocked]{--light:#ed626c}
-  #activity{border:0;background:var(--observed-bg);color:var(--observed);padding:6px 10px;border-radius:8px;font-size:12px;cursor:pointer}
-  #activity:disabled{cursor:help}
+  /* Who works where: one entry per agent, its face ringed in the colour of its state */
+  #activity button{display:flex;flex:none;align-items:center;gap:8px;padding:3px 11px 3px 4px;border:1px solid var(--border);border-radius:999px;background:var(--surface-2);color:var(--ink);font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer}
+  #activity button:hover{border-color:var(--border-strong);background:var(--surface-3)}
+  #activity button:disabled{cursor:help;color:var(--ink-2)}
+  #activity button[aria-pressed=true]{border-color:var(--observed-border);background:var(--observed-bg)}
+  #activity button>.lamp{margin-left:7px}
+  #activity small{font-size:11px;color:var(--ring,var(--ink-2))}
+  .face{flex:none;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--surface-3);color:var(--ink-2);box-shadow:0 0 0 2px var(--ring,#8a99ac)}
+  .face img{display:block;width:100%;height:100%;border-radius:50%}
+  .face svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+  [data-agent=running]{--ring:#46a5ff}
+  [data-agent=needs]{--ring:#dfa423}
+  [data-agent=error]{--ring:#ed626c}
+  [data-agent=done]{--ring:#24bd93}
+  .face[data-agent=next]{outline:1.5px dashed var(--border-strong);outline-offset:1px;box-shadow:none;filter:saturate(.35);opacity:.8}
+  :root[data-theme=light] #activity [data-agent=needs] small{color:#8a5d00}
+  :root[data-theme=light] #activity [data-agent=error] small{color:#b3303b}
+  :root[data-theme=light] #activity [data-agent=done] small{color:#0c7558}
+  /* The faces sit on the edge of a block and keep their size while the map shrinks. */
+  .crew{position:absolute;right:16px;bottom:100%;display:flex;gap:5px;transform-origin:100% 50%;translate:0 50%;scale:clamp(1,calc(.85 / var(--zoom,1)),2)}
   @media(prefers-reduced-motion:no-preference){
     :not(#legend)>.lamp[data-status=working],#goalToggle.live{animation:glow 1.3s ease-in-out infinite alternate}
     #legend .lamp{animation:none}
     @keyframes glow{to{box-shadow:0 0 0 5px #46a5ff45,0 0 10px #46a5ff80}}
+    .face[data-agent=running]{animation:ring 1.3s ease-in-out infinite alternate}
+    @keyframes ring{to{box-shadow:0 0 0 2px var(--ring),0 0 0 5px color-mix(in srgb,var(--ring) 30%,transparent)}}
   }
   .canvas-toolbar{padding:8px 12px}
   .canvas-toolbar:has(#activity[hidden]):has(#pathFilterBar:empty){display:none}
-  .path-filter-bar{flex-wrap:nowrap;max-width:100%;overflow:auto;scrollbar-width:thin}
+  .canvas-title-row{gap:4px 10px;justify-content:flex-start}
+  .path-filter-bar{flex:0 1 auto;min-width:0}
+  #activity{display:flex;gap:6px;min-width:0}
   .canvas-stage-wrap{display:block;min-height:0;padding:18px 14px;scrollbar-width:thin}
   .graph-stage{width:max-content;display:flex;flex-direction:column;gap:16px;min-height:0}
   .route{display:flex;align-items:center;gap:0;min-width:0}
@@ -905,8 +919,8 @@
   }
   @media(max-width:560px){
     .topbar{padding:8px;gap:7px}
-    .feature-card,.feature-card.active{padding:7px 5px;font-size:12px}
-    .feature-list{flex-wrap:wrap;max-height:72px;gap:2px}
+    .feature-card,.feature-card.active{padding:7px 8px;font-size:12px}
+    .feature-list{gap:2px}
     #goalToggle{height:34px;min-width:54px;padding:2px 7px}
     .canvas-stage-wrap{padding:0}
     .canvas-toolbar{padding:6px 8px}
@@ -922,11 +936,22 @@
   #changes{position:fixed;inset:auto 12px 0 auto;margin:0;padding:0;width:min(440px,100vw - 24px);height:min(65dvh,480px);max-height:100dvh;overflow:hidden;background:var(--surface);color:var(--ink);border:1px solid var(--border-strong);border-bottom:0;border-radius:16px 16px 0 0;box-shadow:0 -12px 36px #0004;font-size:13px}
   #changes:popover-open{display:flex;flex-direction:column}
   #changes.expanded{height:100dvh;border-radius:0}
-  #changes.dragging{transition:none!important}
-  #changesHandle{width:100%;height:18px;flex:none;cursor:ns-resize;display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none}
-  #changesHandle:before{content:"";width:38px;height:4px;border-radius:4px;background:var(--border-strong);opacity:0.75}
-  #changesHandle:hover:before,#changesHandle:focus-visible:before{background:var(--observed);opacity:1}
+  /* The sheet follows the pointer. The grip bends into an arrow as soon as letting go would open it fully or close it. */
+  .sheet-grab{flex:none;padding:0 15px 8px;border-bottom:1px solid var(--border);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+  .dragging .sheet-grab{cursor:grabbing}
+  #changesHandle{height:20px;margin:0 -15px;display:flex;align-items:center;justify-content:center}
+  #changesHandle:before,#changesHandle:after{content:"";width:21px;height:4px;margin-inline:-1px;border-radius:4px;background:var(--border-strong)}
+  :is(.sheet-grab:hover,.dragging) #changesHandle:is(:before,:after),#changesHandle:focus-visible:is(:before,:after){background:var(--observed)}
+  [data-pull=up] #changesHandle:before,[data-pull=down] #changesHandle:after{rotate:-24deg}
+  [data-pull=up] #changesHandle:after,[data-pull=down] #changesHandle:before{rotate:24deg}
   #changesHandle:focus-visible{outline:2px solid var(--observed);outline-offset:-2px}
+  @media(prefers-reduced-motion:no-preference){
+    #changes{transition:height .34s cubic-bezier(.16,1,.3,1),translate .34s cubic-bezier(.16,1,.3,1),border-radius .2s,overlay .34s allow-discrete,display .34s allow-discrete}
+    #changes:not(:popover-open){translate:0 100%}
+    @starting-style{#changes:popover-open{translate:0 100%}}
+    #changes.dragging{transition:none}
+    #changesHandle:before,#changesHandle:after{transition:rotate .2s cubic-bezier(.16,1,.3,1),background .12s}
+  }
   .changes-inner{flex:1;min-height:0;overflow:auto;padding:4px 15px 15px;display:flex;flex-direction:column;gap:8px;overscroll-behavior:contain}
   .changes-actions{display:inline-flex;align-items:center;gap:4px}
   @media(orientation:portrait){
@@ -965,8 +990,12 @@
     .feature-list,.canvas-toolbar{display:none}
     #compactNav{display:flex;flex:1;min-width:0;gap:5px;align-items:center}
     #compactNav select{font:600 12px var(--font-sans);border:1px solid var(--border);padding:5px 6px;min-width:0;max-width:235px;color:var(--ink);background:var(--surface-2);border-radius:7px;flex:1}
-    #livePick{background:none;border:none;padding:6px;cursor:pointer}
-    #goalToggle{width:48px;height:36px;gap:0;border-radius:9px}
+    #livePick{display:flex;flex:0 1 auto;min-width:36px}
+    #livePick button{flex:none;display:grid;place-items:center;align-content:center;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:none;font-size:0;cursor:pointer}
+    #livePick button:disabled{cursor:help}
+    #livePick button[aria-pressed=true]{background:var(--observed-bg)}
+    #livePick small{display:none}
+    #goalToggle{min-width:48px;height:36px;gap:0;padding-inline:5px;border-radius:9px}
     #goalToggle span{font-size:9px}#goalToggle strong{font-size:14px}
     .canvas-stage-wrap{padding:7px 12px}
     .graph-stage{gap:8px}
@@ -983,7 +1012,7 @@
   }
   @media(max-height:210px) and (orientation:landscape){
     .topbar{padding:2px 5px}
-    #goalToggle{height:28px;width:40px}#goalToggle span{display:none}
+    #goalToggle{height:28px;min-width:40px}#goalToggle span{display:none}
     #drawer{position:fixed;top:0;width:min(430px,83vw)}
     .canvas-stage-wrap{padding:4px 10px}
     .graph-node{min-height:32px;padding-block:4px}
@@ -1163,25 +1192,68 @@
 
   /* Canvas pan/zoom/fit menu bar (top-left of canvas area, translucent at rest) */
   .center-pane{position:relative}
-  .canvas-stage-wrap{padding:0!important;overflow:hidden;position:relative}
+  .canvas-stage-wrap{padding:0!important;overflow:hidden;position:relative;container:canvas/inline-size}
   #canvasWrap.can-pan{cursor:grab}
   #canvasWrap.panning{cursor:grabbing}
   .graph-stage{transform-origin:0 0;margin:0}
-  .canvas-menu{
-    position:absolute;left:12px;top:10px;z-index:4;
-    display:inline-flex;align-items:center;gap:3px;padding:4px;
+  #canvasBar{position:absolute;inset:10px 12px auto;z-index:5;height:36px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+  #canvasBar>*{pointer-events:auto}
+  @media(orientation:landscape){#canvasBar{right:calc(12px + var(--drawer,0px))}}
+  .canvas-menu,#canvasSearch{
     border-radius:10px;border:1px solid var(--border-strong);
     background:color-mix(in srgb,var(--surface) 92%,transparent);
     backdrop-filter:blur(6px);box-shadow:var(--shadow-md);
     opacity:0.5;transition:opacity 0.16s ease;
   }
-  .canvas-menu:hover,.canvas-menu:focus-within{opacity:1}
+  .canvas-menu{flex:none;display:inline-flex;align-items:center;gap:3px;padding:4px}
+  .canvas-menu:hover,.canvas-menu:focus-within,#canvasSearch:is(:hover,:focus-within,:has(input:not(:placeholder-shown))){opacity:1}
+  /* Search: a button on the row of the zoom bar that opens to the left. Its list hangs below. */
+  #canvasSearch{position:relative;flex:0 1 36px;min-width:36px}
+  #canvasSearch:is(:focus-within,:has(input:not(:placeholder-shown))){flex-basis:300px}
+  #searchInput{
+    display:block;width:100%;height:34px;padding:0 8px 0 36px;border:0;border-radius:9px;outline:none;font-size:13px;cursor:pointer;
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238797ad' stroke-width='1.65' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4.500 4.500'/%3E%3C/svg%3E") 8px center / 18px no-repeat;
+  }
+  #searchInput::placeholder{color:var(--ink-3)}
+  #searchInput:not(:focus)::placeholder{color:transparent}
+  #searchInput::-webkit-textfield-decoration-container{min-width:60px} /* without room for text a letter typed while the field opens loses the caret */
+  #searchInput:focus{cursor:text}
+  #searchInput::-webkit-search-cancel-button{
+    appearance:none;width:20px;height:20px;cursor:pointer;
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%238797ad' stroke-width='1.65' stroke-linecap='round'%3E%3Cpath d='M7 7l10 10M17 7L7 17'/%3E%3C/svg%3E") center / 18px no-repeat;
+  }
+  #searchInput:focus-visible{box-shadow:0 0 0 2px var(--observed)}
+  #results{position:absolute;top:calc(100% + 7px);right:-1px;width:max(100% + 2px,min(280px,100cqw - 24px));max-height:min(252px,calc(100dvh - 150px));padding:5px;overflow:auto;scrollbar-width:thin;border:1px solid var(--border-strong);border-radius:10px;background:var(--surface);box-shadow:var(--shadow-md);color:var(--ink-2);font-size:12.500px}
+  .node-index-list{gap:1px}
+  .node-index-item{justify-content:flex-start;gap:12px;min-height:42px;padding:5px 11px;color:var(--ink);font-weight:600}
+  .node-index-item:is(:hover,:focus-visible){background:var(--surface-3);border-color:var(--border-strong);outline:none}
+  .node-index-left :is(span,small){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .node-index-left small{font-size:11px;font-weight:500;color:var(--ink-2)}
+  /* While searching the map is a little darker. What the pointer is on keeps its own brightness. */
+  .graph-stage:before{
+    content:"";position:absolute;left:50%;top:50%;z-index:3;pointer-events:none;opacity:0;
+    box-shadow:0 0 0 600vmax var(--shade);transition:opacity .22s ease-out;
+  }
+  :root{--shade:#1b2c4640}
+  :root[data-theme=dark]{--shade:#070c1470}
+  #canvasWrap:has(#canvasSearch:focus-within,#searchInput:not(:placeholder-shown)) .graph-stage:before{opacity:1}
+  #canvasWrap:has(#searchInput:not(:placeholder-shown)) .graph-node:is(.lit,:hover:not(.dimmed),:focus-visible:not(.dimmed)){z-index:4;opacity:1;transform:none;box-shadow:0 0 0 3px var(--observed-border),0 10px 30px #0006}
+  @container canvas (max-width:380px){
+    #canvasBar:has(#canvasSearch:focus-within,#searchInput:not(:placeholder-shown)) .canvas-menu{display:none}
+    #canvasSearch:is(:focus-within,:has(input:not(:placeholder-shown))){flex-basis:100%}
+  }
+  @media(prefers-reduced-motion:no-preference){
+    #canvasSearch{transition:opacity .16s ease,flex-basis .26s cubic-bezier(.16,1,.3,1)}
+  }
   .canvas-menu .btn{
     padding:4px 8px;font-size:11.5px;min-height:26px;border-color:transparent;background:transparent;
   }
   .canvas-menu .btn:hover{background:var(--surface-3);border-color:var(--border)}
   .canvas-menu .sep{width:1px;height:16px;background:var(--border);margin-inline:2px}
   #zoomResetBtn{font-family:var(--font-mono);min-width:46px;justify-content:center}
+  #followBtn{padding:4px 6px}
+  #followBtn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+  #followBtn[aria-pressed=true]{color:var(--note);background:var(--note-bg);border-color:var(--note-border)}
 
   /* Drawer drag handle & expand/resize */
   #drawer.dragging{transition:none!important}
@@ -1206,7 +1278,7 @@
     #drawer.expanded{width:100%;height:100%;max-height:100%;border-radius:0}
   }
   @media(prefers-reduced-motion:reduce){
-    .working,.graph-node.working,#goalToggle.live,.lamp{animation:none!important}
+    .working,.graph-node.working,#goalToggle.live,.lamp,.face{animation:none!important}
   }
 </style>
 </head>
@@ -1226,14 +1298,12 @@
     <div id="compactNav">
       <select id="featurePick" aria-label="기능 선택"></select>
       <select id="pathPick" aria-label="경로 선택"></select>
-      <button id="livePick" hidden aria-label="현재 작업"></button>
+      <div id="livePick" role="group" aria-label="작업 중인 에이전트" hidden></div>
     </div>
     <div class="top-actions">
       <button id="changeToggle" aria-label="변경 사항 보기" class="btn" title="변경 사항 보기" popovertarget="changes" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v18H4zM12 3v18M6 9h4M14 14h4M16 12v4"/></svg><span id="changeCount"></span>
       </button>
-      <input id="searchInput" class="search-input" type="search" placeholder="블록 검색  /" title="블록 검색  /" aria-label="블록 검색">
-      <div id="results" hidden><div id="nodeIndexList" class="node-index-list"></div></div>
       <details id="tools"><summary class="btn" aria-label="더 보기">•••</summary>
         <div class="tools-list">
           <button type="button" class="btn" id="historyBtn" hidden>대화 기록</button>
@@ -1253,8 +1323,8 @@
     <div id="legend" aria-label="상태 범례"></div>
   </div>
   <div id="changes" popover="auto" role="dialog" aria-label="설계 변경 내역">
-    <div id="changesHandle" role="separator" tabindex="0" aria-label="변경 사항 창 높이 조절 (드래그 또는 방향키, Enter로 확장/복원)"></div>
-    <div class="changes-inner">
+    <div class="sheet-grab">
+      <div id="changesHandle" role="button" tabindex="0" aria-expanded="false" aria-label="변경 사항 창 손잡이. 위로 끌거나 ↑ 키로 전체 화면, 아래로 끌거나 ↓ 키로 닫기"></div>
       <div class="goal-heading">
         <strong>변경 사항</strong>
         <div class="changes-actions">
@@ -1262,6 +1332,8 @@
           <button type="button" class="btn" popovertarget="changes" popovertargetaction="hide" aria-label="변경 내역 닫기">×</button>
         </div>
       </div>
+    </div>
+    <div class="changes-inner">
       <div id="checkSummary"></div>
       <label><input type="checkbox" id="showChanges"> 설계도에 추가·수정 표시</label>
       <div id="changeList"></div>
@@ -1273,19 +1345,26 @@
     <section class="pane center-pane" aria-label="경로 및 구조 캔버스">
       <div class="canvas-toolbar">
         <div class="canvas-title-row">
-          <button id="activity" type="button" hidden></button>
+          <div id="activity" role="group" aria-label="작업 중인 에이전트" hidden></div>
           <div class="path-filter-bar" id="pathFilterBar"></div>
         </div>
       </div>
 
       <div class="canvas-stage-wrap can-pan" id="canvasWrap">
         <div class="graph-stage" id="graphStage"></div>
-        <div class="canvas-menu" role="toolbar" aria-label="캔버스 보기 도구">
-          <button type="button" class="btn" id="fitBtn" title="화면에 맞추기 (원래대로)">맞춤</button>
-          <span class="sep" aria-hidden="true"></span>
-          <button type="button" class="btn" id="zoomOutBtn" aria-label="축소" title="축소">−</button>
-          <button type="button" class="btn" id="zoomResetBtn" aria-label="원래대로" title="맞춤 상태로 복귀">100%</button>
-          <button type="button" class="btn" id="zoomInBtn" aria-label="확대" title="확대">+</button>
+        <div id="canvasBar">
+          <div class="canvas-menu" role="toolbar" aria-label="캔버스 보기 도구">
+            <button type="button" class="btn" id="followBtn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v4 M12 18v4 M2 12h4 M18 12h4 M18 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0 M12 12h.01"/></svg></button>
+            <button type="button" class="btn" id="fitBtn" title="화면에 맞추기 (원래대로)">맞춤</button>
+            <span class="sep" aria-hidden="true"></span>
+            <button type="button" class="btn" id="zoomOutBtn" aria-label="축소" title="축소">−</button>
+            <button type="button" class="btn" id="zoomResetBtn" aria-label="원래대로" title="맞춤 상태로 복귀">100%</button>
+            <button type="button" class="btn" id="zoomInBtn" aria-label="확대" title="확대">+</button>
+          </div>
+          <div id="canvasSearch" role="search">
+            <input id="searchInput" type="search" placeholder="블록 검색" title="블록 검색  /" aria-label="블록 검색" autocomplete="off">
+            <div id="results" hidden><div id="nodeIndexList" class="node-index-list"></div></div>
+          </div>
         </div>
       </div>
 
@@ -1303,6 +1382,7 @@
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div id="tip" role="tooltip"></div>
 
 <script src="pipeline.js"></script>
 <script>
@@ -1779,12 +1859,16 @@ const state = {
   theme: "light"
 };
 
-const viewState = { zoom: 1, panX: 0, panY: 0, userMoved: false, lastPortrait: null };
+// focus: the block to stay close to when its path is too long to read. saved: the user's own view while a search has the canvas.
+const viewState = { zoom: 1, panX: 0, panY: 0, userMoved: false, lastPortrait: null, focus: null, saved: null };
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const EASE = "cubic-bezier(.16,1,.3,1)";
 
 function applyCanvasTransform() {
   const stage = $("graphStage");
   if (!stage) return;
   const { zoom, panX, panY } = viewState;
+  stage.style.setProperty("--zoom", zoom);
   if (zoom === 1 && panX === 0 && panY === 0) {
     stage.style.transform = "";
   } else {
@@ -1794,7 +1878,15 @@ function applyCanvasTransform() {
   if (resetBtn) resetBtn.textContent = `${Math.round(zoom * 100)}%`;
 }
 
+// Plays the way from the old view to the new one.
+function glide(from) {
+  const stage = $("graphStage"), to = stage.style.transform;
+  if (from === to || calm.matches) return;
+  stage.animate([{ transform: from || "none" }, { transform: to || "none" }], { duration: 300, easing: EASE });
+}
+
 function setCanvasZoom(nextZoom) {
+  steer();
   viewState.userMoved = true;
   viewState.zoom = Math.max(0.2, Math.min(2, Math.round(nextZoom * 100) / 100));
   applyCanvasTransform();
@@ -1821,6 +1913,7 @@ function fitCanvas(force = false) {
   const cw = wrap.clientWidth;
   const ch = wrap.clientHeight;
   if (cw < 40 || ch < 40) return;
+  for (const running of stage.getAnimations()) running.cancel(); // a view on its way would falsify the measures
   stage.style.transform = "";
   if (stage.classList.contains("compare")) drawFlowCurves();
   const sw = Math.max(stage.scrollWidth, stage.offsetWidth);
@@ -1828,22 +1921,99 @@ function fitCanvas(force = false) {
   if (!sw || !sh) return;
   const padX = Math.max(16, Math.min(28, Math.floor(cw * 0.04)));
   const padBottom = Math.max(16, Math.min(28, Math.floor(ch * 0.04)));
-  const menuEl = document.querySelector(".canvas-menu");
-  const menuReserve = menuEl ? menuEl.offsetHeight + 20 : 0;
-  const padTop = Math.max(padBottom, menuReserve);
-  const availW = Math.max(40, cw - padX * 2);
-  const availH = Math.max(40, ch - padTop - padBottom);
-  const ratio = Math.min(availW / sw, availH / sh, 1);
-  viewState.zoom = Math.max(0.2, Math.floor(ratio * 1000) / 1000);
-  viewState.panX = Math.round((cw - sw * viewState.zoom) / 2);
-  viewState.panY = Math.round(padTop + (availH - sh * viewState.zoom) / 2);
+  const bar = $("canvasBar").offsetHeight + 20;
+  const areas = [{ x: padX, y: Math.max(padBottom, bar), right: cw - padX }];
+  // Search results cover a part. The path moves below the list or beside it, wherever it stays larger.
+  if (viewState.saved) {
+    const list = $("results").getBoundingClientRect(), left = list.left - wrap.getBoundingClientRect().left;
+    areas.splice(0, 1, { ...areas[0], y: bar + RESULTS_HEIGHT + 12 }, { ...areas[0], right: left - 12 });
+  }
+  const [area] = areas.map((a) => {
+    const w = a.right - a.x, h = ch - a.y - padBottom;
+    return { ...a, w, h, ratio: Math.min(w / sw, h / sh, 1) };
+  }).sort((a, b) => b.ratio - a.ratio);
+  const near = area.ratio < 0.7 && !viewState.saved && [...stage.querySelectorAll(".graph-node")].find((el) => el.dataset.nodeId === viewState.focus);
+  const zoom = viewState.zoom = near ? 0.9 : Math.max(0.2, Math.floor(area.ratio * 1000) / 1000);
+  // Centered when it fits, otherwise as near to the block as the ends of the path allow.
+  const put = (from, room, size, at) => Math.round(size * zoom <= room ? from + (room - size * zoom) / 2 :
+    Math.min(from, Math.max(from + room - size * zoom, from + room / 2 - at * zoom)));
+  const s = stage.getBoundingClientRect(), n = near ? near.getBoundingClientRect() : s;
+  viewState.panX = put(area.x, area.w, sw, (n.left + n.right) / 2 - s.left);
+  viewState.panY = put(area.y, area.h, sh, (n.top + n.bottom) / 2 - s.top);
   wrap.scrollTo(0, 0);
   applyCanvasTransform();
 }
 
 function resetCanvas() {
+  const from = $("graphStage").style.transform;
+  steer();
   viewState.userMoved = false;
   fitCanvas(true);
+  glide(from);
+}
+
+/* Follows the work: the map moves to the block an agent starts. Moving the map by hand stops that, the button starts it again. */
+let follow = true; // true: whichever block started last. An agent's ID: only that agent. false: stopped
+let live = [], waiting = null; // live: the blocks in work as [agent, block], in the order they started
+const latest = () => live.findLast(([who]) => follow === true || who === follow)?.[1];
+function steer() {
+  follow = false;
+  viewState.focus = waiting = null;
+  paintFollow();
+}
+function paintFollow() {
+  const btn = $("followBtn");
+  btn.setAttribute("aria-pressed", String(!!follow));
+  btn.dataset.tip = follow ? "작업 중인 블록을 따라가는 중 · 누르면 멈춤" : "따라가기 멈춤 · 누르면 작업 중인 블록으로 이동";
+  btn.setAttribute("aria-label", "작업 중인 블록 따라가기");
+  for (const chip of [...$("activity").children, ...$("livePick").children]) chip.setAttribute("aria-pressed", String(!!follow && chip.dataset.id === follow));
+}
+// What an agent reports comes after what only the file says.
+function liveSteps() {
+  return [
+    ...Object.values(state.data.nodes).filter((n) => n.status === "in_progress").map((n) => ["", n.id]),
+    ...activity.agents.filter((a) => nameOf(a.step)).map((a) => [a.id, a.step])
+  ];
+}
+function chase() {
+  const now = liveSteps(), among = (list, step) => list.some((s) => String(s) === String(step));
+  const fresh = now.filter((step) => !among(live, step));
+  live = [...live.filter((step) => among(now, step)), ...fresh];
+  if (typeof follow === "string" && !activity.agents.some((a) => a.id === follow)) follow = true; // that agent is gone
+  if (fresh.some(([who]) => follow === true || who === follow)) waiting = latest();
+  catchUp();
+  paintFollow();
+}
+// Never under the user's hands: an open block, a search, a panel or a drag comes first.
+function catchUp() {
+  if (!follow || !waiting || state.selectedNodeId || state.searchQuery || document.querySelector(":popover-open,#canvasWrap.panning")) return;
+  const id = waiting;
+  waiting = null;
+  if (nameOf(id)) go(id);
+}
+function go(id) {
+  const stage = $("graphStage"), from = stage.style.transform, before = [state.activeFeatureId, state.activePathIndex].join();
+  if (!showPathOf(id)) return;
+  viewState.userMoved = false;
+  viewState.focus = id;
+  waiting = null;
+  renderTopbar();
+  renderLeftPane();
+  renderCanvas();
+  if ([state.activeFeatureId, state.activePathIndex].join() === before) glide(from);
+  if (calm.matches) return;
+  for (const card of stage.querySelectorAll(".graph-node")) if (card.dataset.nodeId === id)
+    card.animate([{ outline: "2px solid #46a5ff", outlineOffset: "16px" }, { outline: "2px solid #46a5ff", outlineOffset: "0px" }], { duration: 480, easing: EASE, iterations: 2 });
+}
+// Opens a path that holds the block: the one on screen, else another of this tab, else the first in any tab.
+function showPathOf(id) {
+  const has = (p) => p.steps.includes(id), here = getActiveFeature();
+  if (getVisiblePaths(here).some(has)) return true;
+  const owner = [here, ...state.data.features].find((f) => f.paths.some(has));
+  if (!owner) return false;
+  state.activeFeatureId = owner.id;
+  state.activePathIndex = owner.paths.findIndex(has);
+  return true;
 }
 
 const $ = (id) => document.getElementById(id);
@@ -1924,11 +2094,10 @@ $('editBlock').onclick=()=>{
 };
 $('featurePick').onchange=e=>{state.activeFeatureId=e.target.value;changePath(0)};
 $('pathPick').onchange=e=>changePath(Number(e.target.value));
-$('livePick').onclick=()=>$('activity').click();
 const lamps={planned:'예정',working:'구현 중',review:'검토 대기',blocked:'차단',done:'충족',proof:'검증 필요'};
-let activity={steps:[],busy:false};
+let activity={agents:[]};
 function isWorking(id){
-  return state.data.nodes[id]?.status==='in_progress'||activity.steps.includes(id);
+  return state.data.nodes[id]?.status==='in_progress'||activity.agents.some(a=>a.step===id&&a.status==='running');
 }
 function statusOf(n,verify=false){
   if(isWorking(n.id))return 'working';
@@ -1937,33 +2106,76 @@ function statusOf(n,verify=false){
   if(n.status==='done')return verify?'proof':'done';
   return ['review','blocked'].includes(n.status)?n.status:'planned';
 }
-function lamp(status){
+function lamp(status,words=lamps[status]){
   const dot=document.createElement('span');
   dot.className='lamp';
   dot.dataset.status=status;
-  dot.setAttribute('aria-label',lamps[status]);
-  dot.title=lamps[status];
+  dot.setAttribute('role','img');
+  dot.setAttribute('aria-label',words);
+  dot.dataset.tip=words;
+  dot.title=''; // the tip replaces the browser's own, also the one of the block around it
   return dot;
+}
+// What the lamp of a block means, in words.
+function stageOf(node){
+  const status=statusOf(node),issue=check?.issues?.[node.id];
+  if(status==='proof')return '검증 필요 · '+(issue?.warning||check?.error||'검증 근거 없음');
+  const crew=activity.agents.filter(a=>a.step===node.id).map(a=>a.name+' '+a.id+(a.status==='running'?'':' '+(agentStates[a.status]||a.status)));
+  return [progressLabel(node)||lamps[status],...crew].join(' · ');
 }
 for(const key of Object.keys(lamps)){
   const item=document.createElement('span');
-  item.append(lamp(key),lamps[key]);
+  item.append(lamp(key,''),lamps[key]);
   $('legend').append(item);
 }
+const agentStates={running:'작업 중',needs:'확인 필요',error:'오류',done:'응답 완료',idle:'대기 중',starting:'시작 중'};
+function face(agent,words){
+  const el=document.createElement('span');
+  el.className='face';
+  el.dataset.agent=agent.status;
+  if(agent.face)el.append(Object.assign(new Image(),{src:agent.face,alt:''}));
+  else el.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3Z M7 9l3 3-3 3 M13 15h4"/></svg>';
+  if(words){
+    el.setAttribute('role','img');
+    el.setAttribute('aria-label',words);
+    el.dataset.tip=words;
+    el.title='';
+  }
+  return el;
+}
+const nameOf=id=>state.data.nodes[id]?.name;
+// One entry per agent: who, on which block, in what state. Then the blocks in work that no agent reported.
 function renderActivity(){
-  const live=Object.values(state.data.nodes).filter(n=>isWorking(n.id));
-  const btn=$('activity');
-  btn.hidden=!live.length&&!activity.busy;
-  btn.replaceChildren();
-  $('livePick').hidden=btn.hidden;
-  if(btn.hidden)return;
-  const target=live[0];
-  btn.append(lamp('working'),target?target.name+(live.length>1?' 외 '+(live.length-1):''):'작업 중 · 단계 미보고');
-  btn.title=target?'구현 중 · '+live.map(n=>n.name).join(', ')+' · 클릭하여 이동':'에이전트가 작업 중입니다. 아직 작업 블록을 보고하지 않았습니다.';
-  $('livePick').title=btn.title;
-  $('livePick').replaceChildren(lamp('working'));
-  btn.disabled=!target;
-  btn.onclick=()=>{if(target)selectNodeAndEnsureFeature(target.id)};
+  const box=$('activity'),agents=activity.agents.map(a=>({...a,next:a.next.filter(nameOf)}));
+  const own=new Set(agents.map(a=>a.step));
+  const rest=Object.values(state.data.nodes).filter(n=>n.status==='in_progress'&&!own.has(n.id));
+  const entry=(icon,text,tip,target,key)=>{
+    const btn=document.createElement('button');
+    btn.type='button';
+    btn.append(icon,text);
+    btn.dataset.tip=tip;
+    btn.dataset.id=key;
+    btn.setAttribute('aria-label',tip);
+    btn.disabled=!target;
+    btn.onclick=()=>{follow=key||true;go(target)};
+    return btn;
+  };
+  const list=agents.map(a=>{
+    const at=nameOf(a.step),now=agentStates[a.status]||a.status;
+    const btn=entry(face(a),at||(a.next.length?'맡음 '+a.next.length:'단계 미보고'),
+      [a.name+' '+a.id,now,at||'작업 블록을 아직 보고하지 않았습니다',a.next.length?'다음 '+a.next.map(nameOf).join(', '):''].filter(Boolean).join(' · '),
+      at?a.step:a.next[0],a.id);
+    btn.dataset.agent=a.status;
+    if(a.status!=='running'&&at)btn.append(Object.assign(document.createElement('small'),{textContent:now}));
+    return btn;
+  });
+  if(rest.length)list.push(entry(lamp('working'),rest[0].name+(rest.length>1?' 외 '+(rest.length-1):''),
+    '구현 중으로 기록된 블록 · '+rest.map(n=>n.name).join(', '),rest[0].id,''));
+  box.hidden=$('livePick').hidden=!list.length;
+  box.replaceChildren(...list);
+  // The compact header has room for the faces only.
+  $('livePick').replaceChildren(...list.map(chip=>Object.assign(chip.cloneNode(true),{onclick:()=>chip.click()})));
+  paintFollow();
 }
 function criterionFeature(item) {
   const features = state.data.features || [];
@@ -2088,37 +2300,56 @@ function renderLeftPane() {
     });
     fList.appendChild(btn);
   }
+  reveal(fList, state.activeFeatureId);
+  renderResults();
+}
 
-  const activeFeature = getActiveFeature();
-  const inFeatureSet = new Set(activeFeature.paths.flatMap((p) => p.steps));
-  const nodes = Object.values(state.data.nodes);
-  const nList = $("nodeIndexList");
-  nList.innerHTML = "";
+const RESULTS_HEIGHT = 252;
+const shine = (id) => {
+  for (const card of document.querySelectorAll(".graph-node")) card.classList.toggle("lit", card.dataset.nodeId === id);
+};
+// The blocks on screen come first. The others say which tab and path hold them.
+function renderResults() {
+  const list = $("nodeIndexList");
   $("results").hidden = !state.searchQuery.trim();
-  for (const n of nodes) {
-    if (!matchesSearch(n)) continue;
-    const notes = getNodeNotes(n.id);
-    const btn = document.createElement("button");
+  if ($("results").hidden) return list.replaceChildren();
+  const shown = new Set(getVisiblePaths(getActiveFeature()).flatMap((p) => p.steps));
+  const found = Object.values(state.data.nodes).filter(matchesSearch).sort((a, b) => shown.has(b.id) - shown.has(a.id));
+  list.replaceChildren(...found.map((n) => {
+    const btn = document.createElement("button"), text = document.createElement("span");
+    const ref = !shown.has(n.id) && findNodeReferences(n.id)[0];
+    const where = shown.has(n.id) ? "" : ref ? `${ref.featureName} · ${ref.pathLabel}` : "경로에 없음";
     btn.type = "button";
-    btn.className =
-      "node-index-item" +
-      (n.id === state.selectedNodeId ? " active" : "") +
-      (!inFeatureSet.has(n.id) ? " dimmed" : "");
-    btn.innerHTML = `
-      <span class="node-index-left">
-        <span>${escapeHtml(n.name)}</span>
-        <span class="node-index-file">${!n.digest ? "소스 연결 전" : escapeHtml(n.file)}</span>
-      </span>
-      <span class="node-index-badges">
-        ${notes.length ? `<span class="note-dot" title="메모리 내 메모 ${notes.length}건">✎ ${notes.length}</span>` : ""}
-        <span class="kind-chip">${progressLabel(n) || escapeHtml(n.kind || "소스")}</span>
-      </span>
-    `;
-    btn.addEventListener("click", () => selectNodeAndEnsureFeature(n.id));
+    btn.className = "node-index-item";
+    text.className = "node-index-left";
+    text.append(n.name);
+    if (where) text.append(Object.assign(document.createElement("small"), { textContent: where }));
+    btn.append(lamp(statusOf(n), stageOf(n)), text);
+    btn.onpointerenter = btn.onfocus = () => shine(n.id);
+    btn.onpointerleave = btn.onblur = () => shine();
+    btn.onclick = () => selectNodeAndEnsureFeature(n.id);
+    return btn;
+  }));
+  if (!found.length) list.textContent = "일치하는 블록이 없습니다.";
+}
 
-
-    nList.appendChild(btn);
-  }
+/* Tabs stay on one line. The chosen one comes into view once, so a redraw does not pull the line back from where the user moved it. */
+function reveal(line, key) {
+  if (line.dataset.at === key) return;
+  const smooth = line.dataset.at !== undefined && !calm.matches;
+  line.dataset.at = key;
+  line.querySelector(".active")?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: smooth ? "smooth" : "auto" });
+}
+for (const line of [$("featureList"), $("pathFilterBar"), $("activity"), $("livePick")]) {
+  let goal = null; // quick notches add up while a smooth scroll is still on its way
+  line.addEventListener("scrollend", () => goal = null);
+  line.addEventListener("wheel", (ev) => {
+    const end = line.scrollWidth - line.clientWidth;
+    if (ev.ctrlKey || ev.deltaX || end <= 0) return;
+    ev.preventDefault();
+    goal = Math.max(0, Math.min(end, (goal ?? line.scrollLeft) + ev.deltaY * (ev.deltaMode ? 40 : 1)));
+    line.scrollTo({ left: goal, behavior: calm.matches || Math.abs(ev.deltaY) < 40 ? "auto" : "smooth" });
+  }, { passive: false });
 }
 
 function inferPathRole(path, idx, totalPaths) {
@@ -2127,23 +2358,15 @@ function inferPathRole(path, idx, totalPaths) {
   return null;
 }
 
-function pathAggregateStatus(steps) {
-  const states = steps.map((id) => statusOf(state.data.nodes[id]));
-  return ['blocked', 'working', 'review', 'proof', 'planned', 'done'].find((k) => states.includes(k)) || 'planned';
-}
-
 function buildNodeCard(id, position, stepNum, isAgain = false) {
   const node = state.data.nodes[id];
-  const st = statusOf(node);
   const card = document.createElement('button');
   card.className = 'graph-node';
   card.dataset.nodeId = id;
   card.dataset.position = position;
-  card.dataset.status = st;
   const selected = id === state.selectedNodeId && (!state.position || state.position === position);
   card.classList.toggle('selected', selected);
   card.classList.toggle('dimmed', !matchesSearch(node));
-  card.classList.toggle('working', isWorking(id));
   card.setAttribute('aria-pressed', String(selected));
   const name = document.createElement('span');
   name.className = 'node-title';
@@ -2159,24 +2382,61 @@ function buildNodeCard(id, position, stepNum, isAgain = false) {
     card.append(num);
   }
   card.append(name);
-  if (node.status || isWorking(id)) card.append(lamp(st));
   if (getNodeNotes(id).length) card.insertAdjacentHTML('beforeend', '<i title="메모 있음"></i>');
-  card.title = [isWorking(id) ? '구현 중' : progressLabel(node), node.note].filter(Boolean).join(' · ');
-  changes.decorate(card, id);
+  paintCard(card);
   card.onclick = () => selectNodeAndEnsureFeature(id, position);
   return card;
 }
 
+// Everything on a block that its state and the agents decide.
+function paintCard(card) {
+  const id = card.dataset.nodeId, node = state.data.nodes[id], st = statusOf(node), crew = crewOf(id);
+  card.dataset.status = st;
+  card.classList.toggle('working', isWorking(id));
+  card.querySelectorAll('.lamp,.crew').forEach((el) => el.remove());
+  if (node.status || isWorking(id)) card.querySelector('.node-title').after(lamp(st, stageOf(node)));
+  if (crew) card.append(crew);
+  card.title = [progressLabel(node), node.note].filter(Boolean).join(' · ');
+  changes.decorate(card, id);
+}
+
+// An agent reported something: same blocks, new states. Blocks are not replaced, that would lose a click or the focus on one.
+function repaint() {
+  renderTopbar();
+  renderLeftPane();
+  document.querySelectorAll('.graph-node').forEach(paintCard);
+  document.querySelectorAll('.flow-terminal').forEach((end) => end.paint());
+}
+
+// The faces on a block: who works on it, then who has it next.
+function crewOf(id) {
+  const on = activity.agents.filter(a => a.step === id), later = activity.agents.filter(a => a.step !== id && a.next.includes(id));
+  if (!on.length && !later.length) return null;
+  const crew = document.createElement('span');
+  crew.className = 'crew';
+  crew.append(
+    ...on.map(a => face(a, [a.name + ' ' + a.id, agentStates[a.status] || a.status].join(' · '))),
+    ...later.map(a => face({...a, status: 'next'}, a.name + ' ' + a.id + ' · 다음에 맡음'))
+  );
+  return crew;
+}
+
+// The end of a path is reached only when every step before it is done. It never takes over the state of one step.
 function buildTerminal(steps, stretchLine = false) {
   const endConn = document.createElement('span');
   endConn.className = 'end-connector' + (stretchLine ? ' route-end-line' : '');
   endConn.setAttribute('aria-hidden', 'true');
   const terminal = document.createElement('div');
-  const laneStatus = pathAggregateStatus(steps);
   terminal.className = 'flow-terminal';
-  terminal.dataset.status = laneStatus;
-  terminal.setAttribute('aria-label', '종료 · ' + lamps[laneStatus]);
-  terminal.append(lamp(laneStatus), document.createTextNode('종료'));
+  terminal.paint = () => {
+    const finished = steps.filter((id) => statusOf(state.data.nodes[id]) === 'done').length;
+    const status = finished === steps.length ? 'done' : 'planned';
+    const words = status === 'done' ? '모든 단계 완료' : `아직 끝나지 않음 · ${finished}/${steps.length} 단계 완료`;
+    terminal.dataset.status = status;
+    terminal.setAttribute('aria-label', '종료 · ' + words);
+    terminal.replaceChildren(lamp(status, words), '종료');
+  };
+  terminal.paint();
   return [endConn, terminal];
 }
 
@@ -2371,6 +2631,7 @@ function renderCanvas() {
     if(working)b.prepend(lamp('working'));
     if(feature.paths.length>1)filterBar.appendChild(b);
   });
+  reveal(filterBar, feature.id + "/" + state.activePathIndex);
 
   const visiblePaths = getVisiblePaths(feature);
   const stage=$('graphStage');
@@ -2554,6 +2815,7 @@ function renderInspector() {
         </div>
       `;
       item.querySelector("[data-jump-feat]")?.addEventListener("click", () => {
+        steer();
         state.activeFeatureId = r.featureId;
         state.activePathIndex = r.pathIdx;
         state.position=r.pathIdx+'-'+r.stepIdx;
@@ -2561,6 +2823,7 @@ function renderInspector() {
       });
       item.querySelectorAll("[data-jump-node]").forEach((btn) => {
         btn.addEventListener("click", () => {
+          steer();
           state.activeFeatureId = r.featureId;
           state.activePathIndex = r.pathIdx;
           const forward=btn===item.querySelector(".ref-nav").lastElementChild;
@@ -2694,29 +2957,42 @@ function renderNotesList(nodeId) {
   }
 }
 
+// While results show, the whole path stays visible beside them. Afterwards the user's own view returns.
+function setSearch(query) {
+  const from = $("graphStage").style.transform;
+  state.searchQuery = query;
+  if (!query.trim() !== !viewState.saved) {
+    if (viewState.saved) Object.assign(viewState, viewState.saved, { saved: null });
+    else {
+      const { zoom, panX, panY, userMoved } = viewState;
+      Object.assign(viewState, { userMoved: false, saved: { zoom, panX, panY, userMoved } });
+    }
+  }
+  renderLeftPane();
+  renderCanvas();
+  glide(from);
+}
 function resetSearch() {
-  state.searchQuery = $("searchInput").value = "";
-  $("results").hidden = true;
+  $("searchInput").value = "";
+  if (state.searchQuery) setSearch("");
 }
 function changePath(index) {
+  resetSearch();
+  steer();
   state.activePathIndex = index;
   state.selectedNodeId = state.editingNoteId = null;
   viewState.userMoved = false;
-  resetSearch();
   renderAll();
 }
 function selectNodeAndEnsureFeature(nodeId,position) {
+  const before = [state.activeFeatureId, state.activePathIndex].join();
   state.position=position;
   resetSearch();
   state.selectedNodeId = nodeId;
   state.editingNoteId = null;
-  if (!getVisiblePaths(getActiveFeature()).some(p=>p.steps.includes(nodeId))) {
-    const owner = state.data.features.find(f => f.paths.some(p=>p.steps.includes(nodeId)));
-    if (owner) {
-      state.activeFeatureId = owner.id;
-      state.activePathIndex = owner.paths.findIndex(p=>p.steps.includes(nodeId));
-    }
-  }
+  showPathOf(nodeId);
+  if ([state.activeFeatureId, state.activePathIndex].join() !== before) steer();
+  if (!position) viewState.userMoved = false; // chosen from a list: it may lie outside the user's view
   renderAll();
   $("inspectorBody").scrollTop = 0;
   $("closeDrawer").focus({preventScroll:true});
@@ -2757,11 +3033,41 @@ function renderAll() {
 }
 
 /* Event wiring */
-$("searchInput").addEventListener("input", (ev) => {
-  state.searchQuery = ev.target.value;
-  renderLeftPane();
-  renderCanvas();
+$("searchInput").addEventListener("input", (ev) => setSearch(ev.target.value));
+$("canvasSearch").addEventListener("keydown", (ev) => {
+  const rows = [...$("nodeIndexList").querySelectorAll("button")], at = rows.indexOf(document.activeElement);
+  if (ev.key === "Enter" && at < 0 && !ev.isComposing) rows[0]?.click();
+  if (ev.key !== "ArrowDown" && ev.key !== "ArrowUp") return;
+  ev.preventDefault();
+  (rows[at + (ev.key === "ArrowDown" ? 1 : -1)] || (ev.key === "ArrowUp" ? $("searchInput") : null))?.focus();
 });
+$("followBtn").onclick = () => {
+  if (follow) return steer();
+  follow = true;
+  const id = latest();
+  if (id) go(id);
+  else paintFollow();
+};
+$("followBtn").hidden = !isWorkspace;
+
+/* One tip for everything marked data-tip: at once, and always inside the window. */
+(() => {
+  const tip = $("tip");
+  const show = (el) => {
+    if (!el?.dataset.tip) return tip.classList.remove("show");
+    tip.textContent = el.dataset.tip;
+    const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = Math.round(Math.max(6, Math.min(innerWidth - w - 6, (r.left + r.right - w) / 2))) + "px";
+    tip.style.top = Math.round(r.bottom + 9 + h < innerHeight ? r.bottom + 9 : r.top - 9 - h) + "px";
+    tip.classList.add("show");
+  };
+  document.addEventListener("pointerover", (ev) => show(ev.target.closest("[data-tip]")));
+  document.documentElement.addEventListener("pointerleave", () => show());
+  document.addEventListener("focusin", (ev) => {
+    if (ev.target.matches(":focus-visible")) show(ev.target.closest("[data-tip]") || ev.target.querySelector("[data-tip]"));
+  });
+  for (const type of ["focusout", "pointerdown", "wheel"]) document.addEventListener(type, () => show(), { capture: true, passive: true });
+})();
 
 $("themeBtn").addEventListener("click", () => {
   state.theme = state.theme === "light" ? "dark" : "light";
@@ -2838,6 +3144,7 @@ function closeDrawer() {
   resetDrawerSize();
   renderAll();
   [...document.querySelectorAll(".graph-node")].find(el=>el.dataset.nodeId===id&&(!state.position||el.dataset.position===state.position))?.focus({preventScroll:true});
+  catchUp();
 }
 $("closeDrawer").onclick = closeDrawer;
 $("expandDrawer").onclick = toggleDrawerExpand;
@@ -2925,80 +3232,56 @@ $("expandDrawer").onclick = toggleDrawerExpand;
   });
 })();
 
-/* Changes popover bottom-sheet drag-to-expand (100%) and drag-to-close */
+/* The changes sheet rests at half height. Pulled up it takes the whole height, pulled down it closes. */
 (() => {
-  const panel = $("changes");
-  const handle = $("changesHandle");
-  const expandBtn = $("expandChanges");
-  if (!panel || !handle) return;
+  const panel = $("changes"), grab = panel.querySelector(".sheet-grab"), grip = $("changesHandle"), btn = $("expandChanges");
   let drag = null;
-
-  function resetChangesSize() {
-    panel.classList.remove("expanded");
+  const full = (on) => {
     panel.style.height = "";
-    expandBtn?.setAttribute("aria-pressed", "false");
-  }
-  function toggleChangesExpand() {
-    panel.style.height = "";
-    const expanded = panel.classList.toggle("expanded");
-    expandBtn?.setAttribute("aria-pressed", String(expanded));
-  }
-  expandBtn?.addEventListener("click", toggleChangesExpand);
-  panel.addEventListener("toggle", (ev) => {
-    if (ev.newState === "closed") resetChangesSize();
-  });
-
-  handle.addEventListener("pointerdown", (ev) => {
-    if (ev.button !== 0 && ev.pointerType === "mouse") return;
-    ev.preventDefault();
-    const rect = panel.getBoundingClientRect();
-    drag = {
-      id: ev.pointerId,
-      startY: ev.clientY,
-      startH: rect.height,
-      maxH: window.innerHeight,
-      lastH: rect.height
-    };
+    panel.classList.toggle("expanded", on);
+    btn.setAttribute("aria-pressed", String(on));
+    grip.setAttribute("aria-expanded", String(on));
+  };
+  const toggle = () => full(!panel.classList.contains("expanded"));
+  // Where letting go leads: 1 up, -1 down, 0 back. A flick counts by its speed (px/ms), a slow pull by its length.
+  const leads = (moved, speed) => Math.abs(speed) > 0.5 && Math.abs(moved) > 8 ? Math.sign(speed) : Math.abs(moved) > 36 ? Math.sign(moved) : 0;
+  btn.onclick = toggle;
+  panel.addEventListener("beforetoggle", (ev) => { if (ev.newState === "open") full(false); });
+  panel.addEventListener("toggle", (ev) => { if (ev.newState === "closed") catchUp(); });
+  grab.addEventListener("pointerdown", (ev) => {
+    if (ev.button || drag || ev.target.closest("button")) return;
+    grab.setPointerCapture(ev.pointerId);
+    drag = { id: ev.pointerId, from: ev.clientY, height: panel.offsetHeight, last: ev.clientY, at: ev.timeStamp, speed: 0 };
     panel.classList.add("dragging");
-    panel.classList.remove("expanded");
-    handle.setPointerCapture?.(ev.pointerId);
   });
-  handle.addEventListener("pointermove", (ev) => {
-    if (!drag || ev.pointerId !== drag.id) return;
-    const nextH = Math.max(80, Math.min(drag.maxH, drag.startH + (drag.startY - ev.clientY)));
-    drag.lastH = nextH;
-    panel.style.height = Math.round(nextH) + "px";
+  grab.addEventListener("pointermove", (ev) => {
+    if (ev.pointerId !== drag?.id) return;
+    const moved = drag.from - ev.clientY, time = ev.timeStamp - drag.at;
+    if (time > 0) drag.speed = 0.4 * drag.speed + 0.6 * (drag.last - ev.clientY) / time;
+    Object.assign(drag, { last: ev.clientY, at: ev.timeStamp });
+    panel.style.height = Math.max(0, Math.min(innerHeight, drag.height + moved)) + "px";
+    panel.dataset.pull = { 1: "up", "-1": "down" }[leads(moved, 0)] || "";
   });
-  function finishChangesDrag(ev) {
-    if (!drag || (ev && ev.pointerId !== drag.id)) return;
-    const d = drag;
+  const release = (ev) => {
+    if (ev.pointerId !== drag?.id) return;
+    const { from, speed, at } = drag;
+    const way = ev.type === "pointerup" ? leads(from - ev.clientY, ev.timeStamp - at > 80 ? 0 : speed) : 0;
     drag = null;
     panel.classList.remove("dragging");
-    if (d.lastH < 150) {
-      panel.hidePopover();
-    } else if (d.lastH >= window.innerHeight - 24) {
-      panel.style.height = "";
-      panel.classList.add("expanded");
-      expandBtn?.setAttribute("aria-pressed", "true");
-    }
-  }
-  handle.addEventListener("pointerup", finishChangesDrag);
-  handle.addEventListener("pointercancel", finishChangesDrag);
-  handle.addEventListener("dblclick", toggleChangesExpand);
-  handle.addEventListener("keydown", (ev) => {
-    if (ev.key === "Enter" || ev.key === " ") {
-      ev.preventDefault();
-      toggleChangesExpand();
-      return;
-    }
-    if (ev.key === "ArrowUp" || ev.key === "ArrowDown") {
-      ev.preventDefault();
-      const rect = panel.getBoundingClientRect();
-      const nextH = Math.min(window.innerHeight, rect.height + (ev.key === "ArrowUp" ? 48 : -48));
-      if (nextH < 150) panel.hidePopover();
-      else panel.style.height = Math.round(nextH) + "px";
-    }
+    delete panel.dataset.pull;
+    if (way < 0) panel.hidePopover();
+    else full(way > 0 || panel.classList.contains("expanded"));
+  };
+  grab.addEventListener("pointerup", release);
+  grab.addEventListener("pointercancel", release);
+  grab.addEventListener("dblclick", (ev) => { if (!ev.target.closest("button")) toggle(); });
+  grip.addEventListener("keydown", (ev) => {
+    const act = { ArrowUp: () => full(true), ArrowDown: () => panel.hidePopover(), Enter: toggle, " ": toggle }[ev.key];
+    if (!act) return;
+    ev.preventDefault();
+    act();
   });
+  $("objective").addEventListener("toggle", (ev) => { if (ev.newState === "closed") catchUp(); });
 })();
 
 /* Canvas menu controls, ResizeObserver auto-fit, drag-to-pan, Ctrl+Wheel zoom */
@@ -3013,6 +3296,8 @@ if (typeof ResizeObserver !== "undefined") {
       fitCanvas(true);
     }
   }).observe($("canvasWrap"));
+  // The open detail covers the right side; the search moves beside it.
+  new ResizeObserver(() => $("canvasBar").style.setProperty("--drawer", $("drawer").offsetWidth + "px")).observe($("drawer"));
 }
 
 (() => {
@@ -3022,7 +3307,7 @@ if (typeof ResizeObserver !== "undefined") {
   let moved = false;
 
   wrap.addEventListener("pointerdown", (ev) => {
-    if (ev.button !== 0 || ev.target.closest("button,a,input,textarea,select,.graph-node,.canvas-menu")) return;
+    if (ev.button !== 0 || ev.target.closest("button,a,input,textarea,select,.graph-node,#canvasBar")) return;
     pan = {
       id: ev.pointerId,
       startX: ev.clientX,
@@ -3039,9 +3324,10 @@ if (typeof ResizeObserver !== "undefined") {
     if (!pan || ev.pointerId !== pan.id) return;
     const dx = ev.clientX - pan.startX;
     const dy = ev.clientY - pan.startY;
-    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+    if (!moved && (Math.abs(dx) > 3 || Math.abs(dy) > 3)) {
       moved = true;
       viewState.userMoved = true;
+      steer();
     }
     viewState.panX = pan.panX + dx;
     viewState.panY = pan.panY + dy;
@@ -3068,25 +3354,26 @@ if (typeof ResizeObserver !== "undefined") {
 
 document.addEventListener("click", e=>{
   if($("canvasWrap")?.dataset.justPanned) return;
-  if(state.selectedNodeId && !e.target.closest("#drawer,.graph-node,.node-index-item,#objective,#changes,#goalToggle,.top-actions,.feature-card,.filter-chip,.canvas-menu")) closeDrawer();
+  if(state.selectedNodeId && !e.target.closest("#drawer,.graph-node,.node-index-item,#objective,#changes,#goalToggle,.top-actions,.feature-card,.filter-chip,#canvasBar")) closeDrawer();
 }, true);
 document.addEventListener("click", e=>{
   if (!e.target.closest("#tools")) $("tools").open = false;
-  if (!e.target.closest(".top-actions") && state.searchQuery) {
-    resetSearch();
-    renderCanvas();
-  }
+  if (state.searchQuery && !e.target.closest("#canvasBar") && !$("canvasWrap").dataset.justPanned) endSearch();
 });
+function endSearch() {
+  resetSearch();
+  catchUp();
+}
 document.addEventListener("keydown", ev=>{
   if(ev.key==="Escape") {
     if (document.querySelector(':popover-open'))return;
     if ($("tools").open) $("tools").open=false;
-    else if (state.searchQuery) {resetSearch(); renderCanvas();}
+    else if (state.searchQuery || ev.target === $("searchInput")) {document.activeElement.blur(); endSearch();}
     else if (state.selectedNodeId) closeDrawer();
     else document.activeElement.blur();
     return;
   }
-  if (ev.target.closest("#objective,#changes") || ev.target.matches("input,textarea,select") || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if (ev.target.closest("#objective,#changes,#canvasSearch") || ev.target.matches("input,textarea,select") || ev.ctrlKey || ev.metaKey || ev.altKey) return;
   if (ev.key==="/") {ev.preventDefault();$("searchInput").focus();}
   if (/^Arrow/.test(ev.key)) {
     const nodes = [...document.querySelectorAll(".graph-node")];
@@ -3135,9 +3422,10 @@ if (location.hash === '#workspace') {
     if(e.data?.activity){
       activity=e.data.activity;
       if(!e.data.pipeline && !document.querySelector('.app').hidden){
-        renderTopbar();renderLeftPane();renderCanvas();
+        repaint();
         const node=state.data.nodes[state.selectedNodeId];
         if(node)$("drawer").querySelector(".pill.observed").textContent=progressLabel(node)||"소스 관측";
+        chase();
       }
     }
     if(e.data?.theme)document.documentElement.dataset.theme=e.data.theme;
@@ -3159,6 +3447,7 @@ if (location.hash === '#workspace') {
       renderLeftPane();
       renderCanvas();
     }else renderAll();
+    chase();
   });
   parent.postMessage('pipeline-ready','*');
 } else if(location.hash==='#open'){

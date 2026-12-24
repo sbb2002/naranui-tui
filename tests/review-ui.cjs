@@ -78,11 +78,38 @@ const {chromium}=require('playwright-core')
     await size(850,540)
     await el('#changeToggle').click()
     await el('#changes:popover-open').waitFor()
-    const chBox=await el('#changes').boundingBox()
+    // The sheet snaps: a short pull up fills the height, a short pull down closes it, less than that changes nothing.
+    const sheet=async()=>{
+      await el('#changes').evaluate(e=>Promise.all(e.getAnimations().map(a=>a.finished.catch(()=>{}))))
+      return el('#changes').boundingBox()
+    }
+    const pull=async way=>{
+      const b=await el('#changesHandle').boundingBox(),x=b.x+b.width/2,y=b.y+b.height/2
+      await page.mouse.move(x,y)
+      await page.mouse.down()
+      await page.mouse.move(x,y+way,{steps:6})
+      const cue=await el('#changes').getAttribute('data-pull')
+      await page.waitForTimeout(120) // held still: the length counts, not the speed
+      await page.mouse.up()
+      return cue
+    }
+    const half=await sheet(),reopen=async()=>{await el('#changes').waitFor({state:'hidden'});await el('#changeToggle').click();assert.deepEqual(await sheet(),half)}
+    assert.equal(await pull(-20),'')
+    assert.deepEqual(await sheet(),half)
+    assert.equal(await pull(-60),'up')
+    const full=await sheet()
+    assert.ok(full.height===540&&half.height<400,JSON.stringify({half,full}))
+    assert.equal(await pull(60),'down')
+    await reopen()
+    // The same with the keyboard and the button
+    await el('#changesHandle').press('ArrowUp')
+    assert.deepEqual(await sheet(),full)
+    await el('#changesHandle').press('ArrowDown')
+    await reopen()
     await el('#expandChanges').click()
-    const chExp=await el('#changes').boundingBox()
-    assert.ok(chExp.height>chBox.height+40,JSON.stringify({chBox,chExp}))
+    assert.deepEqual(await sheet(),full)
     await el('#expandChanges').click()
+    assert.deepEqual(await sheet(),half)
     for(const k of ['removed','added','changed'])assert.equal(await el('#changeList [data-change='+k+']').count(),1)
     await shot('reviewChanges')
     await el('#saveBaseline').click()

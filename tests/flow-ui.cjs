@@ -57,6 +57,10 @@ const data={
     }
     const paths=data.features[0].paths
     await inspect(true,[paths[0]])
+    // The end is done only after every step, and never shows the state of a single one.
+    const end=page.locator('.flow-terminal')
+    assert.equal(await end.getAttribute('data-status'),'planned','a step is still in work')
+    assert.equal(await end.locator('.lamp').getAttribute('data-status'),'planned')
     const box=await card.first().boundingBox()
     await page.click('#goalToggle')
     assert.deepEqual(await card.first().boundingBox(),box)
@@ -79,6 +83,7 @@ const data={
     const portTerms=await page.locator('.flow-terminal').evaluateAll(els=>els.map(e=>({text:e.textContent.trim(),...e.getBoundingClientRect().toJSON()})))
     assert.equal(portTerms[0].text,'종료')
     assert.equal(portTerms[1].text,'종료')
+    assert.deepEqual(await page.locator('.flow-terminal').evaluateAll(els=>els.map(e=>e.dataset.status)),['planned','done','planned'])
     assert.ok(Math.abs(portTerms[0].bottom-portTerms[1].bottom)<=2&&Math.abs(portTerms[0].height-portTerms[1].height)<=2,JSON.stringify(portTerms))
     await page.setViewportSize({width:1100,height:485})
     await inspect(false,paths)

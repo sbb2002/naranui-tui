@@ -47,7 +47,28 @@ let agent
   assert.equal((await cli(['step','a'])).step.id,'a')
   assert.equal(q.step,undefined)
   await assert.rejects(cli(['step','unknown']))
+  // Several blocks: the first is in work, the rest is assigned and stays so while the agent moves on.
+  const steps=async(...ids)=>{const {step}=await cli(['step',...ids]);return [step.id,...step.next].join()}
+  for(const id of ['b','c'])pipeline.nodes[id]={...pipeline.nodes.a,id,name:id}
+  write()
+  assert.equal(await steps('a','b','c','b'),'a,b,c')
+  assert.equal(await steps('b'),'b,c')
+  await assert.rejects(cli(['step','a','unknown']))
+  await assert.rejects(cli(['step','--clear','a']))
+  assert.deepEqual([p.step.id,...p.step.next],['b','c'],'a refused report changes nothing')
+  assert.equal(await steps('c'),'c')
   assert.equal((await cli(['step','--clear'])).step,null)
+  assert.equal(await steps('a'),'a','cleared assignments do not return')
+  // Waiting for the user keeps the block. Finishing leaves it, unless more is assigned.
+  const after=async state=>(await cli(['status',state])).step?.id
+  assert.equal(await after('needs'),'a')
+  assert.equal(await after('error'),'a')
+  assert.equal(await after('done'),undefined)
+  await steps('a','b')
+  assert.equal(await after('done'),'a')
+  await cli(['step','--clear'])
+  await cli(['status','auto'])
+  for(const id of ['b','c'])delete pipeline.nodes[id]
   for(const status of ['in_progress','review','done','blocked','verified']){
     pipeline.nodes.a.status=status
     write()

@@ -1,4 +1,4 @@
-// The whole way of a memo: written in the 설계도, kept in the project, read and answered with nara in a terminal.
+// The whole way of a memo: written in the 설계도, kept in the project, read and answered with nara in a terminal. And of a step report.
 const {_electron}=require('playwright-core')
 const quit=require('./quit.cjs')
 const assert=require('node:assert/strict')
@@ -42,9 +42,26 @@ try{
   assert.equal(await gui.locator('#newNoteBody').inputValue(),'쓰는 중')
   assert.equal(fs.readFileSync(file,'utf8'),'{broken')
 
+  // nara step reaches the map. It outlasts a question to the user and the end of a command while more is assigned.
+  await click(gui.locator('#closeDrawer'))
+  await p.evaluate(()=>sessions.get(1).term.focus())
+  const working=gui.locator('.graph-node.working')
+  await p.keyboard.type("nara step b a; 'on'+'ward'; Start-Sleep 60");await p.keyboard.press('Enter')
+  await working.waitFor()
+  assert.equal(await working.getAttribute('data-node-id'),'b')
+  assert.equal(await gui.locator('[data-node-id=a] .crew [data-agent=next]').count(),1)
+  await p.evaluate(()=>status(1,'needs'))
+  await gui.locator('[data-node-id=b] .crew [data-agent=needs]').waitFor()
+  assert.equal(await working.count(),0)
+  await p.waitForFunction(()=>{const b=sessions.get(1).term.buffer.active;return Array.from({length:b.length},(_,i)=>b.getLine(i).translateToString(true)).includes('onward')})
+  await p.keyboard.press('Control+c')
+  await gui.locator('[data-node-id=b] .crew :is([data-agent=done],[data-agent=idle])').waitFor()
+  await p.keyboard.type('nara step a');await p.keyboard.press('Enter')
+  await gui.locator('#activity').waitFor({state:'hidden'})
+
   await click(gui.locator('#historyBtn'))
   await p.locator('#mailbox[open]').waitFor()
   assert.deepEqual(errors,[])
-  console.log('PASS memo, agent answer, draft, broken file, history')
+  console.log('PASS memo, agent answer, draft, broken file, step report, history')
 }finally{await quit(app);fs.rmSync(root,{recursive:true,force:true,maxRetries:8,retryDelay:200})}
 })()
