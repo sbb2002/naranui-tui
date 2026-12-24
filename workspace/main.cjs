@@ -4,40 +4,44 @@ if(process.platform==='win32')app.setAppUserModelId(process.execPath)
 const pty=require('@lydell/node-pty')
 const base=resolve(__dirname,'..')
 let root=app.getPath('home'),chosen=false
-const {design,usable}=require('./project.cjs')
+const {design,usable,branch}=require('./project.cjs')
 const projects=require('./setup.cjs')
 let selection=null,activeTab
-// Only a directory picked in this window can be initialized. The renderer never supplies a write path.
+// An existing folder is only changed after the user picked it in a dialog. For a new one the renderer names the place, and nothing that exists is touched.
 ipcMain.handle('setup',async(e,action,options)=>{
   if(!win||e.senderFrame!==win.webContents.mainFrame)return
   try{
-    if(['open','create','convert'].includes(action)){
-      const title={open:'프로젝트 열기',create:'새 프로젝트를 만들 상위 폴더',convert:'나란히로 전환할 폴더'}[action]
-      const {filePaths}=await dialog.showOpenDialog(win,{title,properties:['openDirectory']})
+    if(action==='create')return {root:usable(prefs.place)?prefs.place:app.getPath('documents')}
+    const title={open:'프로젝트 열기',place:'새 프로젝트를 만들 위치',convert:'나란히로 전환할 폴더'}[action]
+    if(title){
+      const {filePaths}=await dialog.showOpenDialog(win,{title,...usable(options)&&{defaultPath:options},properties:['openDirectory']})
       if(!filePaths.length)return {cancelled:true}
       selection=null
-      const dir=projects.local(filePaths[0])
+      const dir=projects.local(filePaths[0],action==='place')
       const info=action==='convert'?projects.inspect(dir):{root:dir}
-      selection={action,dir}
+      if(action!=='place')selection={action,dir}
       return info
     }
-    if(action!=='finish'||!selection)throw Error('폴더를 다시 선택하세요.')
-    const {action:kind,dir}=selection
-    const result=kind==='open'?{root:dir}:projects.setup(dir,{...options,create:kind==='create'})
-    selection=null
-    if(options?.newWindow){
-      require('node:child_process').spawn(process.execPath,[base,'--project='+result.root],{
-        cwd:base,detached:true,stdio:'ignore',windowsHide:true
-      }).unref()
-    }else root=result.root
+    let result
+    if(action==='make')result=projects.setup(options.place,{...options,create:true})
+    else{
+      if(action!=='finish'||!selection)throw Error('폴더를 다시 선택하세요.')
+      const {action:kind,dir}=selection
+      result=kind==='open'?{root:dir}:projects.setup(dir,{...options,create:false})
+      selection=null
+    }
+    root=result.root
+    prefs.place=dirname(root)
+    savePrefs()
     return result
   }catch(error){return {error:error.message}}
 })
 ipcMain.handle('project',async(e,choose)=>{
   if(!win||e.senderFrame!==win.webContents.mainFrame)return
   await ready
-  return {root,cwds,terminals:restored,last,coreError,activeTab,landing:!chosen&&!restored.length}
+  return {root,dirs,cwds,terminals:restored,last,coreError,activeTab,landing:!chosen&&!restored.length}
 })
+ipcMain.handle('branch',(e,dir)=>win&&e.senderFrame===win.webContents.mainFrame?branch(dir):'')
 const changes=require('./review.cjs')
 const reviewFolder=()=>join(app.getPath('userData'),'design-baselines')
 ipcMain.handle('review',async(e,action,dir,id,payload)=>{
@@ -59,10 +63,10 @@ ipcMain.handle('review',async(e,action,dir,id,payload)=>{
     throw Error('알 수 없는 작업')
   }catch(e){return {error:e.message}}
 })
-// The 설계도 of the project around a folder. With pick, the user chooses the folder.
-ipcMain.handle('plan',async(e,dir,pick)=>{
+// The 설계도 of the project around a folder, looking no further up than within. With pick, the user chooses the folder.
+ipcMain.handle('plan',async(e,dir,pick,within)=>{
   if(!win||e.senderFrame!==win.webContents.mainFrame)return
-  if(!pick)return changes.review(reviewFolder(),design(dir,root))
+  if(!pick)return changes.review(reviewFolder(),design(dir,within))
   const {filePaths}=await dialog.showOpenDialog(win,{title:'설계도를 볼 프로젝트 폴더',defaultPath:usable(dir)?dirname(dir):root,properties:['openDirectory']})
   if(filePaths.length)return {data:await changes.review(reviewFolder(),design(filePaths[0])),dir:filePaths[0],name:basename(filePaths[0])}
 })
@@ -111,7 +115,8 @@ for(let n=0;;n++){
 const workflow=require('./bridge/mode.cjs')
 const overlay=theme=>theme==='light'?{color:'#eaf0f7',symbolColor:'#24344b',height:46}:{color:'#1e222d',symbolColor:'#edf1f7',height:46}
 const prefs={theme:'dark',a2a:true,view:'bubble'}
-let win,broker,settings,core,coreError='',restored=[],mail,keep=false,last=0,cwds={}
+const savePrefs=()=>{if(!testing)try{fs.writeFileSync(settings,JSON.stringify(prefs))}catch(error){console.error(error)}}
+let win,broker,settings,core,coreError='',restored=[],mail,keep=false,last=0,cwds={},dirs={}
 const powershell=()=>join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe')
 // Every prompt reports its folder (OSC 9;9), so the 설계도 can follow cd.
 const HOOK='function global:/nara {nara.cmd @args};$global:nara_prompt=$function:prompt;function global:prompt{"$([char]27)]9;9;$($PWD.ProviderPath)$([char]7)"+(& $global:nara_prompt)}'
@@ -147,7 +152,7 @@ async function startCore(){
     const sign=text=>crypto.createHmac('sha256',secret).update(text).digest('hex')
     await next.connect()
     // Terminals outlive the window, so the pipe and keys they hold must be the same next time.
-    // Each window of a project owns one slot; the pipe is the lock. Slots with terminals left come first.
+    // Each window owns one slot under the project it started with; the pipe is the lock. Slots with terminals left come first.
     // Without a chosen folder, kept terminals of any project come back first: nothing else would show that they still run.
     const live=await next.list(chosen?labels:{app:labels.app})
     const scopes=new Set([...live.map(t=>t.labels.project+'/'+t.labels.slot),...[...Array(12).keys()].map(n=>labels.project+'/'+n)])
@@ -157,7 +162,9 @@ async function startCore(){
       const server=await listen(pipe)
       if(!server)continue
       next.labels={...labels,project:owner,slot}
-      restored=live.filter(t=>t.labels.project===owner&&t.labels.slot===slot).map(t=>Number(t.labels.n)).filter(n=>Number.isSafeInteger(n)&&n>0).sort((a,b)=>a-b)
+      const mine=live.filter(t=>t.labels.project===owner&&t.labels.slot===slot)
+      restored=mine.map(t=>Number(t.labels.n)).filter(n=>Number.isSafeInteger(n)&&n>0).sort((a,b)=>a-b)
+      dirs=Object.fromEntries(mine.map(t=>[t.labels.n,t.labels.dir]))
       core=next
       mail=join(home,`history-${owner}-${slot}.json`)
       core.temporary=testing&&!kept
@@ -218,7 +225,7 @@ ipcMain.handle('messages',async(e,op,a,b)=>{
     if(process.platform==='win32')win.setTitleBarOverlay(overlay(a))
   }
   if(op==='view'&&['bubble','stream'].includes(a))prefs.view=a
-  if(op&&!testing)fs.writeFileSync(settings,JSON.stringify(prefs))
+  if(op)savePrefs()
   return {...broker.snapshot(),theme:prefs.theme,view:prefs.view}
 })
 function send(...args){
@@ -232,12 +239,13 @@ ipcMain.on('shell',(e,op,id,a,b)=>{
       const own={...broker.register(id),...PROMPTS,TERM:'xterm-256color'}
       const pathKey=Object.keys(process.env).find(k=>k.toLowerCase()==='path')||'Path'
       own[pathKey]=join(__dirname,'bridge')+';'+process.env[pathKey]
-      const args=['-NoLogo','-NoProfile'],cwd=usable(a)?a:root
+      const dir=usable(b)?b:root // the project this terminal was opened in
+      const args=['-NoLogo','-NoProfile'],cwd=usable(a)?a:dir
       const opening=broker.peers.get('n'+id)
-      opening.boundary=root
+      opening.boundary=dir
       opening.cwd=cwd
-      workflow.applyDefaults(opening,projects.defaults(cwd,root))
-      const proc=core?core.open(id,{argv:[powershell(),...args,'-NoExit','-Command',CLEAN+';'+HOOK],cwd,env:own}):
+      workflow.applyDefaults(opening,projects.defaults(cwd,dir))
+      const proc=core?core.open(id,{argv:[powershell(),...args,'-NoExit','-Command',CLEAN+';'+HOOK],cwd,env:own,dir}):
         pty.spawn(powershell(),[...args,'-NoExit','-Command',HOOK],{cwd,cols:80,rows:24,env:{...process.env,...own}})
       shells.set(id,proc)
       broker.peers.get('n'+id).shell=proc
@@ -272,7 +280,7 @@ ipcMain.on('shell',(e,op,id,a,b)=>{
     if(op==='cwd'){peer.cwd=a;peer.step=null}
     if(op==='defaults')peer.modePinned=peer.levelPinned=false
     if(op==='defaults'||!peer.agent){
-      workflow.applyDefaults(peer,projects.defaults(peer.cwd,root))
+      workflow.applyDefaults(peer,projects.defaults(peer.cwd,peer.boundary))
       broker.notify(peer)
       if(op==='defaults')broker.flush(peer)
     }
@@ -303,6 +311,7 @@ app.whenReady().then(()=>{
       if(saved.theme==='light')prefs.theme='light'
       prefs.a2a=saved.a2a!==false
       if(saved.view==='stream')prefs.view='stream'
+      prefs.place=saved.place
     }catch{}
   }
   // The window opens while the core starts; the first terminal waits for it.
@@ -335,7 +344,7 @@ app.whenReady().then(()=>{
     const choice=!working&&!agents&&!(core&&shells.size)?1:await ask({
       buttons:core?['취소','모두 종료','유지하고 닫기']:['취소','종료'],
       message:working?`작업 중인 터미널 ${working}개가 있습니다.`:agents?`에이전트가 열린 터미널 ${agents}개가 있습니다.`:`터미널 ${shells.size}개를 다음 실행에 이어서 사용할까요?`,
-      detail:core?'이 창의 모든 탭에 적용됩니다.\n모두 종료 · 실행 중인 작업과 에이전트 대화가 끝납니다.\n유지하고 닫기 · 계속 실행되고, 앱을 다시 열 때 전송 기록과 함께 이어집니다.':'창을 닫으면 실행 중인 작업이 모두 끝납니다.'})
+      detail:core?'이 창의 모든 프로젝트에 적용됩니다.\n모두 종료 · 실행 중인 작업과 에이전트 대화가 끝납니다.\n유지하고 닫기 · 계속 실행되고, 앱을 다시 열 때 전송 기록과 함께 이어집니다.':'창을 닫으면 실행 중인 작업이 모두 끝납니다.'})
     if(!choice)return
     keep=choice===2
     if(choice===1||core?.temporary)for(const shell of shells.values())end(shell)

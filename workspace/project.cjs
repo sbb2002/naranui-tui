@@ -34,4 +34,17 @@ function design(dir,boundary){
   const root=projectRoot(dir,boundary)
   return root?project(root):null
 }
-module.exports={design,usable,projectRoot}
+// The checked-out branch, read from .git itself: a prompt comes after every command, too often to start git each time.
+// shortcut: only for a folder that holds .git, walk up when projects inside a repository need it.
+function branch(dir){
+  if(!usable(dir))return ''
+  try{
+    let git=path.join(dir,'.git')
+    if(fs.statSync(git).isFile())git=path.resolve(dir,fs.readFileSync(git,'utf8').replace(/^gitdir:/,'').trim()) // a worktree
+    if(!usable(git))return ''
+    const head=fs.readFileSync(path.join(git,'HEAD'),'utf8').trim(),name=head.replace(/^ref: refs\/heads\//,'')
+    if(name==='.invalid')return '' // a reftable repository keeps its branch elsewhere
+    return name===head?head.slice(0,7):name
+  }catch{return ''}
+}
+module.exports={design,usable,projectRoot,branch}

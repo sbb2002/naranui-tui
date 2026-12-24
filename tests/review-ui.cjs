@@ -23,7 +23,7 @@ const {chromium}=require('playwright-core')
       prev.features[0].paths.pop()
       const data={root:'fixture',name:'산책',pipeline,check:{base:{at:Date.now(),data:prev},issues:{a1:{warning:'코드 변경'}}}}
       window.host={project:async()=>({root:data.root,last:0}),plan:async()=>data,
-        output(){},cycle(){},toggle(){},reveal(){},peer(){},shell(){},
+        output(){},cycle(){},toggle(){},reveal(){},peer(){},shell(){},branch:async()=>'',
         messages:async()=>({theme:'dark',history:[],peers:[]}),
         review:async(action,dir,id,payload)=>{
           if(action==='prepare')return {context:nodes[id],revision:'abc',targets:[{id:'n1',name:'Claude',level:'L4',agent:2}]}

@@ -24,13 +24,34 @@ section .modeRow button{text-align:center;padding:8px 14px}
 #paneMenu .danger{color:#ff8d8d}
 #paneMenu .danger:hover{background:#4a2930;color:#ffb0b0}
 #paneMenu button:disabled{opacity:.4}
-main{position:relative;height:calc(100vh - 46px)}
+main{position:relative;height:calc(100vh - 46px);margin-left:200px}
+#side{position:absolute;inset:46px auto 0 0;width:200px;display:flex;flex-direction:column;background:#0e1119;border-right:1px solid #303747}
+#side>div:first-child{display:flex;flex:none;align-items:center;justify-content:space-between;height:34px;padding:0 8px 0 14px;font-size:12px;color:#a2abbf}
+#project{width:25px;height:25px;padding:0;border-radius:50%;background:#191e29;font-size:18px}
+#project:hover{background:#343e51}
+#project:disabled{opacity:.4;cursor:default}
+#spaces{overflow:auto;padding:2px 6px 8px;scrollbar-width:thin}
+.project{position:relative;--dot:#99a6ba}
+.project .select{display:grid;grid-template-columns:8px minmax(0,1fr) auto;align-items:center;gap:3px 8px;width:100%;margin-bottom:2px;padding:8px;border-radius:9px;text-align:left}
+.project .select:before{content:'';width:8px;height:8px;border-radius:50%;background:var(--dot)}
+.project .select:hover{background:#191f2b}
+.project .select[aria-current=true]{background:#263044;color:#fff}
+.project .name{grid-column:2/-1;padding-right:20px;font-weight:600}
+.project .branch{grid-column:2}
+.project :is(.name,.branch){overflow:hidden;text-overflow:ellipsis}
+.project :is(.branch,.status){font-size:11px;opacity:.8}
+.project .status{grid-column:3}
+.project:is([data-status=needs],[data-status=error]) .status{padding:1px 7px;border-radius:9px;background:var(--dot);color:#221a00;font-weight:600;opacity:1}
+.project .end{position:absolute;right:6px;top:6px;width:21px;height:21px;padding:0;border-radius:50%;font-size:16px;line-height:18px}
+.project .end:hover{background:#505868}
+body.landing main{margin-left:0}
+body.landing #side{display:none}
 .panel,.strip,.handle,#feedback{position:absolute}
 .panel{background:#13161e;padding:6px 0 2px 9px;overflow:hidden}
 iframe.panel{padding:0;border:0;background:white}
 .strip{height:34px;overflow:auto hidden;scrollbar-width:thin;gap:0;background:#191d27}
 .strip button{height:100%;border-radius:0;cursor:grab;padding:0 12px;font-size:12px}
-header>button,summary{display:grid;place-items:center;padding:7px}
+summary{display:grid;place-items:center;padding:7px}
 header svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;fill:none}
 #folder{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#aab4c8}
 .strip{align-items:end;gap:3px;padding:0 7px;scrollbar-width:none;background:#0e1119}
@@ -58,13 +79,15 @@ header svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.65;stroke-l
 .tab .addr{flex:none;font-size:10px;color:#9aa6ba}
 .tab .status{font-size:10px;color:var(--dot)}
 .tab .status:before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:4px;vertical-align:1px}
-.tab[data-status=idle]{--dot:#66aaff}
-.tab[data-status=running],.tab[data-status=done]{--dot:#54df89}
-.tab[data-status=running] .status:before{background:transparent;box-shadow:inset 0 0 0 1.5px currentColor;animation:blink 1.35s ease-in-out infinite}
+[data-status=idle]{--dot:#66aaff}
+[data-status=running],[data-status=done]{--dot:#54df89}
+:is(.tab[data-status=running] .status,.project[data-status=running] .select):before{background:transparent;box-shadow:inset 0 0 0 1.5px var(--dot);animation:blink 1.35s ease-in-out infinite}
 @keyframes blink{0%,100%{opacity:1}50%{opacity:.22}}
-@media(prefers-reduced-motion:reduce){.tab[data-status=running] .status:before{animation:none}}
-.tab[data-status=needs]{--dot:#ffdf55;background:#393320}
-.tab[data-status=error]{--dot:#ff6969;background:#39252c}
+@media(prefers-reduced-motion:reduce){:is(.tab[data-status=running] .status,.project[data-status=running] .select):before{animation:none}}
+[data-status=needs]{--dot:#ffdf55}
+[data-status=error]{--dot:#ff6969}
+.tab[data-status=needs]{background:#393320}
+.tab[data-status=error]{background:#39252c}
 .tab[data-status=ended] .status{display:none}
 .tab[data-status=ended] .name{opacity:.58}
 .tab[data-unread] .name:after{content:attr(data-count);background:#3765b0;color:white;margin-left:5px;padding:1px 5px;border-radius:12px;font-size:10px}
@@ -95,6 +118,11 @@ body[data-theme=light] :is(header,.strip){background:#eaf0f7}
 body[data-theme=light] :is(.panel,section,#paneMenu,select,#confirmClose,#empty){background:#fff;color:#23334a;border-color:#cbd5e1}
 body[data-theme=light] :is(header,.strip,section,#paneMenu,#confirmClose) :is(button,summary,#folder,small,.modeRow,b,i,.name,.status){color:#344b66}
 body[data-theme=light] :is(header,.strip,#paneMenu) :is(button:hover,summary:hover,.tab.active,button[aria-pressed=true],details[open] summary){background:#cce9e6;color:#12554b}
+body[data-theme=light] #side{background:#eaf0f7;border-color:#cbd5e1}
+body[data-theme=light] #side :is(#sideTitle,button){color:#344b66}
+body[data-theme=light] #side button:hover{background:#d8e4f0}
+body[data-theme=light] #side .select[aria-current=true]{background:#cce9e6;color:#12554b}
+body[data-theme=light] #project{background:#d8e4f0}
 body[data-theme=light] .handle{background:#a5b7ce}
 body[data-theme=light] .handle:hover{background:#138675}
 
@@ -123,10 +151,15 @@ body[data-theme=light] #viewer{background:white;color:#24344b}
 #launcher input{accent-color:#38ac8d}
 #launcher select{padding:7px}
 #launcher fieldset{display:flex;gap:14px;padding:12px}
+#launcher .location{align-items:end}
+#launcher .location label{flex:1}
+#launcher #browse{border:1px solid #495571;border-radius:9px;padding:9px 12px}
+#projectPlace:read-only{opacity:.7}
 #projectPath{overflow-wrap:anywhere;user-select:text}
+#projectPath:empty{display:none}
 #launcher #finishProject{background:#7de4ca;color:#102e28;font-weight:700;padding:10px 16px}
 #projectError:not(:empty){display:block;margin-top:12px;color:#ffac91;overflow-wrap:anywhere}
-body[data-theme=light] #launcher,body[data-theme=light] #launcher :is(#choices button,fieldset,input,select){background:#fff;color:#223650;border-color:#cedbe9}
+body[data-theme=light] #launcher,body[data-theme=light] #launcher :is(#choices button,#browse,fieldset,input,select){background:#fff;color:#223650;border-color:#cedbe9}
 body[data-theme=light] #launcher :is(b,button,#projectPath,#projectHelp,#choices span){color:#234968}
 body[data-theme=light] #launcher #choices button:hover{background:#e7f7f3}
 body[data-theme=light] #launcher #projectError{color:#a02a19}

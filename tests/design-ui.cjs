@@ -20,7 +20,7 @@ assert.ok(data.pipeline,data.error)
     page.on('pageerror',e=>{errors.push(e.message);console.error(e)})
     await page.addInitScript(data=>{
       window.testData=data
-      window.host={
+      window.host={branch:async()=>'',
         project:async()=>({root:data.root,last:0}),plan:async()=>data,
         output(){},cycle(){},toggle(){},reveal(){},peer(fn){window.receive=fn},
         messages:async()=>({theme:'dark',history:[],peers:[]}),

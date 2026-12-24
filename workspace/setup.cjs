@@ -8,10 +8,11 @@ const template=name=>fs.readFileSync(path.join(__dirname,'templates',name+'.md')
 const json=data=>JSON.stringify(data,null,2)+'\n'
 const stat=file=>fs.lstatSync(file,{throwIfNoEntry:false})
 const configPath=root=>path.join(root,'.dev','project.json')
-function local(folder){
-  if(!usable(folder)||stat(folder)?.isSymbolicLink())throw Error('로컬 폴더를 선택하세요.')
+// parent: a new project goes below it, so a whole drive is fine too.
+function local(folder,parent){
+  if(!usable(folder)||stat(folder)?.isSymbolicLink())throw Error('이 PC에 실제로 있는 폴더를 지정하세요.')
   const dir=fs.realpathSync.native(folder)
-  if(!usable(dir)||dir===path.parse(dir).root)throw Error('드라이브 아래의 프로젝트 폴더를 선택하세요.')
+  if(!usable(dir)||!parent&&dir===path.parse(dir).root)throw Error('드라이브 아래의 프로젝트 폴더를 선택하세요.')
   return dir
 }
 function checkDir(dir){
@@ -65,7 +66,7 @@ function setup(folder,options){
     !Array.isArray(selected)||selected.some(k=>!agents.includes(k))||
     typeof goal!=='string'||goal.length>500||typeof constraints!=='string'||constraints.length>4000)
     throw Error('프로젝트 옵션을 확인하세요.')
-  const dir=local(folder)
+  const dir=local(folder,create)
   if(create&&(typeof name!=='string'||!name||name!==name.trim()||name.length>100||
     /[<>:"/\\|?*\x00-\x1f]|\.$|^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(name)))
     throw Error('사용할 수 없는 프로젝트 이름입니다.')

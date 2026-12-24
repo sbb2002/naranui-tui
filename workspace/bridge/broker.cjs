@@ -194,7 +194,8 @@ class Broker{
           this.flush(peer)
         }
         return {id:peer.id,...mode.state(peer),commands:'nara on | nara off | nara help'}
-      case 'ls':return {self:peer.id,a2a:this.enabled,peers:this.snapshot().peers}
+      // Not the folder itself: PowerShell 5.1 garbles Korean from a pipe, which would break the JSON.
+      case 'ls':return {self:peer.id,a2a:this.enabled,peers:this.snapshot().peers.map(p=>({...p,sameProject:this.peers.get(p.id).boundary===peer.boundary}))}
       case 'name':{
         const label=args.join(' ').trim()
         ensure(label&&label.length<=32&&!/[\x00-\x1f]/.test(label),'invalid label')

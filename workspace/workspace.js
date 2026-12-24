@@ -4,6 +4,10 @@ const sessions=new Map()
 let next=0, visible=false, focus=1, boxes=[]
 // The window holds two areas, terminals and 설계도, with an adjustable divider. The terminal area divides into panes, each a set of tabs.
 const mode={axis:'x',first:'term',big:'term',ratio:2/3}
+// The open projects, listed on the left like Herdr's Spaces. Each has its own panes, focus and 설계도 tabs.
+// Those of the project on screen live in root, focus, visible, plans, plan and opened; enter() swaps them.
+const spaces=[]
+let space
 let root=null // a pane, or {axis,a,b,ratio}
 const pane=(...ids)=>({ids,active:ids[0]})
 const leaves=n=>!n?[]:n.ids?[n]:[...leaves(n.a),...leaves(n.b)]
@@ -14,6 +18,54 @@ function replace(n,old,value){
   if(n.ids)return n
   n.a=replace(n.a,old,value);n.b=replace(n.b,old,value)
   return !n.a?n.b:!n.b?n.a:n
+}
+const blank=()=>{const plan={};return {root:null,focus:null,visible:false,plans:[plan],plan,opened:new Set()}}
+function enter(to){
+  if(space)Object.assign(space,{root,focus,visible,plans,plan,opened})
+  space=to;({root,focus,visible,plans,plan,opened}=to)
+  document.body.classList.toggle('landing',!to.dir)
+}
+function openSpace(dir){
+  let found=spaces.find(s=>s.dir===dir)
+  if(!found){
+    found={dir,...blank()}
+    spaces.push(found)
+    spaceRow(found)
+    readBranch(found)
+  }
+  enter(found)
+}
+function spaceRow(sp){
+  const row=sp.row=element('project','div',$('spaces')),btn=element('select','button',row),end=element('end','button',row)
+  const name=sp.dir.split(/[\\/]/).filter(Boolean).pop()
+  element('name','span',btn).textContent=name
+  element('branch','span',btn)
+  element('status','span',btn)
+  btn.onclick=()=>{enter(sp);select(focus)}
+  end.textContent='×';end.title=name+' 프로젝트 닫기';end.setAttribute('aria-label',end.title)
+  end.onclick=()=>{
+    const ids=[...sessions.keys()].filter(id=>sessions.get(id).space===sp)
+    askClose(ids,name+' 프로젝트 닫기 · 터미널 '+ids.length+'개')
+  }
+}
+async function readBranch(sp){
+  sp.branch=await host.branch(sp.dir)
+  paintSpaces()
+}
+// A project shows the most urgent state of its terminals, in Herdr's order plus Error.
+const urgency=['needs','error','done','running','starting','idle','ended']
+function paintSpaces(){
+  for(const sp of spaces){
+    const all=[...sessions.values()].filter(s=>s.space===sp).map(s=>s.override||s.status)
+    const status=urgency.find(v=>all.includes(v))||'starting',[btn]=sp.row.children
+    sp.row.dataset.status=status
+    btn.setAttribute('aria-current',sp===space)
+    btn.title=[sp.dir,sp.branch,labels[status]].filter(Boolean).join(' · ')
+    btn.querySelector('.branch').textContent=sp.branch
+    btn.querySelector('.status').textContent=labels[status]
+  }
+  $('project').disabled=sessions.size>=12
+  $('project').title=sessions.size>=12?'터미널은 12개까지 열 수 있습니다.':'프로젝트 추가'
 }
 const LEAST={x:180,y:102}
 const labels={idle:'Idle',running:'Running',needs:'Needs you',done:'Done',error:'Error',ended:'종료됨',starting:'Starting'}
@@ -56,6 +108,7 @@ function paintStatus(id){
   const status=session.override||session.status
   watch(id,session,status)
   queueActivity()
+  paintSpaces()
   const tab=desk.querySelector('[data-tab="'+id+'"]')
   if(!tab)return
   tab.dataset.status=status
@@ -252,7 +305,7 @@ function create(cwd,kept){
   desk.append(el)
   term.open(el)
   // A restored terminal may hold a draft from before, so its prompt is checked as strictly as an edited one.
-  sessions.set(id,{term,el,fit,cwd,status:'starting',dirty:!!kept,repaint:!!kept})
+  sessions.set(id,{term,el,fit,cwd,space,status:'starting',dirty:!!kept,repaint:!!kept})
   term.onWriteParsed(()=>inspectPrompt(id))
   term.parser.registerOscHandler(9,data=>{
     if(data.startsWith('9;')){
@@ -341,7 +394,7 @@ function create(cwd,kept){
   // The right button belongs to the pane menu, so the program never sees it.
   el.addEventListener('mousedown',e=>{if(e.button===2){e.preventDefault();e.stopPropagation()}},true)
   el.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();paneMenu(id,e.clientX,e.clientY)},true)
-  host.shell('open',id,cwd)
+  host.shell('open',id,cwd,space.dir)
   return id
 }
 host.output((id,text,ended)=>{
@@ -358,8 +411,10 @@ host.output((id,text,ended)=>{
     },1500)
   }
   s.term.write(text)
-  if(ended==='normal'&&[...sessions.values()].every(t=>t===s||t.ended)){
-    for(const n of [...sessions.keys()])disposeTab(n)
+  // The last program of a project: close the project, not only the tab.
+  const own=[...sessions].filter(([,t])=>t.space===s.space)
+  if(ended==='normal'&&own.every(([,t])=>t===s||t.ended)){
+    for(const [n] of own)disposeTab(n)
     return
   }
   if(ended){s.override='';status(id,ended==='error'?'error':'ended');s.ended=true;paintStatus(id);s.term.write('\r\n[세션 종료]')}
@@ -421,6 +476,7 @@ function acknowledge(id){
   if(s?.override==='done')host.shell('ack',id)
 }
 function select(id){
+  enter(sessions.get(id).space)
   acknowledge(id)
   find(id).active=id
   focus=id
@@ -429,8 +485,7 @@ function select(id){
   follow()
 }
 // 설계도 tabs. The first follows the focused terminal; the user picks the project of every other one.
-const plans=[{}],opened=new Set()
-let plan=plans[0],home,problem=''
+let plans=[{}],plan=plans[0],opened=new Set(),problem=''
 // One frame per project, never removed: it holds the user's notes.
 const designs=new Map()
 let queued=false
@@ -559,7 +614,8 @@ function moved(id,dir,prompt){
 }
 async function follow(){
   const id=focus,s=sessions.get(id),dir=s?.cwd,from=s?.plan||dir
-  const data=from?await host.plan(from):null
+  readBranch(space)
+  const data=from?await host.plan(from,false,space.dir):null
   if(id!==focus||dir!==s?.cwd||from!==(s?.plan||dir))return
   if(s&&!s.plan){s.project=data?.root;queueActivity()}
   const apart=!!s?.plan,first=plans[0]
@@ -577,7 +633,7 @@ async function follow(){
 }
 async function pick(p){
   const id=focus
-  const got=await host.plan(plans[0].root||home,true)
+  const got=await host.plan(plans[0].root||space.dir,true)
   if(!got||!plans.includes(p))return
   const {data,dir,name}=got,s=sessions.get(id)
   p.missing=data?'':name
@@ -646,7 +702,7 @@ viewer.onclose=()=>{
   resultImage.removeAttribute('src')
   files=[]
 }
-function add(target,cwd=home){
+function add(target,cwd=space.dir){
   if(sessions.size>=12)return
   const id=create(target?sessions.get(target.active).cwd:cwd)
   if(target)target.ids.push(id)
@@ -664,11 +720,18 @@ for(const btn of document.querySelectorAll('[data-mode]'))btn.onclick=()=>{
 }
 document.addEventListener('pointerdown',e=>{if(!menu.contains(e.target))menu.open=false})
 function closePane(...ids){
+  const [id]=ids
+  askClose(ids,ids.length>1?'이 팬의 터미널 '+ids.length+'개 모두 닫기':(sessions.get(id).name||'Terminal '+id)+' · n'+id+' 닫기')
+}
+function askClose(ids,title){
   const live=ids.filter(id=>!sessions.get(id)?.ended)
-  const close=()=>{for(const id of ids)if(sessions.has(id))disposeTab(id)}
+  const close=()=>{
+    for(const id of ids)if(sessions.has(id))disposeTab(id)
+    sessions.get(focus)?.term.focus()
+  }
   if(!live.length)return close()
-  const dialog=$('confirmClose'),[id]=ids
-  $('closeTitle').textContent=ids.length>1?'이 팬의 터미널 '+ids.length+'개 모두 닫기':(sessions.get(id).name||'Terminal '+id)+' · n'+id+' 닫기'
+  const dialog=$('confirmClose')
+  $('closeTitle').textContent=title
   dialog.returnValue=''
   dialog.onclose=()=>{
     if(dialog.returnValue==='close')close()
@@ -677,13 +740,22 @@ function closePane(...ids){
   dialog.showModal()
 }
 function disposeTab(id){
-  const s=sessions.get(id)
+  const s=sessions.get(id),front=space
   clearTimeout(s.alert)
   host.shell('close',id)
   s.term.dispose();s.el.remove();sessions.delete(id);queueActivity()
+  enter(s.space)
   const g=detach(id)
-  if(!sessions.size)return landing()
-  select(id!==focus?focus:g.active??leaves(root)[0].active)
+  if(id===focus)focus=g.active??leaves(root)[0]?.active
+  const at=root?-1:spaces.indexOf(space)
+  if(at>=0){
+    spaces.splice(at,1)
+    space.row.remove()
+  }
+  if(s.space!==front){enter(front);return draw()} // behind another project: leave the user's focus alone
+  if(!spaces.length)return landing()
+  if(at>=0)enter(spaces[at]||spaces[at-1])
+  select(focus)
 }
 function place(el,{x,y,w,h}){
   Object.assign(el.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'})
@@ -693,6 +765,7 @@ function element(cls,tag='div',parent=desk){
 }
 function draw(){
   boxes=[]
+  paintSpaces()
   desk.querySelectorAll('.strip,.handle').forEach(e=>e.remove())
   $('gui').setAttribute('aria-pressed',visible)
   for(const btn of document.querySelectorAll('[data-mode]')){
@@ -705,6 +778,7 @@ function draw(){
   layout({x:0,y:0,w:desk.clientWidth,h:desk.clientHeight})
   mark(focus)
 }
+const spot=(e,axis)=>axis==='x'?e.clientX-desk.offsetLeft:e.clientY-desk.offsetTop
 function handle(r,axis,pos,move){
   const bar=element('handle')
   place(bar,{...r,[axis]:pos,[axis==='x'?'w':'h']:6})
@@ -724,7 +798,7 @@ function layout(all){
     term=parts[0]
     planArea(parts[1])
     handle(all,axis,cut,e=>{
-      const at=clamp(axis==='x'?e.clientX:e.clientY-desk.offsetTop)
+      const at=clamp(spot(e,axis))
       mode.ratio=(first==='term'?at:span-at)/span
       mode.big=mode.ratio>=.5?'term':'plan'
       draw()
@@ -743,7 +817,7 @@ function divide(n,r){
   divide(n.a,{...r,[dim]:first})
   divide(n.b,{...r,[axis]:r[axis]+first+6,[dim]:span-first})
   handle(r,axis,r[axis]+first,e=>{
-    n.ratio=fit((axis==='x'?e.clientX:e.clientY-desk.offsetTop)-r[axis])/span
+    n.ratio=fit(spot(e,axis)-r[axis])/span
     draw()
   }).ondblclick=()=>{n.ratio=.5;draw()}
 }
@@ -759,7 +833,7 @@ function planArea(r){
     btn.onclick=()=>{plan=p;if(first)p.missing='';draw()}
     if(first){
       const choose=element('folder','button',tab)
-      choose.innerHTML=$('project').innerHTML
+      choose.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z M3 10h18"/></svg>'
       choose.title='프로젝트 폴더 선택 · 터미널도 이동';choose.setAttribute('aria-label',choose.title)
       choose.onclick=()=>{plan=p;pick(p)}
     }
@@ -854,7 +928,7 @@ function dragTab(start,id,source){
   track(e=>{
     if(!hint&&Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)<6)return
     if(!hint){hint=element('');hint.id='feedback';hint.append(document.createElement('span'))}
-    const x=e.clientX,y=e.clientY-desk.offsetTop
+    const x=spot(e,'x'),y=spot(e,'y')
     target=boxes.find(b=>x>=b.x&&x<b.x+b.w&&y>=b.y&&y<b.y+b.h)
     hint.hidden=true
     if(!target||target.g===source&&source.ids.length===1){target=null;return}
@@ -881,23 +955,17 @@ function dragTab(start,id,source){
 }
 const refreshMail=initHistory(()=>sessions.get(focus)?.term.focus())
 const launch=initLauncher(host,dir=>{
-  home=dir
-  document.body.classList.remove('landing')
-  add(null,dir)
+  openSpace(dir)
+  if(root)select(focus) // already open
+  else add()
 })
 function landing(){
-  focus=null
-  root=null
-  visible=false
-  plan={}
-  plans.splice(0,plans.length,plan)
-  opened.clear()
+  enter(blank())
   $('folder').textContent=$('folder').title=''
-  document.body.classList.add('landing')
   draw()
   launch(false)
 }
-$('project').onclick=()=>launch(!!sessions.size)
+$('project').onclick=()=>launch(true)
 function cycle(step){
   if(!sessions.size||document.querySelector('dialog[open]'))return
   const ids=leaves(root).flatMap(g=>g.ids)
@@ -946,12 +1014,18 @@ setInterval(async()=>{
 },1200)
 host.messages().then(data=>setTheme(data.theme==='light'?'light':'dark'))
 host.project(false).then(data=>{
-  home=data.root;problem=data.coreError
+  problem=data.coreError
   next=data.last // before any new tab, so it gets no address the kept history uses
   window.onresize=draw
   if(data.landing)return landing()
-  const ids=data.terminals?.length?data.terminals.map(n=>create(data.cwds[n]||home,n)):[create(home)]
-  focus=ids.includes(data.activeTab)?data.activeTab:ids[0]
-  root=pane(...ids)
-  select(focus)
+  const kept=data.terminals||[]
+  for(const n of kept){
+    openSpace(data.dirs[n]||data.root)
+    create(data.cwds[n]||space.dir,n)
+    if(root)root.ids.push(n)
+    else{root=pane(n);focus=n}
+  }
+  if(kept.length)return select(kept.includes(data.activeTab)?data.activeTab:kept[0])
+  openSpace(data.root)
+  add()
 })

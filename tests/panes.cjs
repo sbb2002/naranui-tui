@@ -131,7 +131,7 @@ try{
   await until('the pane to close',async()=>(await panes()).length===2)
   // Tabs: into another pane, then out to a pane of its own.
   const move=(id,to,fx,fy)=>p.evaluate(({id,to,fx,fy})=>{
-    const from=document.querySelector(`[data-tab="${id}"] .select`),a=from.getBoundingClientRect(),r=boxes.find(x=>x.g===find(to)),top=desk.offsetTop
+    const from=document.querySelector(`[data-tab="${id}"] .select`),a=from.getBoundingClientRect(),b=boxes.find(x=>x.g===find(to)),r={...b,x:b.x+desk.offsetLeft},top=desk.offsetTop
     const fire=(el,type,x,y)=>el.dispatchEvent(new PointerEvent(type,{bubbles:true,clientX:x,clientY:y,button:0,buttons:1}))
     fire(from,'pointerdown',a.x+5,a.y+5)
     for(const x of [a.x+30,r.x+r.w*fx])fire(window,'pointermove',x,r.y+r.h*fy+top)

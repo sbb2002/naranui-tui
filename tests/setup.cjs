@@ -1,6 +1,7 @@
 const assert=require('node:assert/strict')
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path')
-const {setup,defaults,inspect}=require('../workspace/setup.cjs')
+const {setup,defaults,inspect,local}=require('../workspace/setup.cjs')
+const {branch}=require('../workspace/project.cjs')
 const {design}=require('../workspace/project.cjs')
 const {validate,schema}=require('../prototypes/neon/pipeline.js')
 const mode=require('../workspace/bridge/mode.cjs')
@@ -60,5 +61,18 @@ try{
   fs.symlinkSync(root,link,'junction')
   assert.throws(()=>setup(bare,convert))
   fs.unlinkSync(link)
-  console.log('PASS initialization, conversion, repeat, preservation, guards, schema, level precedence')
+  // A drive can hold a new project but cannot be one.
+  const drive=path.parse(temp).root
+  assert.equal(local(drive,true),drive)
+  assert.throws(()=>local(drive))
+  // The branch in the project list: plain, worktree, detached, reftable, no repository, and a network path that must not be followed.
+  const repo=path.join(temp,'repo'),tree=path.join(temp,'tree'),put=(file,text)=>{fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,text)}
+  put(path.join(repo,'.git/HEAD'),'ref: refs/heads/feature/a b\n')
+  put(path.join(repo,'.git/worktrees/tree/HEAD'),'0123456789abcdef0123456789abcdef01234567\n')
+  put(path.join(tree,'.git'),'gitdir: ../repo/.git/worktrees/tree\n')
+  assert.deepEqual([branch(repo),branch(tree),branch(bare)],['feature/a b','0123456',''])
+  put(path.join(repo,'.git/HEAD'),'ref: refs/heads/.invalid\n')
+  put(path.join(tree,'.git'),'gitdir: \\\\127.0.0.1\\c$\n')
+  assert.deepEqual([branch(repo),branch(tree)],['',''])
+  console.log('PASS initialization, conversion, repeat, preservation, guards, schema, level precedence, drive, branch')
 }finally{fs.rmSync(temp,{recursive:true,force:true})}

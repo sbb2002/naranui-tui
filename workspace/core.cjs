@@ -170,10 +170,10 @@ class Core extends EventEmitter{
     try{
       let found=(await this.list(labels))[0]
       if(!found&&s.spec&&!s.killed){
-        const {argv,cwd,env}=s.spec
+        const {argv,cwd,env,dir}=s.spec
         s.spec=null // never run it twice: from here on a reconnect only looks for it
         // The core stores env on disk as plain text. Pass only what a terminal needs, never process.env.
-        found=await this.call('terminal.run',{argv,cwd,env,labels,rm:true,no_parent:true,no_notify:true,size:{cols:s.cols,rows:s.rows}})
+        found=await this.call('terminal.run',{argv,cwd,env,labels:{...labels,...dir&&{dir}},rm:true,no_parent:true,no_notify:true,size:{cols:s.cols,rows:s.rows}})
       }
       if(s.turn!==turn||s.ended)return
       if(!found)return s.finish(null,'lost')

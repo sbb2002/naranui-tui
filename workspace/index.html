@@ -4,9 +4,8 @@
 <title>NARANUI · 나란히</title>
 <link rel="stylesheet" href="../node_modules/@xterm/xterm/css/xterm.css">
 <link rel="stylesheet" href="workspace.css"><link rel="stylesheet" href="history.css"></head>
-<body>
-<header><strong><i>∥</i> NARANUI</strong>
-<button id="project" title="프로젝트 열기 또는 만들기" aria-label="프로젝트 열기 또는 만들기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z M3 10h18"/></svg></button><span id="folder"></span>
+<body class="landing">
+<header><strong><i>∥</i> NARANUI</strong><span id="folder"></span>
 <div class="space"></div>
 <details><summary title="설정" aria-label="설정">⚙</summary><section>
 <b>현재 터미널</b>
@@ -37,7 +36,8 @@
     </div>
     <div id="projectOptions" hidden>
       <label id="nameRow">프로젝트 이름<input id="projectName" maxlength="100" autocomplete="off"></label>
-      <div class="location"><output id="projectPath"></output><button type="button" id="browse">찾아보기…</button></div>
+      <div class="location"><label><span id="placeName">위치</span><input id="projectPlace" required maxlength="240" autocomplete="off" spellcheck="false"></label><button type="button" id="browse">찾아보기…</button></div>
+      <output id="projectPath"></output>
       <label id="goalRow">최종 목표 · 선택<input id="projectGoal" maxlength="500" placeholder="완성되면 무엇을 할 수 있나요?"></label>
       <label id="constraintRow">제약 사항 · 선택<input id="constraints" maxlength="4000" placeholder="실행 환경, 비용, 승인 지점 등"></label>
       <div class="defaults">
@@ -93,6 +93,10 @@
     <span id="modeHint"></span><label>A2A/1.1 <input type="checkbox" id="protocol" checked></label>
   </footer>
 </dialog>
+<nav id="side" aria-labelledby="sideTitle">
+  <div><span id="sideTitle">프로젝트</span><button id="project" title="프로젝트 추가" aria-label="프로젝트 추가">+</button></div>
+  <div id="spaces"></div>
+</nav>
 <main id="desk"></main>
 <div id="paneMenu" popover>
 <button data-split="x"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4z M12 5v14 M16 10v4 M14 12h4"/></svg>오른쪽으로 나누기</button>

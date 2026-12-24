@@ -79,6 +79,27 @@ const cases={
     assert.ok(await u.p.isVisible('#launcher'))
     await u.quit(1);await t.quit(1)
   },
+  async 'projects return separately, also after a crash'(){
+    const at=place('spaces'),other=path.join(at.cwd,'다른 것')
+    fs.mkdirSync(other)
+    const shape=t=>t.p.evaluate(()=>{enter(space);return [spaces.map(s=>[s.dir,leaves(s.root).flatMap(g=>g.ids)]),focus]})
+    let t=await open(at)
+    await t.state(1,'idle')
+    await t.p.evaluate(dir=>{openSpace(dir);add()},other)
+    await t.state(2,'idle')
+    await t.p.click('.add');await t.state(3,'idle')
+    await t.type(3,'cd ..; Start-Sleep 90') // the project stays the one it was opened in
+    await t.state(3,'running')
+    const was=await shape(t)
+    assert.deepEqual(was,[[[at.cwd,[1]],[other,[2,3]]],3])
+    await t.quit(2)
+    t=await open({home:at.home})
+    assert.deepEqual(await shape(t),was)
+    process.kill(t.main)
+    await sleep(1500)
+    t=await open({home:at.home})
+    try{assert.deepEqual((await shape(t))[0],was[0])}finally{await t.quit(1)}
+  },
   async 'keep, restore, message, end'(){
     const at=place('keep')
     let t=await open(at),pid
