@@ -338,7 +338,30 @@ app.whenReady().then(()=>{
     }
   })
   let asking=false,confirmed=false
-  const ask=options=>dialog.showMessageBox(win,{type:'warning',defaultId:0,cancelId:0,noLink:true,...options}).then(r=>r.response)
+  // The page asks, in the look of the app. Windows asks instead if the page does not take the question at once or hangs with it, so the window always closes.
+  const ask=question=>new Promise(resolve=>{
+    const web=win.webContents,{buttons,notes,message,detail}=question
+    const stop=()=>{
+      clearTimeout(timer);ipcMain.off('answer',hear)
+      for(const event of ['render-process-gone','unresponsive'])web.off(event,plain)
+    }
+    const hear=(e,choice)=>{
+      if(e.senderFrame!==web.mainFrame)return
+      if(choice==='shown')return clearTimeout(timer)
+      stop();resolve(buttons[choice]?choice:0)
+    }
+    const plain=()=>{
+      stop();web.send('ask',null)
+      resolve(dialog.showMessageBox(win,{type:'warning',defaultId:0,cancelId:0,noLink:true,buttons,message,
+        detail:[detail,...buttons.map((name,i)=>notes[i]&&name+' · '+notes[i])].filter(Boolean).join('\n')}).then(r=>r.response))
+    }
+    const timer=setTimeout(plain,2000)
+    ipcMain.on('answer',hear)
+    for(const event of ['render-process-gone','unresponsive'])web.on(event,plain)
+    if(win.isMinimized())win.restore()
+    if(win.isVisible())win.focus()
+    web.send('ask',question)
+  })
   async function leave(){
     await ready
     const peers=[...broker.peers.values()]
@@ -348,14 +371,16 @@ app.whenReady().then(()=>{
     const choice=!working&&!agents&&!(core&&shells.size)?1:await ask({
       buttons:core?['취소','모두 종료','유지하고 닫기']:['취소','종료'],
       message:working?`작업 중인 터미널 ${working}개가 있습니다.`:agents?`에이전트가 열린 터미널 ${agents}개가 있습니다.`:`터미널 ${shells.size}개를 다음 실행에 이어서 사용할까요?`,
-      detail:core?'이 창의 모든 프로젝트에 적용됩니다.\n모두 종료 · 실행 중인 작업과 에이전트 대화가 끝납니다.\n유지하고 닫기 · 계속 실행되고, 앱을 다시 열 때 전송 기록과 함께 이어집니다.':'창을 닫으면 실행 중인 작업이 모두 끝납니다.'})
+      notes:core?['','실행 중인 작업과 에이전트 대화가 끝납니다.','계속 실행되고, 앱을 다시 열 때 전송 기록과 함께 이어집니다.']:['','실행 중인 작업이 모두 끝납니다.'],
+      detail:core?'이 창의 모든 프로젝트에 적용됩니다.':''})
     if(!choice)return
     keep=choice===2
     if(choice===1||core?.temporary)for(const shell of shells.values())end(shell)
     // Closed tabs may still be ending as well. Leave only when that is confirmed, or the user accepts the risk.
     await Promise.race([Promise.all(ending.values()),new Promise(resolve=>setTimeout(resolve,8000))])
     if(ending.size&&!await ask({buttons:['취소','그대로 닫기'],message:`터미널 ${ending.size}개의 종료를 확인하지 못했습니다.`,
-      detail:'취소하면 Herdr Core에 다시 연결되는 대로 종료합니다.\n그대로 닫으면 작업이 계속 실행될 수 있고, 앱을 다시 열 때 나타납니다.'}))return
+      notes:['','작업이 계속 실행될 수 있고, 앱을 다시 열 때 나타납니다.'],
+      detail:'취소하면 Herdr Core에 다시 연결되는 대로 종료합니다.'}))return
     confirmed=true
     win.close()
   }

@@ -22,7 +22,7 @@ assert.ok(data.pipeline,data.error)
       window.testData=data
       window.host={branch:async()=>'',
         project:async()=>({root:data.root,last:0}),plan:async()=>data,
-        output(){},cycle(){},toggle(){},reveal(){},peer(fn){window.receive=fn},
+        output(){},cycle(){},toggle(){},reveal(){},ask(){},peer(fn){window.receive=fn},
         messages:async()=>({theme:'dark',history:[],peers:[]}),
         shell(op,id,value){
           if(op==='open'||op==='level')queueMicrotask(()=>window.receive({id:'n'+id,mode:true,level:value==='L4'?'L4':'L2'}))
@@ -72,7 +72,8 @@ assert.ok(data.pipeline,data.error)
     await page.check('#level [value=L4]')
     await page.click('button[data-theme=light]')
     assert.equal(await page.inputValue('#level :checked'),'L4')
-    // Icons only: each control has a name, and the line below tells what is pointed at.
+    // Each row has a title, each icon a name, and the line below explains what is pointed at.
+    assert.deepEqual(await page.locator('.rows>span').allTextContents(),['나란히 개발 절차','자동화 단계','설계도 위치','크게 볼 쪽','테마'])
     for(const control of await page.locator('.set :is(button,input)').all())assert.ok(await control.getAttribute('aria-label'))
     await page.hover('[data-mode="axis x first plan"]')
     assert.equal(await page.textContent('#scope'),'설계도를 왼쪽에')
@@ -116,7 +117,7 @@ assert.ok(data.pipeline,data.error)
       p.nodes[id].status='verified'
       delete p.nodes[id].evidence
     })
-    await frame.locator('#goalToggle[title=Walk]').waitFor()
+    await frame.locator('#goalToggle[title$="목표: Walk"]').waitFor()
     await frame.locator('#criteria .lamp[data-status=proof]').waitFor({state:'attached'})
     assert.equal(await count.textContent(),'0/2')
     await page.evaluate(()=>{
@@ -157,7 +158,19 @@ assert.ok(data.pipeline,data.error)
     assert.notEqual(await frame.locator('#zoomResetBtn').textContent(),baseZoom)
     await frame.locator('#fitBtn').click()
     assert.equal(await frame.locator('#zoomResetBtn').textContent(),baseZoom)
-    assert.match(await frame.locator('#goalToggle').innerText(),/^완료\s+\d+\/\d+$/)
+    assert.match(await frame.locator('#goalToggle').innerText(),/^COMPLETE\s+\d+\/\d+$/)
+    // Colours that tell a state or a path are no part of a theme: they stay what they were before v0.8.
+    const told=()=>frame.locator('html').evaluate(root=>{
+      const css=getComputedStyle(root),of=name=>css.getPropertyValue('--'+name).trim()
+      return ['live','done','review','need','proof','stop','rest','note','observed','curated','path-0','path-1','danger'].map(of).join(' ')
+    })
+    const set=theme=>frame.locator('html').evaluate((root,theme)=>{const was=root.dataset.theme;root.dataset.theme=theme;return was},theme)
+    const states='#46a5ff #24bd93 #dfa423 #dfa423 #ac85ed #ed626c #8a99ac ',was=await set('dark')
+    assert.equal(await told(),states+'#74e5ca #9ac6ff #ffd192 #2dd4bf #a78bfa #f87171')
+    await set('light')
+    assert.equal(await told(),states+'#0f766e #1d4ed8 #b45309 #0f766e #6d28d9 #b91c1c')
+    await set(was)
+    assert.equal(await frame.locator('.lamp').first().evaluate(el=>getComputedStyle(el).cornerTopLeftShape),'superellipse(1)') // round: a diamond is a branch
     // More menu (#tools) clickable
     await page.evaluate(()=>{
       window.planMessages=[]

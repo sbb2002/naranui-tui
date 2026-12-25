@@ -14,7 +14,8 @@ const write=(root,...names)=>fs.writeFileSync(path.join(root,'.dev/pipeline.json
   nodes:Object.fromEntries(names.map(id=>[id,{id,name:id,file:'a.py',anchor:'x',note:'n',kind:'AST',start:1,end:2,digest:'a'.repeat(64)}]))}))
 const base=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'nara 설계-')))
 const main=make('본체','alpha'),tree=make('worktree','beta'),bare=make('bare')
-fs.mkdirSync(path.join(base,'none'))
+const fresh=path.join(base,'fresh')
+fs.mkdirSync(path.join(base,'none'));fs.mkdirSync(fresh)
 ;(async()=>{
 const app=await _electron.launch({executablePath:require('electron'),args:[path.resolve(__dirname,'..'),'--test-hidden','--project='+os.homedir()],timeout:20000})
 try{
@@ -53,10 +54,10 @@ try{
   // An extra tab stays on its project while the terminal moves.
   await choose(path.join(base,'none'))
   await p.click('[title="다른 프로젝트의 설계도 추가"]')
-  await p.getByText('none에는 .dev 폴더가 없습니다.').waitFor()
+  await p.getByText('none 폴더에는 아직 설계도가 없습니다.').waitFor()
   assert.equal(await app.evaluate(()=>from),base) // next to the current project, where a worktree usually is
   await choose(tree)
-  await p.getByRole('button',{name:'프로젝트 폴더 선택',exact:true}).click()
+  await p.getByRole('button',{name:'다른 프로젝트 폴더 선택',exact:true}).click()
   await block('beta')
   assert.deepEqual(await tabs(),['설계도본체','worktree'])
 
@@ -74,21 +75,29 @@ try{
   await p.locator('.strip:not([data-active]) .end').nth(1).click()
   assert.deepEqual(await tabs(),['설계도본체'])
 
+  // A folder without a 설계도 gets one from there, and opens as a project.
+  await run(`cd '${fresh}'`);await choose(fresh)
+  await p.click('#noPlan .make');await p.click('#finishProject')
+  await until('the new project',()=>p.evaluate(dir=>space.dir===dir&&visible&&!document.querySelector('#noPlan'),fresh))
+  assert.equal(await app.evaluate(()=>from),fresh)
+  assert.ok(fs.existsSync(path.join(fresh,'.dev/pipeline.json')))
+  await p.evaluate(()=>select(1))
+
   // Outside any project; and a network path reported by a program is never opened.
   await run('cd ~')
-  await p.getByText('프로젝트로 이동하면 설계도가 표시됩니다.').waitFor()
+  await p.getByText('이 폴더에는 아직 설계도가 없습니다.').waitFor()
   assert.equal(await p.evaluate(()=>host.plan('\\\\127.0.0.1\\c$')),null)
   assert.equal(await p.evaluate(()=>host.plan('//127.0.0.1/c$')),null)
 
   // Choosing a folder on the first tab moves the terminal too, but only from an empty prompt.
   const odd=make("it's ‘여기’",'delta')
   await choose(odd)
-  await p.getByRole('button',{name:'프로젝트 폴더 선택',exact:true}).click()
+  await p.getByRole('button',{name:'다른 프로젝트 폴더 선택',exact:true}).click()
   await block('delta')
   assert.equal(await p.evaluate(()=>sessions.get(1).cwd),odd)
   await until('the shell to settle',()=>p.evaluate(()=>!!goTo(sessions.get(1),'C:\\')))
   await choose(path.join(base,'none'));await p.click('.tab .folder')
-  await p.getByText('none에는 .dev 폴더가 없습니다.').waitFor()
+  await p.getByText('none 폴더에는 아직 설계도가 없습니다.').waitFor()
   await p.locator('.strip:not([data-active]) .select').first().click();await block('delta')
   await p.evaluate(()=>sessions.get(1).term.focus());await p.keyboard.type('draft')
   await p.waitForTimeout(400)

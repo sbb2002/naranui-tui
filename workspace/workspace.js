@@ -95,7 +95,7 @@ function paintMode(){
   button.disabled=!s||s.ended||s.mode===undefined
   button.setAttribute('aria-pressed',String(on))
   button.toggleAttribute('data-wait',!!notice&&!['submitted','skipped'].includes(s.notice))
-  button.setAttribute('aria-label','n'+focus+' 나란히 '+(on?'ON':'OFF')+(notice?' · '+notice:''))
+  button.setAttribute('aria-label','n'+focus+' 나란히 '+(on?'ON':'OFF')+' · '+(notice||'AI가 설계에 먼저 합의하고 작업 위치를 설계도에 표시'))
   $('useDefaults').hidden=!s?.pinned
   $('level').disabled=button.disabled||!on
   const level=$('level').querySelector('[value='+(s?.level||'L2')+']')
@@ -339,9 +339,7 @@ function inspectPrompt(id){
 let theme='dark',town=true // town: the blueprint is drawn as a town with the agents in it
 function terminalTheme(){
   return theme==='light'?{background:'#ffffff',foreground:'#191b33',cursor:'#c2136f',selectionBackground:'#f6c9e0'}:
-    {background:'#0b0d18',foreground:'#e1e8fb',cursor:'#ff5cad',selectionBackground:'#5b2a55',
-      black:'#1b1e33',red:'#ff5a52',green:'#25dc9f',yellow:'#ffe14d',blue:'#6a9bff',magenta:'#ff5cad',cyan:'#22c8ff',white:'#c9d2ee',
-      brightBlack:'#737ba6',brightRed:'#ff8a80',brightGreen:'#7af0c6',brightYellow:'#fff0a0',brightBlue:'#9dbdff',brightMagenta:'#ff9ccd',brightCyan:'#8be6ff',brightWhite:'#ffffff'}
+    {background:'#0b0d18',foreground:'#e1e8fb',cursor:'#ff5cad',selectionBackground:'#5b2a55'}
 }
 function setTheme(value){
   theme=value
@@ -838,6 +836,34 @@ function askClose(ids,title){
   }
   dialog.showModal()
 }
+// Closing the app: the choices come from the main process, the first one is to stay. The safest way out stands on top.
+host.ask(question=>{
+  const box=$('leave')
+  if(!question){box.oncancel=box.onclose=null;return box.close()}
+  const {buttons,notes,message,detail}=question
+  let told=false
+  const tell=choice=>{
+    if(told)return
+    told=true
+    box.close();host.answer(choice)
+    if(!choice)sessions.get(focus)?.term.focus()
+  }
+  $('leaveTitle').textContent=message
+  box.querySelector('p').textContent=detail
+  box.lastElementChild.replaceChildren(...buttons.map((name,i)=>{
+    const btn=element('','button',box)
+    btn.append(name)
+    if(notes[i])element('','span',btn).textContent=notes[i]
+    btn.classList.toggle('danger',i===1)
+    btn.onclick=()=>tell(i)
+    return btn
+  }).reverse())
+  box.oncancel=()=>tell(0)
+  box.onclose=()=>{if(!box.open)tell(0)} // comes late, maybe when the next question is open
+  box.showModal()
+  box.lastElementChild.lastElementChild.focus()
+  host.answer('shown')
+})
 function disposeTab(id){
   const s=sessions.get(id),front=space
   clearTimeout(s.alert)
@@ -994,11 +1020,16 @@ function planArea(r){
   empty.id='noPlan'
   place(empty,body)
   const first=plan===plans[0]
-  element('','p',empty).textContent=plan.missing?plan.missing+'에는 .dev 폴더가 없습니다.':
+  element('','p',empty).textContent=plan.missing?plan.missing+' 폴더에는 아직 설계도가 없습니다.':
     d?d.data.error||'아직 확정된 설계도가 없습니다. (.dev/pipeline.json)':
-    first?'터미널에서 .dev 폴더가 있는 프로젝트로 이동하면 설계도가 표시됩니다.':'설계도를 볼 프로젝트를 선택하세요.'
+    first?'이 폴더에는 아직 설계도가 없습니다.':'설계도를 볼 프로젝트를 선택하세요.'
+  if(first&&!d){
+    const make=element('make','button',empty)
+    make.textContent='설계도 만들기';make.title='있던 파일은 그대로 두고 설계도와 개발 지침만 넣습니다.'
+    make.onclick=()=>launch(true,sessions.get(focus)?.cwd||space.dir)
+  }
   const choose=element('','button',empty),p=plan
-  choose.textContent='프로젝트 폴더 선택';choose.onclick=()=>pick(p)
+  choose.textContent='다른 프로젝트 폴더 선택';choose.onclick=()=>pick(p)
 }
 function paneArea(n,r){
   const {strip,row,plus}=tabBar(r,'add','새 터미널')

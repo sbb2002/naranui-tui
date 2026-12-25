@@ -17,7 +17,7 @@ const pipeline={schema_version:1,project:{name:'demo',objective:'o'},features:[{
       const data={root,name:'demo',pipeline}
       window.asked=[]
       window.host={project:async()=>({root,last:0}),plan:async()=>structuredClone(data),branch:async()=>'',where:async()=>root,review:async()=>({}),
-        output(){},cycle(){},toggle(){},reveal(){},peer(fn){window.receive=fn},messages:async(...a)=>{asked.push(a);return {theme:'dark',town,history:[],peers:[]}},
+        output(){},cycle(){},toggle(){},reveal(){},ask(){},peer(fn){window.receive=fn},messages:async(...a)=>{asked.push(a);return {theme:'dark',town,history:[],peers:[]}},
         shell(op,id){if(op==='open')queueMicrotask(()=>window.receive({id:'n'+id,mode:true,level:'L2'}))}}
       window.say=(n,name,state,step,doing)=>{
         receive({id:'n'+n,mode:true,level:'L2',agent:100+n,name,auto:name,step:step?{root,id:step,next:[]}:null})

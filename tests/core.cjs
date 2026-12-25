@@ -1,7 +1,7 @@
 // Herdr Core backend: keep, crash, reconnect, status reports, isolation and fallback. Uses its own core and state.
 const {_electron}=require('playwright-core')
 const {execFileSync}=require('node:child_process')
-const assert=require('node:assert/strict')
+const assert=require('node:assert/strict'),{answer}=require('./quit.cjs')
 const path=require('node:path')
 const fs=require('node:fs')
 const {Core}=require('../workspace/core.cjs')
@@ -39,9 +39,8 @@ async function open({cwd,home,env}){
     // response: 1 ends every terminal, 2 keeps them.
     quit:async response=>{
       const gone=new Promise(done=>app.process().once('exit',done))
-      await app.evaluate(({dialog,BrowserWindow},response)=>{
-        dialog.showMessageBox=async()=>({response});BrowserWindow.getAllWindows()[0].close()
-      },response).catch(()=>{})
+      await answer(app,response)
+      await app.evaluate(({BrowserWindow})=>{BrowserWindow.getAllWindows()[0].close()}).catch(()=>{})
       await gone
     }}
   return t
@@ -273,10 +272,8 @@ public class Mock {
         await t.p.evaluate(()=>new Promise(done=>sessions.get(1).term.write('\x1bcjobon\r\n',done)))
       }
       if(wait)await t.state(1,'running')
-      await t.app.evaluate(({dialog,BrowserWindow})=>{
-        globalThis.asked=0;dialog.showMessageBox=async()=>{asked++;return {response:0}}
-        BrowserWindow.getAllWindows()[0].close()
-      })
+      await answer(t.app,0)
+      await t.app.evaluate(({BrowserWindow})=>{BrowserWindow.getAllWindows()[0].close()})
       await until('the question',()=>t.app.evaluate(()=>asked),4000)
       await t.quit(wait?1:2)
     }

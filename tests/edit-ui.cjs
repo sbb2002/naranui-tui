@@ -17,7 +17,7 @@ const {chromium}=require('playwright-core')
         {id:'send',name:'전송',paths:[{label:'기본',steps:['a','d','e']}]}]}}
       window.testData=data
       window.host={project:async()=>({root:data.root,last:0}),plan:async()=>structuredClone(data),branch:async()=>'',where:async()=>data.root,
-        output(){},cycle(){},toggle(){},reveal(){},peer(fn){window.receive=fn},messages:async()=>({theme:'dark',town:false,history:[],peers:[]}),
+        output(){},cycle(){},toggle(){},reveal(){},ask(){},peer(fn){window.receive=fn},messages:async()=>({theme:'dark',town:false,history:[],peers:[]}),
         shell(op,id){if(op==='open')queueMicrotask(()=>window.receive({id:'n'+id,mode:true,level:'L2'}))}}
       window.say=(n,name,state,...steps)=>{
         receive({id:'n'+n,mode:true,level:'L2',agent:100+n,name,auto:name,step:steps.length?{root:data.root,id:steps[0],next:steps.slice(1)}:null})

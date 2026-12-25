@@ -19,7 +19,7 @@ const {chromium}=require('playwright-core')
         ...Array.from({length:12},(_,i)=>({id:'t'+i,name:'긴 이름의 기능 '+i,paths:[{label:'기본',steps:['t'+i]}]}))]}}
       window.testData=data
       window.host={project:async()=>({root:data.root,last:0}),plan:async()=>structuredClone(data),branch:async()=>'',where:async()=>data.root,
-        output(){},cycle(){},toggle(){},reveal(){},peer(fn){window.receive=fn},messages:async()=>({theme:'dark',history:[],peers:[]}),
+        output(){},cycle(){},toggle(){},reveal(){},ask(){},peer(fn){window.receive=fn},messages:async()=>({theme:'dark',history:[],peers:[]}),
         shell(op,id){if(op==='open')queueMicrotask(()=>window.receive({id:'n'+id,mode:true,level:'L2'}))}}
       // What the broker tells about terminal n, and what its screen shows.
       window.say=(n,name,state,...steps)=>{
@@ -150,6 +150,15 @@ const {chromium}=require('playwright-core')
     await line.hover()
     await page.mouse.wheel(0,240)
     await until('the tabs to move',async()=>await at()>from+100)
+    // So does a drag, and letting go does not choose the tab below.
+    await page.waitForTimeout(500)
+    const row=await line.boundingBox(),wheeled=await at(),chosen=await line.locator('.active').textContent()
+    await page.mouse.move(row.x+40,row.y+row.height/2)
+    await page.mouse.down()
+    await page.mouse.move(row.x+110,row.y+row.height/2,{steps:5})
+    await page.mouse.up()
+    assert.ok(Math.abs(wheeled-await at()-70)<2,'dragged by '+(wheeled-await at()))
+    assert.equal(await line.locator('.active').textContent(),chosen)
 
     // Search on the line of the zoom bar. Everything is darker, only the block pointed at is lit.
     const shade=()=>el('#graphStage').evaluate(e=>Number(getComputedStyle(e,'::before').opacity))

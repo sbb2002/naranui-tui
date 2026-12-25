@@ -18,7 +18,7 @@ try{
    const css=getComputedStyle(el,'::before')
    return [css.backgroundColor,css.animationName,css.boxShadow!=='none']
  })
- assert.deepEqual(await dot(),['rgb(147, 155, 189)','none',false])
+ assert.deepEqual(await dot(),['rgb(102, 170, 255)','none',false])
  await require('./settings.cjs')(p,'#gui')
  await p.locator('#noPlan').waitFor()
  await require('./settings.cjs')(p,'#gui')
@@ -27,7 +27,7 @@ try{
  await check('running')
  assert.deepEqual(await dot(),['rgba(0, 0, 0, 0)','none',true])
  await check('done')
- assert.deepEqual(await dot(),['rgb(37, 220, 159)','none',false])
+ assert.deepEqual(await dot(),['rgb(84, 223, 137)','none',false])
  await p.click('[data-tab="1"] .select')
  await check('idle')
  await command('Read-Host "Continue [y/n]"')

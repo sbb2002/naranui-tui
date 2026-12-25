@@ -23,7 +23,7 @@ const {chromium}=require('playwright-core')
       prev.features[0].paths.pop()
       const data={root:'fixture',name:'산책',pipeline,check:{base:{at:Date.now(),data:prev},issues:{a1:{warning:'코드 변경'}}}}
       window.host={project:async()=>({root:data.root,last:0}),plan:async()=>data,
-        output(){},cycle(){},toggle(){},reveal(){},peer(){},shell(){},branch:async()=>'',
+        output(){},cycle(){},toggle(){},reveal(){},ask(){},peer(){},shell(){},branch:async()=>'',
         messages:async()=>({theme:'dark',history:[],peers:[]}),
         review:async(action,dir,id,payload)=>{
           if(action==='prepare')return {context:nodes[id],revision:'abc',targets:[{id:'n1',name:'Claude',level:'L4',agent:2}]}
@@ -43,13 +43,25 @@ const {chromium}=require('playwright-core')
     await card.click()
     await page.waitForTimeout(250)
     const drawer=el('#drawer')
+    const still=()=>drawer.evaluate(e=>Promise.all(e.getAnimations().map(a=>a.finished.catch(()=>{}))))
+    await still()
     const tall=await drawer.boundingBox()
     assert.ok(tall.width>=410&&tall.y>240&&tall.y+tall.height>=755,JSON.stringify(tall))
     // Expand drawer to 100% height in portrait via button & restore, then drag handle down to close
     await el('#expandDrawer').click()
+    await still()
     const expandedTall=await drawer.boundingBox()
     assert.ok(expandedTall.height>tall.height+100,JSON.stringify({tall,expandedTall}))
     await el('#expandDrawer').click()
+    await still()
+    // A short pull up fills the height, as in the changes sheet
+    const at=await el('#drawerHandle').boundingBox()
+    await page.mouse.move(at.x+at.width/2,at.y+at.height/2)
+    await page.mouse.down()
+    await page.mouse.move(at.x+at.width/2,at.y-50,{steps:6})
+    await page.mouse.up()
+    await still()
+    assert.deepEqual(await drawer.boundingBox(),expandedTall)
     const hBox=await el('#drawerHandle').boundingBox()
     await page.mouse.move(hBox.x+hBox.width/2,hBox.y+hBox.height/2)
     await page.mouse.down()

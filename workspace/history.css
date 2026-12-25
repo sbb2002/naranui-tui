@@ -37,7 +37,7 @@
   .gemini{--accent:#ff3e8a;--bg:linear-gradient(135deg,#2b1630,#4c1d4b)}
 .gpt{--accent:#38bdf8;--bg:linear-gradient(135deg,#102033,#183a54)}
 .claude{--accent:#d4af37;--bg:linear-gradient(135deg,#26201a,#3b2d1f)}
-.me{--accent:var(--ink);--bg:#dbe3ff}
+.me{--accent:#82e6ca;--bg:#a5eedb}
 
   .other{--accent:#b2a6fe;--bg:#302a49}
   article{display:flex;gap:12px;align-items:flex-start;margin:0 0 19px;position:relative}
@@ -45,7 +45,7 @@
   .avatar{border-radius:50%;display:grid;place-items:center;flex:none;width:38px;height:38px;color:var(--accent);background:var(--bg);border:1px solid color-mix(in srgb,var(--accent) 40%,transparent)}
   .avatar svg{height:23px;width:23px}
   .avatar img{display:block;width:100%;height:100%;border-radius:inherit}
-  .me .avatar{background:var(--hover)}
+  .me .avatar{background:#193e38}
   .content{min-width:0;flex:1;display:grid;grid-template-columns:auto 1fr;gap:5px 8px;overflow-wrap:anywhere}
   .meta{font-size:12px;color:var(--ink-2);gap:7px;flex-wrap:wrap;min-width:0}
   .meta b{font:650 14px "Segoe UI","Malgun Gothic";margin:0;color:color-mix(in srgb,var(--accent) 62%,var(--ink))}
@@ -54,8 +54,8 @@
   .text{display:block;max-width:100%;font-size:14px;line-height:1.65;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;word-break:keep-all;padding:0;user-select:text}
   .text:hover{filter:brightness(1.12)}
   .stamp{gap:4px;font-size:11px;font-variant-numeric:tabular-nums;color:var(--dim);white-space:nowrap}
-  .waiting,.draft{color:var(--need)}
-  .draft{color:var(--bad)}
+  .waiting,.draft{color:#ffce74}
+  .draft{color:#ffac96}
   &.bubble #history{background:var(--field)}
   &.bubble .avatar{border-radius:14px}
   &.bubble .meta{grid-column:1/-1}
@@ -66,7 +66,7 @@
   &.bubble .me .avatar{display:none}
   &.bubble .me .content{flex-direction:row-reverse}
   &.bubble .me .meta{justify-content:flex-end}
-  &.bubble .me .text{color:#161a33;border-radius:15px 3px 15px 15px}
+  &.bubble .me .text{color:#102b27;border-radius:15px 3px 15px 15px}
   &.stream article{padding:10px 0;margin:0}
   &.stream .message{grid-row:2;grid-column:1/-1}
   &.stream .text{color:var(--ink)}

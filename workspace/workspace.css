@@ -1,14 +1,14 @@
-/* Night city, the same colours as the blueprint. Each has one meaning: pink is chosen or new, blue is at work, green is done, yellow waits for the user. */
+/* Night city: the theme is the ground, the lines and the pink of what is chosen. Colours that tell a state are no part of it, see [data-status]. */
 body{
   --bg:#0a0c17;--bar:#101222;--pop:#171a2e;--field:#0f1120;--term:#0b0d18;--hover:#262a48;--sel:#1f2340;
   --line:#2b2f4e;--line-2:#4d5385;--ink:#e9f1ff;--ink-2:#b8bfdb;--ink-3:#939bbd;
-  --hot:#ff5cad;--hot-ink:#ff94c9;--hot-bg:#3a1730;--on-hot:#22040f;--need:#ffe14d;--need-bg:#332d10;--bad:#ff8a80;--bad-bg:#421a1c;
-  --tube:var(--hot) 34%,var(--core) 34% 66%,var(--hot) 66%;--core:#ffd9ec;--live:#22c8ff;--done:#25dc9f; /* a neon tube: a pale core between two edges */
+  --hot:#ff5cad;--hot-ink:#ff94c9;--hot-bg:#3a1730;--on-hot:#22040f;--need:#ffdf55;--need-bg:#393320;--bad:#ff8a80;--bad-bg:#421a1c;
+  --tube:var(--hot) 34%,var(--core) 34% 66%,var(--hot) 66%;--core:#ffd9ec; /* a neon tube: a pale core between two edges */
   --grid:#5f78d81c;accent-color:var(--hot);caret-color:var(--hot);scrollbar-color:var(--line-2) transparent}
 body[data-theme=light]{
   --bg:#dfe2f0;--bar:#eef0f9;--pop:#fff;--field:#eceef8;--term:#fff;--hover:#dde1f2;--sel:#fff;
   --line:#c8cce1;--line-2:#a4aaca;--ink:#191b33;--ink-2:#434869;--ink-3:#5a6084;
-  --hot:#b8106a;--hot-ink:#a50f5d;--hot-bg:#fde3f0;--on-hot:#fff;--core:#ff8cc6;--live:#0a9fd4;--done:#12a878;--need:#7a5600;--need-bg:#fff0bd;--bad:#b8271d;--bad-bg:#fde0dd;--grid:#7f8fc826}
+  --hot:#b8106a;--hot-ink:#a50f5d;--hot-bg:#fde3f0;--on-hot:#fff;--core:#ff8cc6;--need:#7a5600;--need-bg:#fbe8c8;--bad:#b8271d;--bad-bg:#fde0dd;--grid:#7f8fc826}
 *{box-sizing:border-box}
 :where(*){corner-shape:bevel} /* cut corners everywhere; only faces stay round */
 .face,.face img,.avatar,.avatar img{corner-shape:round}
@@ -27,10 +27,10 @@ button:hover,summary:hover,details[open] summary{background:var(--hover);color:v
 section{position:absolute;right:12px;top:42px;display:grid;background:var(--pop);box-shadow:0 8px 32px #0006;border-radius:12px;border:1px solid var(--line-2)}
 b{color:var(--hot-ink);margin-right:10px}
 small{padding:9px;color:var(--ink-3)}
-/* The settings: only what is chosen here. A switch goes on and off, in a box one is chosen of several. The line below names the one pointed at. */
-.flow,.twin{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px}
-.twin{grid-template-columns:1fr 1fr}
-#workflow{position:relative;width:46px;height:26px;margin-left:4px;padding:0;border-radius:9px;background:var(--line-2)}
+/* The settings: only what is chosen here. A switch goes on and off, in a box one is chosen of several. The line below explains the one pointed at. */
+.rows{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px 14px;padding-left:5px}
+.rows>span{color:var(--ink-2);font-size:12px;white-space:nowrap}
+#workflow{position:relative;justify-self:end;width:46px;height:26px;margin:4px;padding:0;border-radius:9px;background:var(--line-2)}
 #workflow svg{position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:7px;background:var(--bg);color:var(--ink-3);transition:translate .16s ease-out}
 #workflow[aria-pressed=true]{background:var(--hot)}
 #workflow[aria-pressed=true] svg{translate:20px 0;color:var(--hot-ink)}
@@ -61,7 +61,7 @@ main{position:relative;height:calc(100vh - 46px);margin-left:200px}
 #project:hover{background:var(--hover)}
 #project:disabled{opacity:.4;cursor:default}
 #spaces{overflow:auto;padding:2px 6px 8px;scrollbar-width:thin}
-.project{position:relative;--dot:var(--ink-3)}
+.project{position:relative;--dot:#99a6ba}
 .project .select{display:grid;grid-template-columns:8px minmax(0,1fr) auto;align-items:center;gap:3px 8px;width:100%;margin-bottom:2px;padding:8px;border-radius:9px;text-align:left}
 .project .select:before{content:'';width:8px;height:8px;border-radius:50%;background:var(--dot)}
 .project .select:hover{background:var(--hover)}
@@ -106,7 +106,7 @@ header svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.65;stroke-l
 #noPlan button{background:var(--field)}
 .plan[hidden]{display:none}
 
-.tab{display:flex;flex:none;align-items:center;border-right:1px solid var(--line);height:100%;--dot:var(--ink-3)}
+.tab{display:flex;flex:none;align-items:center;border-right:1px solid var(--line);height:100%;--dot:#99a6ba}
 .tab .select{display:flex;align-items:center;gap:7px;color:inherit;padding:0 7px 0 10px}
 .tab .end{cursor:pointer;font-size:16px;width:21px;height:21px;padding:0;line-height:18px;border-radius:6px;margin-right:5px}
 .tab .end:hover{background:var(--line-2)}
@@ -120,8 +120,9 @@ header svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.65;stroke-l
 .tab .addr{flex:none;font-size:11px;color:var(--ink-3)}
 .tab .status{font-size:11px;color:var(--dot)}
 .tab .status:before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--dot);margin-right:4px;vertical-align:1px}
-[data-status=running]{--dot:var(--live)}
-[data-status=done]{--dot:var(--done)}
+/* These tell a state and are no part of the theme. */
+[data-status=idle]{--dot:#66aaff}
+[data-status=running],[data-status=done]{--dot:#54df89}
 :is(.tab[data-status=running] .status,.project[data-status=running] .select):before{background:transparent;box-shadow:inset 0 0 0 1.5px var(--dot)}
 /* The cursor blinks with the same clock, if the program in the terminal wants it to */
 .xterm .xterm-cursor-blink{animation:none!important}
@@ -133,14 +134,14 @@ body[data-beat] :is(.tab[data-status=running] .status,.project[data-status=runni
 .tab[data-status=error]{background:var(--bad-bg)}
 .tab[data-status=ended] .status{display:none}
 .tab[data-status=ended] .name{opacity:.58}
-.tab[data-unread] .name:after{content:attr(data-count);background:var(--hot);color:var(--on-hot);font-weight:700;margin-left:5px;padding:1px 5px;border-radius:12px;font-size:10px}
+.tab[data-unread] .name:after{content:attr(data-count);background:#3765b0;color:white;margin-left:5px;padding:1px 5px;border-radius:12px;font-size:10px}
 #notice{color:var(--need);overflow-wrap:anywhere}
 .strip{container-type:inline-size}
 @container (max-width:220px){.tab:not([data-status=needs]) .status{font-size:0}.tab .select{gap:4px;padding:0 4px}}
 #empty{position:absolute;background:var(--field)}
 dialog{background:var(--pop);color:var(--ink);border:1px solid var(--line-2);padding:24px;border-radius:12px}
 dialog::backdrop{background:#0008}
-dialog button[value=close]{background:var(--bad-bg);color:var(--bad);float:right}
+dialog button[value=close]{background:#aa3946;color:white;float:right}
 .handle{background:var(--line);touch-action:none;z-index:3}
 .handle:hover,.handle:active{background:var(--hot)}
 #feedback{background:color-mix(in srgb,var(--hot) 19%,transparent);border:2px solid var(--hot);border-radius:6px;z-index:6;pointer-events:none;display:grid;place-items:center}
@@ -153,8 +154,8 @@ header button,header details,header section{-webkit-app-region:no-drag}
 header summary{font:20px "Segoe UI Symbol";width:36px}
 header>button{display:grid;place-items:center;flex:none;width:36px;height:32px;padding:0}
 header>button[aria-pressed=true]{background:var(--hot-bg);color:var(--hot-ink)}
-body.landing #gui{display:none}
-header section{width:248px;max-height:calc(100vh - 52px);overflow:auto;padding:8px;gap:6px}
+body.landing :is(#gui,#mail,#preview){display:none} /* nothing to show yet */
+header section{width:328px;max-height:calc(100vh - 52px);overflow:auto;padding:8px;gap:6px}
 
 #viewer{padding:10px;max-width:95vw}
 #viewer div{display:flex;align-items:center;gap:6px}
@@ -162,6 +163,16 @@ header section{width:248px;max-height:calc(100vh - 52px);overflow:auto;padding:8
 #caption{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #viewer img{display:block;max-width:90vw;max-height:76vh;margin:auto}
 
+#leave{width:min(420px,94vw)}
+#leave p{margin:6px 0 16px;font-size:12px;color:var(--ink-2)}
+#leave p:empty{margin:0 0 16px}
+#leave div{display:grid;gap:8px}
+#leave button{padding:12px 14px;text-align:left;font-weight:600;white-space:normal}
+#leave button span{display:block;margin-top:3px;font-size:12px;font-weight:400;line-height:1.5;color:var(--ink-2);word-break:keep-all}
+#leave button:is(:hover,:focus-visible){border-color:var(--hot);background:var(--hot-bg);color:var(--ink)}
+#leave .danger{color:var(--bad)}
+#leave .danger:is(:hover,:focus-visible){border-color:var(--bad);background:var(--bad-bg);color:var(--bad)}
+#leave button:last-child{justify-self:end;padding:8px 16px;border-color:#0000;background:none;font-weight:400}
 #launcher{width:min(520px,94vw);padding:26px;max-height:calc(100vh - 68px);overflow:auto;box-shadow:0 18px 60px #0004}
 #launcher:not(:modal){position:fixed;z-index:5;inset:46px 0 0;margin:auto}
 #launcher [hidden],header button[hidden]{display:none}
@@ -170,11 +181,12 @@ header section{width:248px;max-height:calc(100vh - 52px);overflow:auto;padding:8
 #launcher .launchTop{margin-bottom:20px}
 #launcher #cancelProject{font-size:22px;padding:2px 9px}
 #choices,#projectOptions{display:grid;gap:12px}
-#choices button,#launcher fieldset,#launcher input:not([type=checkbox]),#launcher select{border:1px solid var(--line-2);border-radius:9px;background:var(--field);color:inherit;font:inherit}
+#choices button,#leave button,#launcher fieldset,#launcher input:not([type=checkbox]),#launcher select{border:1px solid var(--line-2);border-radius:9px;background:var(--field);color:inherit;font:inherit}
 #choices button{display:grid;text-align:left;gap:6px;padding:16px 18px;white-space:normal}
 #choices b{font-size:15px}
-#choices span,#projectHelp,#projectPath{font-size:12px;line-height:1.6;color:var(--ink-2)}
-#projectHelp{margin:0}
+#choices span,#projectHelp,#projectPath,#levelHint{font-size:12px;line-height:1.6;color:var(--ink-2)}
+#projectHelp{margin:0;word-break:keep-all}
+#levelHint{text-align:right}
 #launcher #choices button:hover,#launcher #choices button:focus-visible{border-color:var(--hot);background:var(--hot-bg);color:var(--ink)}
 #launcher input:not([type=checkbox]){display:block;margin-top:6px;width:100%;padding:9px}
 #launcher select{padding:7px}
@@ -204,3 +216,4 @@ body.landing #desk,#noPlan{background:linear-gradient(var(--grid) 1px,#0000 1px)
 #sendRequest{color:var(--on-hot);background:var(--hot);padding:11px;font-weight:700}
 #sendRequest:disabled{opacity:.45}
 body[data-theme=light] .tab .status{color:var(--ink-2)}
+body[data-theme=light] #mailbox :is(.waiting,.draft){color:#904718}

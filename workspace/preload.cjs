@@ -13,5 +13,7 @@ contextBridge.exposeInMainWorld('host',{
   messages:(...args)=>ipcRenderer.invoke('messages',...args),
   clip:text=>ipcRenderer.invoke('clip',text),
   toggle:fn=>ipcRenderer.on('toggle',()=>fn()),
+  ask:fn=>ipcRenderer.on('ask',(_,question)=>fn(question)),
+  answer:choice=>ipcRenderer.send('answer',choice),
   reveal:fn=>ipcRenderer.on('reveal',(_,id)=>fn(id))
 })

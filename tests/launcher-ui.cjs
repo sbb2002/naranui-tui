@@ -33,7 +33,7 @@ const {design}=require('../workspace/project.cjs')
         setup:window.browseProject,plan:window.loadPlan,project:async()=>location.hash==='#restore'?
           {root:temp,last:0,terminals:[2,5],activeTab:5,cwds:{2:temp,5:temp+'\\Demo'},dirs:{5:temp+'\\Demo'}}:
           {root:temp,last:0,landing:true,terminals:[]},
-        output(fn){window.output=fn},toggle(){},cycle(){},reveal(){},peer(){},branch:async()=>'',
+        output(fn){window.output=fn},toggle(){},cycle(){},reveal(){},ask(){},peer(){},branch:async()=>'',
         messages:async()=>({theme:'dark',history:[],peers:[]}),
         shell(op,id,dir){if(op==='open')window.openedTabs.push([id,dir])}
       }
