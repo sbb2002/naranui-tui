@@ -41,6 +41,23 @@ const {design}=require('../workspace/project.cjs')
     await assert.rejects(sync(root,'a'))
     await sync(root,'a',{file:'demo.py'})
     assert.equal(design(root).pipeline.nodes.a.anchor,'@file')
+    // Work deep in a function shows, although the design keeps only the lines around its start.
+    const web=path.join(root,'walk.js'),body=Array.from({length:9},(_,i)=>'  step('+i+')')
+    const write=(open,lines,after='')=>fs.writeFileSync(web,[...open,...lines,'}','','','','function other(){','  rest('+after+')','}'].join('\n'))
+    const area=async()=>{const r=await review(dev,design(root));return [r.live.a.area,r.check.issues.a?.warning]}
+    for(const open of [['function walk(){'],['function walk()','{']]){
+      write(open,body)
+      await sync(root,'a',{file:'walk.js',anchor:'~function walk('})
+      assert.equal(design(root).pipeline.nodes.a.area,undefined)
+      const [before]=await area()
+      write(open,body,'1')
+      assert.deepEqual(await area(),[before,undefined],'another function')
+      write(open,body.with(7,'  run()'))
+      const [after,warning]=await area()
+      assert.notEqual(after,before)
+      assert.equal(warning,undefined)
+    }
+    await sync(root,'a',{file:'demo.py'})
     fs.unlinkSync(source)
     assert.ok((await inspect()).issues.a.warning)
     for(const bad of ['../demo.py','C:/user/a.py','//host/share/a.py','NUL.py'])assert.throws(()=>sourceFile(root,bad))
@@ -59,6 +76,6 @@ const {design}=require('../workspace/project.cjs')
     t.level='L4'
     save(plan)
     await assert.rejects(send())
-    console.log('PASS sync, verification, paths, baseline, agent, level, revision')
+    console.log('PASS sync, work inside a function, verification, paths, baseline, agent, level, revision')
   }finally{fs.rmSync(root,{recursive:true,force:true})}
 })()

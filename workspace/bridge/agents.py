@@ -2,6 +2,7 @@
 import ctypes as c
 from ctypes import wintypes as w
 import json
+import re
 import sys
 
 KNOWN = {"codex.exe": "Codex", "claude.exe": "Claude", "agy.exe": "Antigravity",
@@ -33,6 +34,33 @@ def snapshot():
         kernel.CloseHandle(w.HANDLE(handle))
 
 
+def command(pid):
+    """The command line of a process, empty if Windows does not tell."""
+    kernel, nt = c.WinDLL("kernel32"), c.WinDLL("ntdll")
+    kernel.OpenProcess.restype = w.HANDLE
+    handle = w.HANDLE(kernel.OpenProcess(0x1000, False, pid))  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        return ""
+    try:
+        size = w.ULONG()
+        nt.NtQueryInformationProcess(handle, 60, None, 0, c.byref(size))  # ProcessCommandLineInformation
+        data = c.create_string_buffer(max(size.value, 16))
+        if nt.NtQueryInformationProcess(handle, 60, data, len(data), c.byref(size)):
+            return ""
+        # A UNICODE_STRING: length in bytes, then the address of the text in this same buffer.
+        return c.wstring_at(c.c_void_p.from_buffer(data, 8).value, c.c_ushort.from_buffer(data).value // 2)
+    finally:
+        kernel.CloseHandle(handle)
+
+
+def resumes(name, line):
+    """Whether this command goes on with an old conversation. What else it says stays here."""
+    options = re.sub(r'"[^"]*"', '""', line)  # not the words of a quoted request
+    if name == "Codex":  # its -c sets an option
+        return bool(re.search(r"\sresume(?=\s|$)", options))
+    return bool(re.search(r"\s(-[cr]|--continue|--resume|--conversation|--from-pr)(?=[\s=]|$)", options))
+
+
 def identify(roots, rows):
     parents = {pid: parent for pid, parent, _ in rows}
     names = {}
@@ -60,5 +88,5 @@ if __name__ == "__main__":
                   if parent == root and exe in KNOWN]
         if len(direct) == 1:
             pid, name = direct[0]
-            result[root] = {"name": name, "pid": pid}
+            result[root] = {"name": name, "pid": pid, "resumed": resumes(name, command(pid))}
     print(json.dumps(result))

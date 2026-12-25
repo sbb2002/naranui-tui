@@ -80,7 +80,7 @@ function setup(folder,options){
     features:[{id:'design',name:'설계 시작',paths:[{label:'기본',steps:['brief']}]}]})
   const initial={'pipeline.json':json(plan),'pipeline.schema.json':json(schema),
     'project.json':json({name:path.basename(root),naranui:{enabled,defaultLevel:level},constraints:constraints.trim()})}
-  for(const key of ['README','philosophy','automation','decisions','progress'])initial[key+'.md']=template(key)
+  for(const key of ['README','design','philosophy','automation','decisions','progress'])initial[key+'.md']=template(key)
   const writes=[]
   function queue(file,content){
     const s=stat(file)

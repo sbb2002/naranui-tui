@@ -59,9 +59,18 @@ try{
   await p.keyboard.type('nara step a');await p.keyboard.press('Enter')
   await gui.locator('#activity').waitFor({state:'hidden'})
 
+  // A change of the code behind a block lights it without any report.
+  const walk=body=>fs.writeFileSync(path.join(root,'walk.js'),['function walk(){',...Array(9).fill('  step()'),'  '+body,'}'].join('\n'))
+  walk('stop()')
+  await require('../workspace/sync.cjs').sync(root,'a',{file:'walk.js',anchor:'~function walk('})
+  await p.waitForFunction(root=>looks.get(root)?.live.a,root)
+  assert.equal(await gui.locator('[data-agent=edit]').count(),0)
+  walk('run()')
+  await gui.locator('[data-node-id=a] .crew [data-agent=edit]').waitFor()
+
   await click(gui.locator('#historyBtn'))
   await p.locator('#mailbox[open]').waitFor()
   assert.deepEqual(errors,[])
-  console.log('PASS memo, agent answer, draft, broken file, step report, history')
+  console.log('PASS memo, agent answer, draft, broken file, step report, changed code, history')
 }finally{await quit(app);fs.rmSync(root,{recursive:true,force:true,maxRetries:8,retryDelay:200})}
 })()

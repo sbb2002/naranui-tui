@@ -41,14 +41,15 @@ class Broker{
     try{
       const found=await run('agents.py',list.map(p=>String(p.pid)))
       for(const peer of list){
-        const {name='',pid}=found[peer.pid]||{}
+        const {name='',pid,resumed}=found[peer.pid]||{}
         if(peer.auto!==name||peer.agent!==pid){
           peer.step=null
-          mode.connect(peer,pid)
+          mode.connect(peer,pid,resumed)
           peer.auto=name;peer.agent=pid;peer.ready=false
           if(!name)peer.reported='' // a crashed agent cannot clear its last report
           this.notify(peer)
         }
+        peer.kept=false
         if(pid&&peer.ready)this.flush(peer)
         else if(pid&&!peer.sending&&['idle','done'].includes(peer.state)&&(peer.guide&&!peer.guide.read||peer.messages.some(m=>!m.read))){
           // Some keys leave a blank input unchanged. No terminal render follows them.
@@ -98,7 +99,7 @@ class Broker{
     try{
       if(!await current()||!available())return
       // A single PowerShell comment if the CLI exits during the handoff.
-      const text=instruction?' # '+(guide.on?mode.instruction(peer.level):mode.off):' # <nara from="'+msg.src+'"> '+msg.wire.replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]/g,' ')+' </nara>'+
+      const text=instruction?' # '+mode.text(peer):' # <nara from="'+msg.src+'"> '+msg.wire.replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]/g,' ')+' </nara>'+
         (msg.reply?' 답은 이 화면에만 쓰면 전달되지 않습니다. 처리한 뒤 셸에서 실행해 회신하세요: '+msg.reply:'')
       const revision=peer.revision,menus=peer.menus
       peer.ready=false

@@ -29,11 +29,11 @@ function baseline(folder,project,replace=false){
 }
 async function review(folder,project){
   if(!project?.pipeline)return project
-  const check=await audit(project)
+  const {live,...check}=await audit(project)
   try{check.base=baseline(folder,project)}catch{check.baseError='비교 기준을 읽을 수 없습니다.'}
   const memo={notes:{}}
   try{memo.notes=notes.load(project.root).notes}catch(e){memo.notesError=e.message}
-  return {...project,check,...memo}
+  return {...project,check,live,...memo}
 }
 function recipients(broker,root){
   return [...broker.peers.values()].filter(p=>p.agent&&p.mode&&projectRoot(p.cwd,p.boundary)===root)

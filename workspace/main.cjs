@@ -244,6 +244,7 @@ ipcMain.on('shell',(e,op,id,a,b)=>{
       const opening=broker.peers.get('n'+id)
       opening.boundary=dir
       opening.cwd=cwd
+      opening.kept=restored.includes(id)
       workflow.applyDefaults(opening,projects.defaults(cwd,dir))
       const proc=core?core.open(id,{argv:[powershell(),...args,'-NoExit','-Command',CLEAN+';'+HOOK],cwd,env:own,dir}):
         pty.spawn(powershell(),[...args,'-NoExit','-Command',HOOK],{cwd,cols:80,rows:24,env:{...process.env,...own}})
@@ -294,6 +295,7 @@ ipcMain.on('shell',(e,op,id,a,b)=>{
   }
   if(op==='input'){peer.ready=false;peer.gate='editing';peer.revision++;peer.sent=null}
   if(op==='touch')peer.revision++
+  if(op==='used'){workflow.skip(peer);broker.notify(peer)}
   if(op==='write' && typeof a==='string') shell.write(a)
   if(op==='size' && [a,b].every(v=>Number.isInteger(v)&&v>=2&&v<=2000))shell.resize(a,b)
   if(op==='close'){shells.delete(id);broker.peers.delete('n'+id);end(shell)}

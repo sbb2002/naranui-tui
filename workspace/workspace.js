@@ -85,11 +85,11 @@ function watch(id,session,status){
 let pointed // the setting under the pointer or the focus
 function paintMode(){
   const s=sessions.get(focus),button=$('workflow')
-  const notice={queued:'지침 전송 대기',draft:'지침 초안 확인 필요',submitted:'지침 전송됨',indirect:'에이전트 직접 실행 필요'}[s?.notice]
+  const notice={queued:'지침 전송 대기',draft:'지침 초안 확인 필요',submitted:'지침 전송됨',skipped:'사용 중이라 지침 생략',indirect:'에이전트 직접 실행 필요'}[s?.notice]
   const on=s?.mode!==false
   button.disabled=!s||s.ended||s.mode===undefined
   button.setAttribute('aria-pressed',String(on))
-  button.toggleAttribute('data-wait',!!notice&&s.notice!=='submitted')
+  button.toggleAttribute('data-wait',!!notice&&!['submitted','skipped'].includes(s.notice))
   button.setAttribute('aria-label','n'+focus+' 나란히 '+(on?'ON':'OFF')+(notice?' · '+notice:''))
   $('useDefaults').hidden=!s?.pinned
   $('level').disabled=button.disabled||!on
@@ -132,9 +132,18 @@ function paintStatus(id){
   tab.querySelector('.end').title=name+' 닫기'
   btn.querySelector('.status').textContent=labels[status]
 }
+// Tells that the agent is in a conversation, so that it gets no opening instructions any more.
+function used(id){
+  const s=sessions.get(id)
+  if(s.used)return
+  s.used=true
+  host.shell('used',id)
+}
 function status(id,value){
   const s=sessions.get(id)
   if(!s||s.ended||value===s.status)return
+  if(s.status==='running')s.rested=Date.now()
+  if(['idle','done'].includes(value))s.guess=null
   s.status=value
   if(value==='done'&&s.auto&&id===focus)follow()
   host.shell('state',id,value)
@@ -149,9 +158,10 @@ host.peer(info=>{
   const was=s.reported||''
   s.reported=info.reported||''
   Object.assign(s,{step:info.step,pinned:info.pinned,level:info.level,mode:info.mode,notice:info.notice,name:info.name,auto:info.auto,agent:info.agent,override:info.override,unread:info.unread})
+  if(changed||info.step)s.guess=null
   if(changed){
     clearTimeout(s.settle);s.settle=null
-    s.dirty=!!info.auto&&!!s.dirty;s.ready=false;s.launch=''
+    s.dirty=!!info.auto&&!!s.dirty;s.ready=false;s.launch='';s.used=false
     if(info.auto||s.status!=='error')status(id,'idle')
     if(info.auto)host.where(id).then(dir=>moved(id,dir))
     inspectPrompt(id)
@@ -212,6 +222,7 @@ function inspectPrompt(id){
   const prompt=/^PS .+>+$/.test(line)
   if(s.auto&&!prompt){
     if(reports[s.reported]){
+      if(s.reported==='working')used(id)
       clearTimeout(s.settle);s.settle=null
       if(s.ready){s.ready=false;host.shell('ready',id,0)}
       if(s.gate!==gates[s.reported]){s.gate=gates[s.reported];host.shell('gate',id,s.gate)}
@@ -236,7 +247,7 @@ function inspectPrompt(id){
     if(s.ready){s.ready=false;host.shell('ready',id,0)}
     if(error)return status(id,'error')
     if(needs)return status(id,'needs')
-    if(busy){s.started=0;return status(id,'running')}
+    if(busy){used(id);s.started=0;return status(id,'running')}
     if(empty&&!choice){
       const settle=()=>{
         s.settle=null
@@ -367,6 +378,9 @@ function create(cwd,kept){
       s.settle=null
       acknowledge(id)
       if(text==='\r'||text==='\x03'){
+        // A request or a return to an old conversation, not an answer in a menu or another command.
+        const b=term.buffer.active
+        if(text==='\r'&&s.dirty&&/^[›❯>]\s*(?:\/(?:resume|continue)\b|(?![/\d])\S)/.test(rowText(b,b.baseY+b.cursorY)))used(id)
         if(text.includes('\r')&&(s.dirty||s.status==='needs')){
           s.started=Date.now()
           status(id,'running')
@@ -498,17 +512,34 @@ let plans=[{}],plan=plans[0],opened=new Set(),problem=''
 // One frame per project, never removed: it holds the user's notes.
 const designs=new Map()
 let queued=false
+const busy=s=>['running','needs','error'].includes(s.override||s.status)
+const within=(s,project)=>s.project?s.project===project:(s.cwd+'\\').startsWith(project+'\\') // its project is unknown until its tab has been open
 // The agents at work in a project: which block each has reported, what it does next and its state.
+// Without a report, guess tells that the block comes from the code that changed. edited: when the code of a block last changed.
 function activityFor(project){
   const agents=[]
   for(const [id,s] of sessions){
     if(s.ended||s.mode===false)continue
     const status=s.override||s.status,step=s.step?.root===project?s.step:null
-    const here=s.project?s.project===project:(s.cwd+'\\').startsWith(project+'\\') // its project is unknown until its tab has been open
-    if(!step&&!(s.auto&&here&&['running','needs','error'].includes(status)))continue
-    agents.push({id:'n'+id,name:s.name||'Terminal',face:faces[agentKind(s.auto||'')],status,step:step?.id,next:step?.next||[]})
+    if(!step&&!(s.auto&&within(s,project)&&busy(s)))continue
+    const guess=!step&&s.guess?.root===project?s.guess.id:undefined
+    agents.push({id:'n'+id,name:s.name||'Terminal',face:faces[agentKind(s.auto||'')],status,step:step?step.id:guess,guess:!!guess,next:step?.next||[]})
   }
-  return {agents}
+  const edited=Object.entries(looks.get(project)?.edited||{}).filter(([,at])=>Date.now()-at<FRESH)
+  return {agents,edited:Object.fromEntries(edited)}
+}
+// Compares the code of the blocks with the last look, a second or two ago. After a longer break nobody can tell when it changed.
+const looks=new Map(),FRESH=60000,GAP=10000
+function observe(project,live){
+  const now=Date.now(),last=looks.get(project)||{at:0,live:{},edited:{}}
+  const changed=now-last.at>GAP?[]:Object.keys(live).filter(id=>last.live[id]?.link===live[id].link&&last.live[id].area!==live[id].area)
+  looks.set(project,{at:now,live:{...last.live,...live},edited:{...last.edited,...Object.fromEntries(changed.map(id=>[id,now]))}})
+  if(!changed.length)return
+  // Only when a single agent was at work since then can it be the one. An agent that reports its blocks stays where it says.
+  const [s,other]=[...sessions.values()].filter(s=>s.auto&&!s.ended&&within(s,project)&&((s.override||s.status)==='running'||s.rested>last.at))
+  if(s&&!other&&!s.step&&busy(s)&&!changed.includes(s.guess?.id))s.guess={root:project,id:changed[0]}
+  setTimeout(queueActivity,FRESH+50)
+  queueActivity()
 }
 function queueActivity(){
   if(queued)return
@@ -525,7 +556,9 @@ function queueActivity(){
   })
 }
 function store(data){
-  const {notes,notesError,...rest}=data,memo=JSON.stringify([notes,notesError])
+  const {notes,notesError,live,...rest}=data,memo=JSON.stringify([notes,notesError])
+  delete data.live // seen once, or an old look would come back with the next memo
+  if(live)observe(data.root,live)
   const old=designs.get(data.root),json=JSON.stringify(rest)
   if(old&&old.memo!==memo){
     old.memo=memo

@@ -54,17 +54,18 @@ async function scan(root,nodes,fresh=false){
 }
 async function audit(project){
   const {root,pipeline}=project
-  const issues=Object.create(null)
+  const issues=Object.create(null),live=Object.create(null)
   let found
   try{found=await scan(root,pipeline.nodes)}catch(e){return {issues,error:e.message}}
   for(const node of Object.values(pipeline.nodes)){
     if(!node.file)continue
-    const span=found[node.id]
-    const warning=span?.error||(!span?'검사 실패':span.digest!==node.digest?'코드 변경':
+    const {area,...span}=found[node.id]||{error:'검사 실패'}
+    if(area)live[node.id]={link:node.file+' '+node.anchor,area}
+    const warning=span.error||(span.digest!==node.digest?'코드 변경':
       span.start!==node.start||span.end!==node.end?'위치 이동':'')
     if(warning)issues[node.id]={warning,...span}
   }
-  return {issues}
+  return {issues,live}
 }
 function writable(root){
   const dev=path.join(root,'.dev'),file=path.join(dev,'pipeline.json')
@@ -82,8 +83,8 @@ async function sync(dir,id,options={}){
   const source=options.file||node.file,anchor=options.anchor||(options.file?'@file':node.anchor)
   if(!source||!anchor)throw Error('소스 연결 필요 · nara sync ID --file 상대경로')
   const before=sourceFile(root,source)
-  const actual=(await scan(root,[{id,file:source,anchor}],true))[id]
-  if(!actual||actual.error)throw Error(actual?.error||'위치 확인 실패')
+  const {area,...actual}=(await scan(root,[{id,file:source,anchor}],true))[id]||{error:'위치 확인 실패'}
+  if(actual.error)throw Error(actual.error)
   const changed=node.digest!==actual.digest||source!==node.file||anchor!==node.anchor
   if(changed){
     delete node.code

@@ -31,7 +31,9 @@ let agent
   assert.equal(q.mode,true)
   await assert.rejects(cli(['on','extra']))
   assert.equal((await cli(['on'])).mode,true)
-  const pipeline=JSON.parse(mode.on.match(/\{.*\}/)[0])
+  const guides=path.resolve(__dirname,'../workspace/templates')
+  const pipeline=JSON.parse(fs.readFileSync(path.join(guides,'design.md'),'utf8').match(/```json\s+([\s\S]+?)```/)[1])
+  pipeline.nodes.a={...pipeline.nodes.search,id:'a'} // the example of the guide is a valid design
   assert.ok(pipeline.goal)
   assert.equal(pipeline.criteria[0].requireVerification,true)
   assert.ok(pipeline.criteria[0].steps.every(k=>pipeline.nodes[k]))
@@ -97,6 +99,7 @@ let agent
   p.state='idle'
   await broker.flush(p)
   assert.match(writes[0],/NARANUI ON.*L2/)
+  assert.ok(writes[0].length<600)
   assert.equal(writes[1],'\r')
   await broker.identify()
   p.ready=true;p.state='idle'
@@ -106,7 +109,24 @@ let agent
   mode.setLevel(p,'L4')
   assert.equal(broker.info(p).level,'L4')
   assert.equal(broker.info(q).level,'L2')
-  assert.match(mode.instruction(p.level),/L4 적용.*최종 산출물.*중간 검토/)
+  // Only files that exist are named: always, or when needed. Without a guide of its own the project gets the one of the app.
+  const says=options=>mode.instruction({cwd:tmp,...options}).match(/^NARANUI ON · (L\d).*?(?:\[항상 읽기\] (.*?)\. )?\[필요할 때만 읽기\] (.*?)\. (?:설계도가|\[작업)/).slice(1)
+  let [level,always,later]=says({level:'L4'})
+  assert.deepEqual([level,always,later.startsWith(path.join(guides,'README.md'))],['L4','.dev/pipeline.json (목표·완료 조건·진행 중인 블록)',true])
+  assert.ok(mode.instruction({level:'L4',cwd:tmp}).includes('최종 산출물'))
+  for(const name of ['README.md','decisions.md','progress.md'])fs.writeFileSync(path.join(tmp,'.dev',name),'')
+  const src=path.join(tmp,'src')
+  fs.mkdirSync(src)
+  ;[,always,later]=says({cwd:src})
+  assert.deepEqual([always.match(/\S+\.\w+/g),later.match(/\S+\.\w+/g)],[['../.dev/README.md','../.dev/pipeline.json','../.dev/progress.md'],['../.dev/decisions.md']])
+  assert.match(mode.instruction({cwd:src,boundary:src}),/설계도가 아직 없다/)
+  // Another level is one line, not everything again.
+  p.state='idle';p.ready=true
+  await broker.flush(p)
+  assert.match(writes[2],/NARANUI 단계 변경 · L4 자율/)
+  assert.ok(!writes[2].includes('읽기'))
+  writes.splice(2,2)
+  p.state='idle'
   await cli(['off'])
   p.ready=true
   await broker.flush(p)
@@ -126,7 +146,7 @@ let agent
   kept.state='idle';kept.ready=true
   kept.shell.write=s=>{writes.push(s);kept.revision++}
   await broker.flush(kept)
-  assert.match(writes[4],/NARANUI ON · L4 적용/)
+  assert.match(writes[4],/NARANUI ON · L4 .*읽기/)
   assert.equal(writes.length,5)
   assert.equal(broker.info(kept).notice,'draft')
   kept.ready=false
@@ -139,7 +159,28 @@ let agent
   assert.equal(writes.length,5)
   assert.equal((await send(()=>true)).delivery,'submitted')
   assert.equal(writes[6],'\r')
-  console.log('PASS L2, CLI, isolation, planned graph, approval hold, direct agent, toggle, restore, draft')
+  // An agent that already runs when its terminal is taken over, or that was given a request first, is left alone.
+  for(const already of [true,false]){
+    broker.kept=broker.savedModes=null
+    broker.register(1)
+    const own=broker.peers.get('n1'),got=[]
+    Object.assign(own,{shell:{pid:process.pid,write:s=>got.push(s)},kept:already})
+    await broker.identify()
+    if(!already){assert.equal(broker.info(own).notice,'queued');mode.skip(own)}
+    assert.equal(broker.info(own).notice,'skipped')
+    const flush=async()=>{own.state='idle';own.ready=true;await broker.flush(own);return got.splice(0).join('')}
+    assert.equal(await flush(),'')
+    mode.setMode(own,false)
+    assert.equal(await flush(),'','it was never told ON')
+    // The switch of the user sends it, also while the agent is at work.
+    mode.setMode(own,true);mode.skip(own)
+    assert.match(await flush(),/NARANUI ON/)
+    mode.setLevel(own,'L3')
+    assert.match(await flush(),/단계 변경 · L3/)
+    mode.setMode(own,false)
+    assert.match(await flush(),/NARANUI OFF/)
+  }
+  console.log('PASS L2, CLI, isolation, planned graph, approval hold, direct agent, toggle, restore, draft, files to read, agents in use')
 })().finally(async()=>{
   broker.close()
   if(agent&&agent.exitCode===null){const done=once(agent,'exit');agent.kill();await done}

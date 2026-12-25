@@ -13,7 +13,9 @@ try{
   const {root}=setup(temp,options)
   assert.throws(()=>setup(temp,options))
   const read=file=>fs.readFileSync(path.join(root,file),'utf8')
-  assert.ok(read('CLAUDE.md').includes('progress.md'))
+  assert.match(read('CLAUDE.md'),/\.dev\/README\.md.*항상 읽기/)
+  // The guide names every document that comes with it.
+  for(const name of fs.readdirSync(path.join(root,'.dev')).filter(n=>n.endsWith('.md')&&n!=='README.md'))assert.ok(read('.dev/README.md').includes('| '+name),name)
   assert.ok(!fs.existsSync(path.join(root,'GEMINI.md')))
   assert.ok(fs.statSync(path.join(root,'.dev/versions')).isDirectory())
   assert.deepEqual(JSON.parse(read('.dev/pipeline.schema.json')),schema)
