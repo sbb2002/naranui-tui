@@ -17,8 +17,10 @@ UTF-8 JSON으로 작성하고 공통 뷰어를 사용한다. HTML은 만들지 �
 ```
 
 - nodes의 키와 id는 일치해야 한다. steps에는 존재하는 블록 ID를 실행 순서대로 넣는다. 실패·재시도 경로는 paths에 추가한다. 코드 위치를 제공할 때만 file, anchor, start, end, digest를 모두 기록한다. digest는 소문자 SHA-256이다.
-- planned 예정, in_progress 구현 중, review 검토 대기, blocked 차단, done 구현 완료, verified 검증 보고. review와 blocked에는 필요한 결정과 차단 이유를 적는다.
-- 상황별 경로에는 선택 항목 `"role":"fallback"`과 갈라지는 조건 `"when":"저사양일 때"`를, 완료 조건에는 해당 기능의 id를 `"feature":"find"`처럼 적을 수 있다. 생략하면 앱이 블록 순서로 추정한다.
+- planned 예정, in_progress 작업 중, review 검토 대기, blocked 중단, done 완료, verified 검증 완료. review와 blocked에는 필요한 결정과 차단 이유를 적는다.
+- 경로가 갈라지면 어떤 조건에서 그 길로 가는지 경로마다 `"when":"검색 결과가 없을 때"`처럼 적는다. 사용자가 분기를 누르면 이 문장이 보인다. 앱은 steps를 비교해 갈라지는 곳에 분기를, 다시 만나는 곳에 합류선을 그리므로 갈라지기 전과 합류한 뒤의 단계도 같은 블록 ID로 모두 적는다. 앞 단계로 돌아가는 재시도는 `["check","input","check"]`처럼 되짚어 적는다.
+- `"role":"fallback"`은 앞의 방법이 실패했을 때 대신 쓰는 경로에만 붙인다. 기기나 입력에 따라 나뉘는 길은 폴백이 아니다. 함께 쓰는 블록이 없는 흐름은 다른 기능으로 나눈다.
+- 완료 조건에는 해당 기능의 id를 `"feature":"find"`처럼 적을 수 있다. 생략하면 앱이 블록 순서로 추정한다.
 - 조건의 모든 블록이 done 또는 근거가 있는 verified이면 충족된다. requireVerification이 true이면 모두 verified여야 한다. verified의 evidence 문자열에는 실행 방법과 실제 결과, 기록 위치를 남긴다. 측정하지 않은 값은 미확인으로 남긴다.
 - 편집기에서 pipeline.schema.json을 연결한다. 앱도 내장 스키마와 블록 참조를 검사한다. 오류가 나면 표시된 필드부터 수정한다.
 

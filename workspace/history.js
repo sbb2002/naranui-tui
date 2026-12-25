@@ -220,7 +220,7 @@ function initHistory(restoreFocus){
       if(token!==request||!box.open)return
       $('protocol').checked=data.enabled
       if(first)setView(data.view)
-      $('modeHint').textContent=data.enabled?'자동 포장':'일반 텍스트 그대로 전달'
+      $('modeHint').textContent=data.enabled?'주소와 순번을 붙여 전달':'일반 문장 그대로 전달'
       if(first||JSON.stringify(rows)!==JSON.stringify(data.history)){
         rows=data.history
         render()

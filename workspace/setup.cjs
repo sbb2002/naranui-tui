@@ -71,7 +71,7 @@ function setup(folder,options){
     /[<>:"/\\|?*\x00-\x1f]|\.$|^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(name)))
     throw Error('사용할 수 없는 프로젝트 이름입니다.')
   const root=create?path.join(dir,name):dir
-  if(create&&stat(root))throw Error('같은 이름의 폴더가 있습니다. 기존 프로젝트 전환을 사용하세요.')
+  if(create&&stat(root))throw Error('같은 이름의 폴더가 있습니다. ‘쓰던 폴더에 설계도 추가’를 사용하세요.')
   const info=create?{}:inspect(root)
   const dev=path.join(root,'.dev'),versions=path.join(dev,'versions')
   checkDir(versions)

@@ -58,7 +58,7 @@ try{
   await row('둘').locator('.select').click()
   await p.waitForSelector('.plan:not([hidden])')
   assert.equal(await row('one').getAttribute('data-status'),'needs')
-  assert.equal(await row('one').locator('.status').textContent(),'Needs you')
+  assert.equal(await row('one').locator('.status').textContent(),'확인 필요')
   await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].webContents.send('reveal',1)) // a click on its alert
   await until('the alert to switch the project',async()=>(await tabs())[0]===1)
   await run('y; Start-Sleep -Milliseconds 1500')

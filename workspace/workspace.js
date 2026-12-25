@@ -41,7 +41,12 @@ function spaceRow(sp){
   element('name','span',btn).textContent=name
   element('branch','span',btn)
   element('status','span',btn)
-  btn.onclick=()=>{enter(sp);select(focus)}
+  // What the row tells is one click away: a terminal that waits for the user comes first, with several one after another.
+  btn.onclick=()=>{
+    const waiting=['needs','error'].includes(row.dataset.status)?[...sessions].filter(([,s])=>s.space===sp&&(s.override||s.status)===row.dataset.status).map(([id])=>id):[]
+    enter(sp)
+    select(waiting[(waiting.indexOf(focus)+1)%waiting.length]??focus)
+  }
   end.textContent='×';end.title=name+' 프로젝트 닫기';end.setAttribute('aria-label',end.title)
   end.onclick=()=>{
     const ids=[...sessions.keys()].filter(id=>sessions.get(id).space===sp)
@@ -60,7 +65,7 @@ function paintSpaces(){
     const status=urgency.find(v=>all.includes(v))||'starting',[btn]=sp.row.children
     sp.row.dataset.status=status
     btn.setAttribute('aria-current',sp===space)
-    btn.title=[sp.dir,sp.branch,labels[status]].filter(Boolean).join(' · ')
+    btn.title=[sp.dir,sp.branch,labels[status],['needs','error'].includes(status)&&'누르면 그 터미널로'].filter(Boolean).join(' · ')
     btn.querySelector('.branch').textContent=sp.branch
     btn.querySelector('.status').textContent=labels[status]
   }
@@ -68,7 +73,7 @@ function paintSpaces(){
   $('project').title=sessions.size>=12?'터미널은 12개까지 열 수 있습니다.':'프로젝트 추가'
 }
 const LEAST={x:180,y:102}
-const labels={idle:'Idle',running:'Running',needs:'Needs you',done:'Done',error:'Error',ended:'종료됨',starting:'Starting'}
+const labels={idle:'대기 중',running:'작업 중',needs:'확인 필요',done:'응답 완료',error:'오류',ended:'종료됨',starting:'시작 중'} // the words of the blueprint, see agentStates there
 const reports={working:'running',blocked:'needs',error:'error'}
 const gates={working:'working',blocked:'permission',error:'error'}
 function watch(id,session,status){
@@ -131,6 +136,7 @@ function paintStatus(id){
   btn.setAttribute('aria-label',btn.title)
   tab.querySelector('.end').title=name+' 닫기'
   btn.querySelector('.status').textContent=labels[status]
+  spill(tab.parentElement)
 }
 // Tells that the agent is in a conversation, so that it gets no opening instructions any more.
 function used(id){
@@ -150,6 +156,7 @@ function status(id,value){
   paintStatus(id)
 }
 host.peer(info=>{
+  if(info.letter)for(const d of designs.values())d.el?.contentWindow.postMessage({letter:info.letter},'*')
   const id=Number(info.id.slice(1))
   const s=sessions.get(id)
   if(!s||s.ended)return
@@ -211,6 +218,38 @@ function blankPrompt(b,s){
     return false
   }
   return true
+}
+// What an agent is doing, by the last line on its screen that names a tool. Wording of Claude Code 2.1, Codex 0.180 and agy, 2026-12.
+const tools=Object.entries({
+  plan:/^(?:Updated Plan|Update Todos|TodoWrite|Updating plan)/,
+  edit:/^(?:(?:Update|Write|Edit|MultiEdit|NotebookEdit|Create|Delete)\(|(?:Edit(?:ed|ing)|Added|Deleted|Writ(?:ing|ten)|Wrote|Creat(?:ed|ing)) )/,
+  search:/^(?:(?:Search|Grep|Glob|Web ?Search|Web ?Fetch|Fetch)\(|Search(?:ed|ing)?\b|Fetch(?:ed|ing)\b|Exploring|List(?:ed|ing)?\b)/,
+  read:/^(?:Read(?:ing)?\b|Explored\b|Viewed\b)/,
+  run:/^(?:(?:Bash|PowerShell|Shell)\(|(?:Ran|Running|Waited for|Waiting for background)\b)/
+})
+function toolOn(lines){
+  for(const line of [...lines].reverse()){
+    if(/^[❯›>] \S/.test(line))return // the request: what stands above belongs to an earlier answer
+    // Claude folds finished calls into a line without a bullet. A └ line is output, unless it names a tool as Codex does.
+    const [,mark,words]=line.match(/^ {0,4}([●•○◦⏺⠀-⣿]|└|(?=(?:Searched|Searching|Read|Reading|Ran|Running)\b.* \d+ )) ?(\S.*)/)||[]
+    if(!words||/^Working|esc to (?:interrupt|stop)/.test(words))continue
+    const tool=tools.find(([,test])=>test.test(words))
+    if(tool||mark!=='└')return tool?.[0]
+  }
+}
+function watchTool(id){
+  const s=sessions.get(id)
+  if(!s?.auto||s.looking)return
+  s.looking=setTimeout(()=>{
+    s.looking=null
+    if(s.ended||(s.override||s.status)!=='running')return
+    const b=s.term.buffer.active,lines=[]
+    for(let i=b.baseY;i<b.baseY+b.cursorY;i++)lines.push(b.getLine(i)?.translateToString(true)||'')
+    const doing=toolOn(lines)
+    if(doing===s.doing)return
+    s.doing=doing
+    queueActivity()
+  },300)
 }
 function inspectPrompt(id){
   const s=sessions.get(id)
@@ -297,17 +336,19 @@ function inspectPrompt(id){
   }
   if(prompt)finish(id)
 }
-let theme='dark'
+let theme='dark',town=true // town: the blueprint is drawn as a town with the agents in it
 function terminalTheme(){
-  return theme==='light'?{background:'#ffffff',foreground:'#20314a',cursor:'#057761',selectionBackground:'#c9dffa'}:
-    {background:'#13161e',foreground:'#e1e7f2',cursor:'#75eacf',selectionBackground:'#374763'}
+  return theme==='light'?{background:'#ffffff',foreground:'#191b33',cursor:'#c2136f',selectionBackground:'#f6c9e0'}:
+    {background:'#0b0d18',foreground:'#e1e8fb',cursor:'#ff5cad',selectionBackground:'#5b2a55',
+      black:'#1b1e33',red:'#ff5a52',green:'#25dc9f',yellow:'#ffe14d',blue:'#6a9bff',magenta:'#ff5cad',cyan:'#22c8ff',white:'#c9d2ee',
+      brightBlack:'#737ba6',brightRed:'#ff8a80',brightGreen:'#7af0c6',brightYellow:'#fff0a0',brightBlue:'#9dbdff',brightMagenta:'#ff9ccd',brightCyan:'#8be6ff',brightWhite:'#ffffff'}
 }
 function setTheme(value){
   theme=value
   document.body.dataset.theme=value
   for(const btn of document.querySelectorAll('button[data-theme]'))btn.setAttribute('aria-pressed',btn.dataset.theme===value)
   for(const s of sessions.values())s.term.options.theme=terminalTheme()
-  for(const d of designs.values())d.el?.contentWindow.postMessage({theme},'*')
+  for(const d of designs.values())d.el?.contentWindow.postMessage({theme,town},'*')
 }
 for(const btn of document.querySelectorAll('button[data-theme]'))btn.onclick=()=>{
   setTheme(btn.dataset.theme)
@@ -326,7 +367,7 @@ function create(cwd,kept){
   term.open(el)
   // A restored terminal may hold a draft from before, so its prompt is checked as strictly as an edited one.
   sessions.set(id,{term,el,fit,cwd,space,status:'starting',dirty:!!kept,repaint:!!kept})
-  term.onWriteParsed(()=>inspectPrompt(id))
+  term.onWriteParsed(()=>{inspectPrompt(id);watchTool(id)})
   term.parser.registerOscHandler(9,data=>{
     if(data.startsWith('9;')){
       sessions.get(id).prompted=true
@@ -517,16 +558,18 @@ const within=(s,project)=>s.project?s.project===project:(s.cwd+'\\').startsWith(
 // The agents at work in a project: which block each has reported, what it does next and its state.
 // Without a report, guess tells that the block comes from the code that changed. edited: when the code of a block last changed.
 function activityFor(project){
-  const agents=[]
+  const agents=[],resting=[]
   for(const [id,s] of sessions){
     if(s.ended||s.mode===false)continue
     const status=s.override||s.status,step=s.step?.root===project?s.step:null
-    if(!step&&!(s.auto&&within(s,project)&&busy(s)))continue
+    if(!step&&!(s.auto&&within(s,project)))continue
+    const kind=agentKind(s.auto||''),who={id:'n'+id,name:s.name||'Terminal',kind,face:faces[kind],status,doing:status==='running'?s.doing:undefined}
+    if(!step&&!busy(s)){resting.push(who);continue}
     const guess=!step&&s.guess?.root===project?s.guess.id:undefined
-    agents.push({id:'n'+id,name:s.name||'Terminal',face:faces[agentKind(s.auto||'')],status,step:step?step.id:guess,guess:!!guess,next:step?.next||[]})
+    agents.push({...who,step:step?step.id:guess,guess:!!guess,next:step?.next||[]})
   }
   const edited=Object.entries(looks.get(project)?.edited||{}).filter(([,at])=>Date.now()-at<FRESH)
-  return {agents,edited:Object.fromEntries(edited)}
+  return {agents,resting,edited:Object.fromEntries(edited)}
 }
 // Compares the code of the blocks with the last look, a second or two ago. After a longer break nobody can tell when it changed.
 const looks=new Map(),FRESH=60000,GAP=10000
@@ -577,7 +620,8 @@ function sendNotes(d){
 }
 const requestBox=$('blockRequest'),drafts=new Map()
 let requestPending=false
-async function askEdit(project,id){
+// ask: words to begin with, unless a draft for this block is still there
+async function askEdit(project,id,ask=''){
   if(requestBox.open||requestPending)return
   const dir=project.data.root,key=JSON.stringify([dir,id])
   const form=$('requestForm'),target=$('requestTarget'),body=$('requestBody')
@@ -588,12 +632,12 @@ async function askEdit(project,id){
     return
   }
   const c=info.context
-  $('blockName').textContent=project.data.name+'  /  '+c.name+'  #'+id
+  $('blockName').textContent=project.data.name+'  /  '+c.name
   $('blockContext').textContent=JSON.stringify(c,null,2)
   $('contextDetails').open=false
-  target.replaceChildren(...info.targets.map(t=>new Option(t.id+' · '+t.name+' · '+t.level,t.id)))
+  target.replaceChildren(...info.targets.map(t=>new Option([t.name+' '+t.id,labels[sessions.get(Number(t.id.slice(1)))?.status],t.level].filter(Boolean).join(' · '),t.id)))
   if(info.targets.some(t=>t.id==='n'+focus))target.value='n'+focus
-  body.value=drafts.get(key)||''
+  body.value=drafts.get(key)||ask
   body.oninput=()=>drafts.set(key,body.value)
   send.disabled=!info.targets.length
   target.disabled=!info.targets.length
@@ -627,13 +671,23 @@ window.addEventListener('message',async e=>{
   if(!d?.data.pipeline)return
   const dir=d.data.root
   if(e.data==='pipeline-ready'){
-    e.source.postMessage({theme,check:d.data.check,activity:activityFor(dir),pipeline:d.data.pipeline},'*')
+    e.source.postMessage({theme,sprites:SPRITES,town,check:d.data.check,activity:activityFor(dir),pipeline:d.data.pipeline},'*')
     sendNotes(d)
     return
   }
+  if(e.data?.action==='town'&&typeof e.data.on==='boolean'){
+    town=e.data.on
+    for(const other of designs.values())if(other!==d)other.el?.contentWindow.postMessage({town},'*')
+    host.messages('town',town)
+  }
+  // Someone in the town was clicked.
+  if(e.data?.action==='terminal'){
+    const {agents,resting}=activityFor(dir),who=[...agents,...resting].find(a=>a.id===e.data.id)
+    if(who)select(Number(who.id.slice(1)))
+    return
+  }
   if(!visible||plan.root!==dir||d.el.hidden||!host.review)return
-  if(e.data?.action==='editBlock'&&Object.hasOwn(d.data.pipeline.nodes,e.data.id))await askEdit(d,e.data.id)
-  if(e.data?.action==='history')$('mail').click()
+  if(e.data?.action==='editBlock'&&Object.hasOwn(d.data.pipeline.nodes,e.data.id))await askEdit(d,e.data.id,String(e.data.ask||'').slice(0,1000))
   if(e.data?.action==='note'){
     const {op,node,id,body}=e.data
     const result=await host.review('note',dir,node,{op,id,body})
@@ -712,8 +766,7 @@ function toggle(){
   if(!visible)sessions.get(focus)?.term.focus()
 }
 host.toggle(toggle)
-$('gui').onclick=()=>{menu.open=false;toggle()}
-$('mail').addEventListener('click',()=>{menu.open=false})
+$('gui').onclick=toggle
 // Local raster images only. No project scripts or supplied HTML run here.
 const viewer=$('viewer'),images=$('images'),resultImage=$('resultImage')
 let files=[],index=0
@@ -726,7 +779,7 @@ function showImage(step){
   $('caption').textContent=(index+1)+' / '+files.length+'　'+file.name+' · '+new Date(file.lastModified).toLocaleString()
   $('prevImage').disabled=$('nextImage').disabled=files.length===1
 }
-$('preview').onclick=()=>{menu.open=false;images.click()}
+$('preview').onclick=()=>images.click()
 images.onchange=()=>{
   files=[...images.files].filter(f=>['image/png','image/jpeg','image/webp'].includes(f.type))
   images.value=''
@@ -767,7 +820,7 @@ for(const btn of document.querySelectorAll('[data-mode]'))btn.onclick=()=>{
 document.addEventListener('pointerdown',e=>{if(!menu.contains(e.target))menu.open=false})
 function closePane(...ids){
   const [id]=ids
-  askClose(ids,ids.length>1?'이 팬의 터미널 '+ids.length+'개 모두 닫기':(sessions.get(id).name||'Terminal '+id)+' · n'+id+' 닫기')
+  askClose(ids,ids.length>1?'이 칸의 터미널 '+ids.length+'개 모두 닫기':(sessions.get(id).name||'Terminal '+id)+' · n'+id+' 닫기')
 }
 function askClose(ids,title){
   const live=ids.filter(id=>!sessions.get(id)?.ended)
@@ -809,6 +862,8 @@ function place(el,{x,y,w,h}){
 function element(cls,tag='div',parent=desk){
   const el=document.createElement(tag);el.className=cls;parent.append(el);return el
 }
+// beat: the lights of running terminals. An animation without end would draw the whole window anew at the speed of the screen.
+setInterval(()=>{if(!document.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.toggleAttribute('data-beat')},650)
 let map // the design on screen. Hiding it, even for a moment, would take the cursor out of a memo or the search.
 function draw(){
   boxes=[]
@@ -823,6 +878,31 @@ function draw(){
   layout({x:0,y:0,w:desk.clientWidth,h:desk.clientHeight})
   for(const d of designs.values())if(d.el)d.el.hidden=d.el!==map
   mark(focus)
+}
+// A row of tabs with its + beside it. Tabs that do not fit are counted next to the +, which leads to them.
+function tabBar(r,kind,hint){
+  const strip=element('strip'),row=element('tabs','div',strip),more=element('more','button',strip),plus=element(kind,'button',strip)
+  place(strip,{...r,h:34})
+  more.hidden=true
+  plus.textContent='+';plus.title=hint;plus.setAttribute('aria-label',hint)
+  row.onscroll=()=>spill(row)
+  row.onwheel=e=>{if(!e.deltaX)row.scrollLeft+=e.deltaY}
+  return {strip,row,plus}
+}
+function spill(row){
+  const more=row.nextElementSibling,strip=row.parentElement
+  more.hidden=row.scrollWidth<=strip.clientWidth-47 // the room without this number: the + and the edges take 47
+  if(more.hidden)return
+  const {left,right}=row.getBoundingClientRect(),end=tab=>tab.getBoundingClientRect().right>right+2
+  const cut=[...row.children].filter(tab=>end(tab)||tab.getBoundingClientRect().left<left-2)
+  const next=cut.find(tab=>tab.dataset.status==='needs')||cut.find(end)||cut[0]
+  more.hidden=!next
+  if(!next)return
+  more.textContent=cut.length
+  more.dataset.status=next.dataset.status||''
+  more.title='가려진 탭 '+cut.length+'개 · 누르면 '+next.querySelector('.name').textContent
+  more.setAttribute('aria-label',more.title)
+  more.onclick=()=>next.querySelector('.select').click()
 }
 const spot=(e,axis)=>axis==='x'?e.clientX-desk.offsetLeft:e.clientY-desk.offsetTop
 function handle(r,axis,pos,move){
@@ -868,10 +948,9 @@ function divide(n,r){
   }).ondblclick=()=>{n.ratio=.5;draw()}
 }
 function planArea(r){
-  const strip=element('strip')
-  place(strip,{...r,h:34})
+  const {row,plus}=tabBar(r,'addPlan','다른 프로젝트의 설계도 추가')
   for(const p of plans.filter(p=>!p.closed)){
-    const tab=element(p===plan?'tab active':'tab','div',strip),btn=element('select','button',tab)
+    const tab=element(p===plan?'tab active':'tab','div',row),btn=element('select','button',tab)
     const {name,root}=designs.get(p.root)?.data||{},first=p===plans[0]
     element('name','span',btn).textContent=first?'설계도':name||'새 설계도'
     if(first&&name)element('addr','span',btn).textContent=name+(p.apart?' · 터미널과 다른 폴더':'')
@@ -896,11 +975,9 @@ function planArea(r){
       sessions.get(focus)?.term.focus()
     }
   }
-  const plus=element('addPlan','button',strip)
-  plus.textContent='+';plus.title='다른 프로젝트의 설계도 추가';plus.setAttribute('aria-label',plus.title)
   plus.onclick=()=>{plan={};plans.push(plan);draw();pick(plan)}
-  const active=strip.querySelector('.active')
-  strip.scrollLeft=Math.max(0,active.offsetLeft+active.offsetWidth+35-strip.clientWidth)
+  spill(row)
+  row.querySelector('.active').scrollIntoView({block:'nearest',inline:'nearest'})
   const d=designs.get(plan.root),body={...r,y:r.y+34,h:Math.max(0,r.h-34)}
   if(d?.data.pipeline&&!plan.missing){
     if(!d.el){
@@ -924,11 +1001,10 @@ function planArea(r){
   choose.textContent='프로젝트 폴더 선택';choose.onclick=()=>pick(p)
 }
 function paneArea(n,r){
-  const strip=element('strip')
+  const {strip,row,plus}=tabBar(r,'add','새 터미널')
   strip.dataset.active=n.active
-  place(strip,{...r,h:34})
   for(const id of n.ids){
-    const tab=element(id===n.active?'tab active':'tab','div',strip)
+    const tab=element(id===n.active?'tab active':'tab','div',row)
     tab.dataset.tab=id
     const btn=element('select','button',tab)
     const name='Terminal '+id
@@ -945,12 +1021,10 @@ function paneArea(n,r){
     end.onclick=()=>closePane(id)
     paintStatus(id)
   }
-  const plus=element('add','button',strip)
-  plus.textContent='+';plus.title='새 터미널'
   plus.disabled=sessions.size>=12
   plus.onclick=()=>add(n)
-  const active=strip.querySelector('.active')
-  strip.scrollLeft=Math.max(0,active.offsetLeft+active.offsetWidth+35-strip.clientWidth)
+  spill(row)
+  row.querySelector('.active').scrollIntoView({block:'nearest',inline:'nearest'})
   const s=sessions.get(n.active)
   place(s.el,{...r,y:r.y+34,h:Math.max(0,r.h-34)})
   if(r.h>70&&r.w>80)s.fit.fit()
@@ -1060,7 +1134,10 @@ setInterval(async()=>{
     if(current===plan&&dir===current.root&&data?.root===dir&&store(data))draw()
   }finally{reading=false}
 },1200)
-host.messages().then(data=>setTheme(data.theme==='light'?'light':'dark'))
+host.messages().then(data=>{
+  town=data.town!==false
+  setTheme(data.theme==='light'?'light':'dark')
+})
 host.project(false).then(data=>{
   problem=data.coreError
   next=data.last // before any new tab, so it gets no address the kept history uses

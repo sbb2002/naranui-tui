@@ -1,0 +1,34 @@
+{
+  "claude": {
+    "size": [64, 74],
+    "cells": ["idle", "walk1", "walk2", "hit", "write", "ask", "rest", "cheer", "walk3", "lift", "type", "read", "look", "float", "dizzy", "sleep"],
+    "moves": {
+      "idle": [2, "idle", "idle", "idle~", "idle~"],
+      "walk": [8, "walk1", "walk2^1", "walk3", "walk2^1"],
+      "build": [6, "lift", "lift", "lift~", "hit", "hit", "hit"],
+      "type": [4, "type", "type~"],
+      "write": [3, "write", "write~"],
+      "read": [1, "read", "read~"],
+      "look": [2, "look", "look>1", "look>2", "look>1"],
+      "ask": [4, "ask", "ask^2", "ask", "ask~"],
+      "rest": [1, "rest", "rest~"],
+      "cheer": [8, "idle~", "cheer", "cheer^4", "cheer^6", "cheer^4", "cheer"],
+      "float": [3, "float", "float^1"],
+      "dizzy": [5, "dizzy", "dizzy>1", "dizzy", "dizzy>-1"],
+      "sleep": [1, "sleep", "sleep~"]
+    }
+  },
+  "gpt": {"like": "claude"},
+  "gemini": {"like": "claude"},
+  "town": {
+    "cells": ["planned", "working", "done", "review", "blocked", "proof", "shop", "tower",
+      "machine", "fire1", "fire2", "fire3", "lamp", "gate", "open1", "open2", "letter1", "letter2"],
+    "grow": ["machine", "lamp", "gate", "open1", "open2"],
+    "moves": {
+      "planned": [1, "planned"], "working": [1, "working"], "review": [1, "review"], "blocked": [1, "blocked"], "proof": [1, "proof"],
+      "done": [1, "done"], "shop": [1, "shop"], "tower": [1, "tower"],
+      "machine": [1, "machine"], "lamp": [1, "lamp"], "gate": [1, "gate"],
+      "fire": [6, "fire1", "fire2", "fire1", "fire3"], "open": [3, "open1", "open2"], "letter": [6, "letter1", "letter2"]
+    }
+  }
+}

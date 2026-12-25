@@ -200,7 +200,7 @@ class Broker{
           this.update({...this.info(peer),probe:true})
           this.flush(peer)
         }
-        return {id:peer.id,...mode.state(peer),commands:'nara on | nara off | nara help'}
+        return {id:peer.id,...mode.state(peer),commands:'nara on | nara off | nara ls (열린 AI 터미널) | nara send n2 "내용" (다른 AI에게) | nara wait 30 (답 받기) | nara help'}
       // Not the folder itself: PowerShell 5.1 garbles Korean from a pipe, which would break the JSON.
       case 'ls':return {self:peer.id,a2a:this.enabled,peers:this.snapshot().peers.map(p=>({...p,sameProject:this.peers.get(p.id).boundary===peer.boundary}))}
       case 'name':{
@@ -289,8 +289,9 @@ class Broker{
     target.messages.push(entry)
     this.history.push(entry)
     if(this.history.length>100)this.history.shift()
-    if(valid){this.notify(target);return this.receipt(entry)}
-    this.update({...this.info(target),probe:true})
+    const letter={from:src,to:dst}
+    if(valid){this.update({...this.info(target),letter});return this.receipt(entry)}
+    this.update({...this.info(target),letter,probe:true})
     this.flush(target)
     // Give a ready terminal time to paste and submit. The queue remains live on timeout.
     const deadline=Date.now()+2400

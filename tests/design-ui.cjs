@@ -126,27 +126,47 @@ assert.ok(data.pipeline,data.error)
     await frame.locator('#criteria [data-complete=true]').waitFor({state:'attached'})
     assert.equal(await count.textContent(),'1/2')
 
+    // A project that waits leads to the terminal that waits, one after another.
+    await page.evaluate(()=>{for(let i=0;i<5;i++)add(find(1));status(1,'needs');status(3,'needs');select(5)})
+    const row=page.locator('.project .select')
+    assert.equal(await row.locator('.status').textContent(),'확인 필요')
+    const front=()=>page.evaluate(()=>focus)
+    await row.click();assert.equal(await front(),1)
+    await row.click();assert.equal(await front(),3)
+    // Tabs that do not fit are counted beside the +, which stays free. The number leads to them, to one that waits first.
+    const strip=page.locator('.strip[data-active]'),more=strip.locator('.more')
+    await page.evaluate(()=>{status(3,'running');select(6)})
+    assert.equal(await strip.evaluate(e=>{
+      const plus=e.querySelector('.add').getBoundingClientRect(),row=e.querySelector('.tabs').getBoundingClientRect()
+      return row.right<=plus.left&&plus.right<=e.getBoundingClientRect().right
+    }),true)
+    assert.ok(Number.parseInt(await more.textContent())>0)
+    assert.equal(await more.getAttribute('data-status'),'needs')
+    await more.click();assert.equal(await front(),1)
+    await page.evaluate(()=>{for(const n of [2,3,4,5,6])disposeTab(n)})
+    assert.equal(await more.isVisible(),false)
+
     // v0.4.1 checks: status color, working tabs, #tools hit area + history action, notes protocol, canvas menu, user-select
     assert.ok(await card.getAttribute('data-status'))
     assert.equal(await card.evaluate(el=>getComputedStyle(el).userSelect),'none')
     assert.equal(await frame.locator('#drawer .pane-scroll').evaluate(el=>getComputedStyle(el).userSelect),'text')
-    // Canvas menu translucent at rest, zoom & reset back to auto-fit
-    assert.equal(await frame.locator('.canvas-menu').evaluate(el=>getComputedStyle(el).opacity),'0.5')
+    // The bar stands above the map, zoom & reset back to auto-fit
+    assert.ok(await frame.locator('#canvasBar').evaluate(el=>el.getBoundingClientRect().bottom<=document.querySelector('#canvasWrap').getBoundingClientRect().top))
     const baseZoom=await frame.locator('#zoomResetBtn').textContent()
     await frame.locator('#zoomInBtn').click()
     assert.notEqual(await frame.locator('#zoomResetBtn').textContent(),baseZoom)
     await frame.locator('#fitBtn').click()
     assert.equal(await frame.locator('#zoomResetBtn').textContent(),baseZoom)
-    assert.match(await frame.locator('#goalToggle').innerText(),/^COMPLETE\s+\d+\/\d+$/)
-    // More menu (#tools) clickable & history button posts {action:'history'}
+    assert.match(await frame.locator('#goalToggle').innerText(),/^완료\s+\d+\/\d+$/)
+    // More menu (#tools) clickable
     await page.evaluate(()=>{
       window.planMessages=[]
       window.addEventListener('message',e=>{if(e.data&&typeof e.data==='object')window.planMessages.push(e.data)})
     })
     await frame.locator('#tools summary').click()
     assert.equal(await frame.locator('#tools').evaluate(el=>el.open),true)
-    await frame.locator('#historyBtn').click()
-    await page.waitForFunction(()=>window.planMessages.some(m=>m.action==='history'))
+    assert.equal(await frame.locator('#copyNotesBtn').isVisible(),true)
+    await page.keyboard.press('Escape')
     // Workspace notes protocol: no author selector, add/edit/delete messages, error preserves draft, HTML escaped
     await card.click()
     assert.equal(await frame.locator('#newNoteAuthor').count(),0)

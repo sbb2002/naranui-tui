@@ -14,7 +14,7 @@ const {chromium}=require('playwright-core')
         {id:'a'+i,name,note:i===1?'방향키로 걸을 때 속도를 조절한다.':'장면을 구성한다.',status:'done'}]))
       Object.assign(nodes.a1,{file:'walk.js',start:1,end:8,digest:'a'.repeat(64),anchor:'@file'})
       const pipeline={nodes,goal:'해변 산책',criteria:[{label:'이동',steps:['a1']}],
-        features:[{name:'해변 산책',id:'walk',paths:[{label:'기본 경로',steps:Object.keys(nodes)},{label:'시점만',steps:['a3']}]}]}
+        features:[{name:'해변 산책',id:'walk',paths:[{label:'기본 경로',steps:Object.keys(nodes)},{label:'시점만',steps:['a0','a3']}]}]}
       const prev=structuredClone(pipeline)
       prev.nodes.a1.note='일정한 속도로 걷는다.'
       prev.nodes.old={id:'old',name:'정지 화면',note:'사진',status:'done'}
@@ -76,6 +76,14 @@ const {chromium}=require('playwright-core')
     await shot('reviewWide')
     await el('#closeDrawer').click()
     await size(850,540)
+    // A way without a condition: the card says so, and hands an agent the words to have it written down.
+    await el('.filter-chip').first().click()
+    await el('.flow-diamond').click()
+    await el('#branch .btn').click()
+    await page.locator('#blockRequest[open]').waitFor()
+    assert.equal(await page.inputValue('#requestBody'),'설계도 ‘해변 산책’의 경로 ‘기본 경로’, ‘시점만’에 언제 그 길로 가는지 "when"으로 적어 줘.')
+    assert.match(await page.textContent('#blockName'),/풍경 불러오기/)
+    await page.click('#dismissRequest')
     await el('#changeToggle').click()
     await el('#changes:popover-open').waitFor()
     // The sheet snaps: a short pull up fills the height, a short pull down closes it, less than that changes nothing.
@@ -110,7 +118,10 @@ const {chromium}=require('playwright-core')
     assert.deepEqual(await sheet(),full)
     await el('#expandChanges').click()
     assert.deepEqual(await sheet(),half)
-    for(const k of ['removed','added','changed'])assert.equal(await el('#changeList [data-change='+k+']').count(),1)
+    // Only what changed: neither the condition that is the same, nor a path as a wall of text.
+    assert.deepEqual(await el('#changeList .changeRow').evaluateAll(all=>all.map(e=>e.dataset.change+' '+e.querySelector('strong,button').textContent)),
+      ['changed 경로 수정 · 해변 산책 · 기본 경로','added 경로 추가 · 해변 산책 · 시점만','changed 수정 · 산책 속도 조정','added 추가 · 시점 전환','removed 삭제 · 정지 화면'])
+    assert.deepEqual(await el('#changeList ins b').allTextContents(),['시점 전환'],'the step that is new')
     await shot('reviewChanges')
     await el('#saveBaseline').click()
     await el('#saveBaseline').click()

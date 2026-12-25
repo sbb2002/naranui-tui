@@ -17,7 +17,7 @@ const {chromium}=require('playwright-core')
         {id:'send',name:'전송',paths:[{label:'기본',steps:['a','d','e']}]}]}}
       window.testData=data
       window.host={project:async()=>({root:data.root,last:0}),plan:async()=>structuredClone(data),branch:async()=>'',where:async()=>data.root,
-        output(){},cycle(){},toggle(){},reveal(){},peer(fn){window.receive=fn},messages:async()=>({theme:'dark',history:[],peers:[]}),
+        output(){},cycle(){},toggle(){},reveal(){},peer(fn){window.receive=fn},messages:async()=>({theme:'dark',town:false,history:[],peers:[]}),
         shell(op,id){if(op==='open')queueMicrotask(()=>window.receive({id:'n'+id,mode:true,level:'L2'}))}}
       window.say=(n,name,state,...steps)=>{
         receive({id:'n'+n,mode:true,level:'L2',agent:100+n,name,auto:name,step:steps.length?{root:data.root,id:steps[0],next:steps.slice(1)}:null})
@@ -55,10 +55,10 @@ const {chromium}=require('playwright-core')
     assert.ok(await ring('d')>.9)
     assert.equal(await ring('a'),0)
     // The light tells how long ago it was, also on a block that is drawn again or changed again.
-    const age=ms=>el('.graph-node[data-node-id=d]').evaluate((e,ms)=>{const [a]=document.getAnimations().filter(a=>a.animationName==='edited');if(ms)a.currentTime=ms;return a.effect.getComputedTiming().progress},ms)
-    assert.ok(Math.abs(await age(30000)-.5)<.05)
+    await el('.graph-node[data-node-id=d]').evaluate(e=>{e.dataset.edited-=30000;fade(e)})
+    assert.ok(Math.abs(await ring('d')-.5)<.05)
     await edit('d')
-    await until('a new light',async()=>await age()<.05)
+    await until('a new light',async()=>await ring('d')>.95)
     assert.equal(await el('#activity').isVisible(),false)
     await el('.graph-node[data-node-id=d] .lamp').hover()
     await until('tip',async()=>await el('#tip').textContent()==='예정 · 방금 코드가 바뀜')

@@ -113,8 +113,8 @@ for(let n=0;;n++){
 }
 // Not localStorage: with a second window open, Chromium waits 6 s for its lock.
 const workflow=require('./bridge/mode.cjs')
-const overlay=theme=>theme==='light'?{color:'#eaf0f7',symbolColor:'#24344b',height:46}:{color:'#1e222d',symbolColor:'#edf1f7',height:46}
-const prefs={theme:'dark',a2a:true,view:'bubble'}
+const overlay=theme=>theme==='light'?{color:'#eef0f9',symbolColor:'#191b33',height:45}:{color:'#101222',symbolColor:'#e9f1ff',height:45}
+const prefs={theme:'dark',a2a:true,view:'bubble',town:true}
 const savePrefs=()=>{if(!testing)try{fs.writeFileSync(settings,JSON.stringify(prefs))}catch(error){console.error(error)}}
 let win,broker,settings,core,coreError='',restored=[],mail,keep=false,last=0,cwds={},dirs={}
 const powershell=()=>join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe')
@@ -224,9 +224,10 @@ ipcMain.handle('messages',async(e,op,a,b)=>{
     prefs.theme=a
     if(process.platform==='win32')win.setTitleBarOverlay(overlay(a))
   }
+  if(op==='town'&&typeof a==='boolean')prefs.town=a
   if(op==='view'&&['bubble','stream'].includes(a))prefs.view=a
   if(op)savePrefs()
-  return {...broker.snapshot(),theme:prefs.theme,view:prefs.view}
+  return {...broker.snapshot(),theme:prefs.theme,view:prefs.view,town:prefs.town}
 })
 function send(...args){
   if(win && !win.isDestroyed()) win.webContents.send('output', ...args)
@@ -313,6 +314,7 @@ app.whenReady().then(()=>{
       if(saved.theme==='light')prefs.theme='light'
       prefs.a2a=saved.a2a!==false
       if(saved.view==='stream')prefs.view='stream'
+      prefs.town=saved.town!==false
       prefs.place=saved.place
     }catch{}
   }
@@ -322,7 +324,7 @@ app.whenReady().then(()=>{
   // A hidden window delays terminal parsing by ~1s, longer than the 350ms menu check in broker flush().
   win=new BrowserWindow({
     ...(process.platform==='win32'?{titleBarStyle:'hidden',titleBarOverlay:overlay(prefs.theme)}:{}),
-    width:1450,height:950,minWidth:800,minHeight:540,backgroundColor:'#13161e',show:!process.argv.includes('--test-hidden'),
+    width:1450,height:950,minWidth:800,minHeight:540,backgroundColor:'#0a0c17',show:!process.argv.includes('--test-hidden'),
     webPreferences:{backgroundThrottling:false,preload:join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false}})
   win.removeMenu()
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}))

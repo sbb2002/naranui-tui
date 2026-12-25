@@ -51,11 +51,11 @@ try{
   assert.equal(await working.getAttribute('data-node-id'),'b')
   assert.equal(await gui.locator('[data-node-id=a] .crew [data-agent=next]').count(),1)
   await p.evaluate(()=>status(1,'needs'))
-  await gui.locator('[data-node-id=b] .crew [data-agent=needs]').waitFor()
+  await gui.locator('.actor[data-agent=needs] .cry').waitFor() // in the town the agent itself calls for the user
   assert.equal(await working.count(),0)
   await p.waitForFunction(()=>{const b=sessions.get(1).term.buffer.active;return Array.from({length:b.length},(_,i)=>b.getLine(i).translateToString(true)).includes('onward')})
   await p.keyboard.press('Control+c')
-  await gui.locator('[data-node-id=b] .crew :is([data-agent=done],[data-agent=idle])').waitFor()
+  await gui.locator('.actor:is([data-agent=done],[data-agent=idle]) small').waitFor()
   await p.keyboard.type('nara step a');await p.keyboard.press('Enter')
   await gui.locator('#activity').waitFor({state:'hidden'})
 
@@ -68,7 +68,7 @@ try{
   walk('run()')
   await gui.locator('[data-node-id=a] .crew [data-agent=edit]').waitFor()
 
-  await click(gui.locator('#historyBtn'))
+  await require('./settings.cjs')(p,'#mail')
   await p.locator('#mailbox[open]').waitFor()
   assert.deepEqual(errors,[])
   console.log('PASS memo, agent answer, draft, broken file, step report, changed code, history')

@@ -120,6 +120,9 @@ let agent
   ;[,always,later]=says({cwd:src})
   assert.deepEqual([always.match(/\S+\.\w+/g),later.match(/\S+\.\w+/g)],[['../.dev/README.md','../.dev/pipeline.json','../.dev/progress.md'],['../.dev/decisions.md']])
   assert.match(mode.instruction({cwd:src,boundary:src}),/설계도가 아직 없다/)
+  // An agent is told of the others and how to reach them, or it calls them behind the user's back.
+  for(const said of [mode.instruction({cwd:tmp}),mode.instruction({cwd:src,boundary:src}),fs.readFileSync(path.join(guides,'README.md'),'utf8')])
+    for(const word of ['nara ls','nara send','nara wait 30'])assert.ok(said.includes(word),word)
   // Another level is one line, not everything again.
   p.state='idle';p.ready=true
   await broker.flush(p)

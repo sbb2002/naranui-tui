@@ -150,11 +150,11 @@ try{
   // Close every terminal of one pane, after one question; the other pane stays.
   await p.evaluate(id=>add(find(id)),b.id)
   const shown=await p.evaluate(id=>find(id).active,b.id)
-  await menu(shown,'이 팬의 터미널 모두 닫기')
+  await menu(shown,'이 칸의 터미널 모두 닫기')
   assert.match(await p.textContent('#closeTitle'),/2개 모두/)
   await p.click('#confirmClose [value=cancel]')
   assert.equal(await p.evaluate(()=>sessions.size),3)
-  await menu(shown,'이 팬의 터미널 모두 닫기')
+  await menu(shown,'이 칸의 터미널 모두 닫기')
   await p.click('#confirmClose [value=close]')
   await until('the whole pane to close',()=>p.evaluate(()=>sessions.size===1&&root.ids?.[0]===1&&focus===1))
   await p.evaluate(()=>{

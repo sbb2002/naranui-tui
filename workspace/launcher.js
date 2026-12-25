@@ -54,7 +54,7 @@ function initLauncher(host,start){
     const create=kind==='create'
     by('choices').hidden=true
     by('projectOptions').hidden=false
-    by('launchTitle').textContent=create?'새 프로젝트':'기존 프로젝트 전환'
+    by('launchTitle').textContent=create?'새 프로젝트':'쓰던 폴더에 설계도 추가'
     by('nameRow').hidden=!create
     by('projectName').required=create
     by('placeName').textContent=create?'위치':'대상 폴더'
@@ -65,7 +65,7 @@ function initLauncher(host,start){
     by('enabled').disabled=by('defaultLevel').disabled=!!info.current
     by('enabled').checked=info.current?.enabled??true
     by('defaultLevel').value=info.current?.defaultLevel||'L2'
-    by('finishProject').textContent=create?'생성하고 열기':'전환하고 열기'
+    by('finishProject').textContent=create?'생성하고 열기':'추가하고 열기'
     by('projectHelp').textContent=(create?'목표가 정해지면 구현 전에 설계도 초안을 구체화하세요.':
       '기존 .dev 파일과 설정은 보존하며 선택한 지침의 나란히 영역만 추가 또는 갱신합니다.')+
       (info.warning?' 기존 설계도 확인 필요 · '+info.warning:'')

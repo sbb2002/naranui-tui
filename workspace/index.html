@@ -7,31 +7,35 @@
 <body class="landing">
 <header><strong><i>∥</i> NARANUI</strong><span id="folder"></span>
 <div class="space"></div>
-<details><summary title="설정" aria-label="설정">⚙</summary><section>
-<div class="set">
-<button id="workflow" aria-pressed="true" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v16 M15 4v16"/></svg></button>
-<button id="gui" aria-label="설계도 열기·닫기 · Ctrl+Shift+G"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h8v6H3Z M13 14h8v6h-8Z M7 10v7h6"/></svg></button>
-<button id="mail" aria-label="전송 기록 · A2A"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 1 3 6.7 M3 5v7h6 M12 7v5l3 2"/></svg></button>
-<button id="preview" aria-label="결과 이미지 열기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3Z M3 16l5-5 4 4 3-3 6 6 M16 9h.01"/></svg></button>
-</div>
+<button id="gui" title="설계도 열기·닫기 · Ctrl+Shift+G" aria-label="설계도 열기·닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h8v6H3Z M13 14h8v6h-8Z M7 10v7h6"/></svg></button>
+<button id="mail" title="전송 기록" aria-label="전송 기록"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 1 3 6.7 M3 5v7h6 M12 7v5l3 2"/></svg></button>
+<button id="preview" title="결과 이미지 열기" aria-label="결과 이미지 열기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3Z M3 16l5-5 4 4 3-3 6 6 M16 9h.01"/></svg></button>
 <input id="images" type="file" multiple accept="image/png,image/jpeg,image/webp" hidden>
+<details><summary title="설정" aria-label="설정">⚙</summary><section>
+<div class="flow">
+<button id="workflow" aria-pressed="true" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12 M15 6v12"/></svg></button>
 <fieldset class="set" id="level" aria-label="자동화 단계">
 <label><input type="radio" name="level" value="L1" aria-label="L1 보조 · 지정한 단위만 수행">L1</label>
 <label><input type="radio" name="level" value="L2" aria-label="L2 협업 · 설계와 범위 합의 후 구현">L2</label>
 <label><input type="radio" name="level" value="L3" aria-label="L3 위임 · 목표와 제약 안에서 구현과 검증 위임">L3</label>
 <label><input type="radio" name="level" value="L4" aria-label="L4 자율 · 최종 목표까지 자율 진행, 승인 범위 유지">L4</label>
 </fieldset>
+</div>
 <div class="set" role="group" aria-label="설계도 위치">
 <button data-mode="axis x first term" aria-label="설계도를 오른쪽에"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="part" d="M12 5h9v14h-9Z"/><path d="M3 5h18v14H3Z M12 5v14"/></svg></button>
 <button data-mode="axis x first plan" aria-label="설계도를 왼쪽에"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="part" d="M3 5h9v14H3Z"/><path d="M3 5h18v14H3Z M12 5v14"/></svg></button>
 <button data-mode="axis y first term" aria-label="설계도를 아래에"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="part" d="M3 12h18v7H3Z"/><path d="M3 5h18v14H3Z M3 12h18"/></svg></button>
 <button data-mode="axis y first plan" aria-label="설계도를 위에"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="part" d="M3 5h18v7H3Z"/><path d="M3 5h18v14H3Z M3 12h18"/></svg></button>
 </div>
-<div class="set">
+<div class="twin">
+<div class="set" role="group" aria-label="크게 볼 쪽">
 <button data-mode="big term" aria-label="터미널 크게 · 설계도와 2:1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3Z M6.500 9.500l2.500 2.500-2.500 2.500 M12 14.500h4"/></svg></button>
 <button data-mode="big plan" aria-label="설계도 크게 · 터미널과 2:1"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="part" d="M3 5h18v14H3Z"/><path d="M3 5h18v14H3Z M6.500 8.500h4.500v3H6.500Z M13 12.500h4.500v3H13Z M8.700 11.500v2.500H13"/></svg></button>
+</div>
+<div class="set" role="group" aria-label="테마">
 <button data-theme="dark" aria-label="다크 테마"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <button data-theme="light" aria-label="브라이트 테마"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M12 3v2 M12 19v2 M3 12h2 M19 12h2 M5.600 5.600L7 7 M17 17l1.400 1.400 M5.600 18.400L7 17 M17 7l1.400-1.400"/></svg></button>
+</div>
 </div>
 <div class="note"><small id="scope"></small><button id="useDefaults" aria-label="프로젝트 기본 설정으로 복귀" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8.500 8.500 0 1 1-.4 5 M4 4v5h5"/></svg></button></div>
 </section></details></header>
@@ -39,9 +43,9 @@
   <form id="projectForm">
     <div class="launchTop"><h1 id="launchTitle">프로젝트 시작</h1><button type="button" id="cancelProject" aria-label="닫기">×</button></div>
     <div id="choices">
-      <button type="button" data-project="open"><b>프로젝트 열기</b><span>폴더를 선택해 터미널과 기존 설계도를 엽니다.</span></button>
+      <button type="button" data-project="open"><b>프로젝트 열기</b><span>폴더를 골라 터미널과 설계도를 이어서 봅니다.</span></button>
       <button type="button" data-project="create"><b>새 프로젝트</b><span>새 폴더에 개발 지침과 설계도 초안을 만듭니다.</span></button>
-      <button type="button" data-project="convert"><b>기존 프로젝트 전환</b><span>기존 파일을 유지하고 나란히 문서를 추가합니다.</span></button>
+      <button type="button" data-project="convert"><b>쓰던 폴더에 설계도 추가</b><span>있던 파일은 그대로 두고 설계도와 개발 지침만 넣습니다.</span></button>
     </div>
     <div id="projectOptions" hidden>
       <label id="nameRow">프로젝트 이름<input id="projectName" maxlength="100" autocomplete="off"></label>
@@ -98,8 +102,8 @@
     </div>
     <div id="history" tabindex="0" aria-label="대화 목록"></div>
   </div>
-  <footer><span>모두 종료하면 삭제 · 유지하고 닫으면 보관</span><output id="notice"></output><span class="space"></span>
-    <span id="modeHint"></span><label>A2A/1.1 <input type="checkbox" id="protocol" checked></label>
+  <footer><span>터미널을 모두 종료하면 기록도 지워집니다</span><output id="notice"></output><span class="space"></span>
+    <span id="modeHint"></span><label>A2A 형식 <input type="checkbox" id="protocol" checked></label>
   </footer>
 </dialog>
 <nav id="side" aria-labelledby="sideTitle">
@@ -112,7 +116,7 @@
 <button data-split="y"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z M4 12h16 M12 14v4 M10 16h4"/></svg>아래로 나누기</button>
 <hr>
 <button class="danger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12 M18 6L6 18"/></svg>이 터미널 닫기</button>
-<button class="danger" id="closeAll"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h12v12 M4 8h12v12H4z M7.5 11.5l5 5 M12.5 11.5l-5 5"/></svg>이 팬의 터미널 모두 닫기</button>
+<button class="danger" id="closeAll"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h12v12 M4 8h12v12H4z M7.5 11.5l5 5 M12.5 11.5l-5 5"/></svg>이 칸의 터미널 모두 닫기</button>
 </div>
 <dialog id="blockRequest" aria-labelledby="requestTitle">
   <form id="requestForm">
@@ -121,7 +125,7 @@
     <details id="contextDetails"><summary>함께 보낼 설계 정보</summary><pre id="blockContext"></pre></details>
     <label>대상 터미널<select id="requestTarget" required></select></label>
     <label>수정할 내용<textarea id="requestBody" required maxlength="3000" rows="4" placeholder="원하는 동작과 유지할 조건을 적어 주세요."></textarea></label>
-    <small>선택한 자동화 단계에 따라 수정과 설계도 갱신을 요청합니다. 요청 내용은 전송 기록에 남습니다.</small>
+    <small>코드를 고친 뒤 설계도도 맞추도록 함께 요청합니다. 전송 기록에 남습니다.</small>
     <output id="requestResult" role="status"></output>
     <button id="sendRequest">수정 요청 보내기</button>
   </form>
@@ -137,6 +141,7 @@
 <script src="../node_modules/@xterm/xterm/lib/xterm.js"></script>
 <script src="../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
 <script src="faces.js"></script>
+<script src="sprites.js"></script>
 <script src="history.js"></script>
 <script src="launcher.js"></script>
 <script src="workspace.js"></script></body></html>
