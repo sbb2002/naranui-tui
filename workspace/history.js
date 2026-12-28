@@ -29,12 +29,14 @@ function initHistory(restoreFocus){
   let rows=[],hits=[],selected='',request=0,first=true
   const expanded=new Set()
   const key=m=>m.src+'/'+m.seq
-  const state=m=>m.delivery==='draft'?'draft':m.delivery==='submitted'||m.read?'sent':'waiting'
+  const state=m=>m.delivery==='draft'?'draft':m.delivery==='cancelled'||m.delivery==='expired'?'cancelled':m.delivery==='submitted'||m.read?'sent':'waiting'
   const reasons={
     manual_done:'완료 상태 직접 지정 중',no_direct_agent:'직접 실행한 에이전트를 찾지 못함',needs:'권한 확인 중',permission:'권한 확인 중',
     running:'작업 중',working:'작업 중',error:'에이전트 오류',menu:'선택 메뉴가 열려 있음',
     input_not_empty_or_unknown:'빈 입력창을 확인하지 못함',draft_not_excluded:'작성 중인 초안 확인 필요',
-    editing:'입력 중',checking:'전송 준비 확인 중',check_recipient_input:'상대 입력창에서 확인 필요'
+    editing:'입력 중',checking:'전송 준비 확인 중',check_recipient_input:'상대 입력창에서 확인 필요',
+    enter_not_accepted:'Enter 제출이 반영되지 않음',cancelled:'사용자가 취소함',
+    quota_exhausted:'상대 한도 소진으로 자동 발송 보류',timeout_expired:'대기 시간 초과로 자동 발송 만료'
   }
   // Two agents can share a name. The address tells them apart and can be searched.
   const who=(name,id)=>id==='human'||name===id?name:name+' · '+id
@@ -96,10 +98,22 @@ function initHistory(restoreFocus){
       const stage=state(m)
       const stamp=node(content,'span','stamp '+stage)
       stamp.innerHTML=icon(stage==='sent'?'check':'wait')
-      stamp.title=stage==='draft'?'입력 확인 필요':stage==='waiting'?'대기 중':m.delivery==='submitted'?'터미널 전송':'수신함 조회됨'
+      stamp.title=stage==='draft'?'입력 확인 필요':stage==='cancelled'?(m.delivery==='expired'?'자동 발송 만료':'취소됨'):stage==='waiting'?'대기 중':m.delivery==='submitted'?'터미널 전송':'수신함 조회됨'
       if(m.reason)stamp.title+=' · '+(reasons[m.reason]||m.reason)
-      if(stage!=='sent')stamp.append(stage==='draft'?'확인 필요':'대기 중')
+      if(stage!=='sent')stamp.append(stage==='draft'?'확인 필요':stage==='cancelled'?(m.delivery==='expired'?'만료됨':'취소됨'):'대기 중')
       node(stamp,'time','',date.toTimeString().slice(0,5))
+      if(stage==='waiting'||stage==='cancelled'||stage==='draft'){
+        const actions=node(content,'span','msgActions')
+        if(stage==='waiting'){
+          const cancelBtn=node(actions,'button','','취소')
+          cancelBtn.type='button'
+          cancelBtn.onclick=()=>refresh('cancel',m.src,m.seq)
+        }else{
+          const resendBtn=node(actions,'button','','다시 보내기')
+          resendBtn.type='button'
+          resendBtn.onclick=()=>refresh('resend',m.src,m.seq)
+        }
+      }
       const detail=node(content,'div','raw')
       node(detail,'div','route',m.src+' → '+m.dst+' · '+m.mode+' · '+stamp.title)
       node(detail,'pre','',m.wire)
@@ -213,12 +227,13 @@ function initHistory(restoreFocus){
     }
   },true)
 
-  async function refresh(op,value){
+  async function refresh(op,value,extra){
     const token=++request
     try{
-      const data=await host.messages(op,value)
+      const data=await host.messages(op,value,extra)
       if(token!==request||!box.open)return
       $('protocol').checked=data.enabled
+      if(data.turns&&typeof paintTurns==='function')paintTurns(data.turns)
       if(first)setView(data.view)
       $('modeHint').textContent=data.enabled?'주소와 순번을 붙여 전달':'일반 문장 그대로 전달'
       if(first||JSON.stringify(rows)!==JSON.stringify(data.history)){
@@ -231,6 +246,8 @@ function initHistory(restoreFocus){
       if(op==='toggle')$('protocol').checked=!value
     }
   }
+  $('mailTurnReset').onclick=()=>refresh('turnReset')
+  $('mailTurnExtend').onclick=()=>refresh('turnExtend',3)
   box.onclose=()=>{
     rows=[];first=true;expanded.clear();log.replaceChildren();find(false)
     $('mailFilter').value='all'

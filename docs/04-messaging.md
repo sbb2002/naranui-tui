@@ -55,6 +55,7 @@ PowerShell에서 `nara send n1 "사용 중인 모델 이름을 알려줘."`를 �
 | `nara send n2 "내용"` | 한 탭에 메시지 전달. 수신자에게 회신 방법을 함께 알림 |
 | `nara reply n1 "답변"` | 받은 요청에 회신. 상대에게 다시 회신을 요구하지 않음. `--file`도 같은 방식으로 사용 |
 | `nara send n2 --file .\message.txt` | 여러 줄, 인용 부호, 특수 문자가 있는 UTF-8 텍스트 또는 프레임 전달 |
+| `nara cancel 1` · `nara cancel --all` | 아직 전달되지 않은 대기 중(`queued`) 요청 취소 |
 | `nara inbox` | 아직 조회하지 않은 메시지를 반환하고 읽음으로 표시 |
 | `nara inbox --all` | 보관 중인 최근 메시지 재조회 |
 | `nara wait 30` | 메시지가 올 때까지 최대 30초 대기하고 도착 시 조회. 한 번에 최대 300초 |

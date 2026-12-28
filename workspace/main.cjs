@@ -114,7 +114,7 @@ for(let n=0;;n++){
 // Not localStorage: with a second window open, Chromium waits 6 s for its lock.
 const workflow=require('./bridge/mode.cjs')
 const overlay=theme=>theme==='light'?{color:'#eef0f9',symbolColor:'#191b33',height:45}:{color:'#101222',symbolColor:'#e9f1ff',height:45}
-const prefs={theme:'dark',a2a:true,view:'bubble',town:true}
+const prefs={theme:'dark',a2a:true,view:'bubble',town:true,turnLimit:5,turnAutoReset:true,compactPct:40}
 const savePrefs=()=>{if(!testing)try{fs.writeFileSync(settings,JSON.stringify(prefs))}catch(error){console.error(error)}}
 let win,broker,settings,core,coreError='',restored=[],mail,keep=false,last=0,cwds={},dirs={}
 const powershell=()=>join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe')
@@ -216,6 +216,24 @@ ipcMain.handle('clip',(e,text)=>{
   if(!win||e.senderFrame!==win.webContents.mainFrame)throw Error('workspace only')
   return typeof text==='string'?clipboard.writeText(text):clipboard.readText()
 })
+let verifySeq=0
+const verifyWaiters=new Map()
+ipcMain.on('verify-result',(e,token,verdict)=>{
+  if(!win||e.senderFrame!==win.webContents.mainFrame)return
+  const resolve=verifyWaiters.get(token)
+  if(resolve){verifyWaiters.delete(token);resolve(verdict)}
+})
+function verifySubmit(peerId,probe){
+  if(!win||win.isDestroyed())return Promise.resolve('unknown')
+  const id=Number(String(peerId).slice(1))
+  if(!Number.isSafeInteger(id)||id<1)return Promise.resolve('unknown')
+  const token=++verifySeq
+  return new Promise(resolve=>{
+    const timer=setTimeout(()=>{verifyWaiters.delete(token);resolve('unknown')},900)
+    verifyWaiters.set(token,verdict=>{clearTimeout(timer);resolve(verdict)})
+    win.webContents.send('verify-submit',{token,id,probe})
+  })
+}
 ipcMain.handle('messages',async(e,op,a,b)=>{
   if(!win||e.senderFrame!==win.webContents.mainFrame)throw Error('workspace only')
   await ready
@@ -226,7 +244,18 @@ ipcMain.handle('messages',async(e,op,a,b)=>{
   }
   if(op==='town'&&typeof a==='boolean')prefs.town=a
   if(op==='view'&&['bubble','stream'].includes(a))prefs.view=a
-  if(op)savePrefs()
+  if(op==='turnLimit'){broker.setTurnLimit(a);prefs.turnLimit=broker.turnLimit}
+  if(op==='turnAutoReset'&&typeof a==='boolean'){broker.setTurnAutoReset(a);prefs.turnAutoReset=broker.turnAutoReset}
+  if(op==='turnReset')broker.resetTurns()
+  if(op==='turnExtend')broker.extendTurns(a)
+  if(op==='compactPct'){broker.setCompactPct(a);prefs.compactPct=broker.compactPct}
+  if(op==='cancel')broker.cancelMessage(a,b)
+  if(op==='resend'){
+    const orig=broker.history.find(m=>m.src===a&&String(m.seq)===String(b))
+    const display=orig?broker.presentation.get(orig)?.display||orig.wire:''
+    if(orig&&display)await broker.deliver('human',orig.dst,display)
+  }
+  if(['toggle','theme','town','view','turnLimit','turnAutoReset','compactPct'].includes(op))savePrefs()
   return {...broker.snapshot(),theme:prefs.theme,view:prefs.view,town:prefs.town}
 })
 function send(...args){
@@ -267,10 +296,19 @@ ipcMain.on('shell',(e,op,id,a,b)=>{
   if(op==='level'&&workflow.levels.includes(a)){
     peer.levelPinned=true
     workflow.setLevel(peer,a)
+    broker.refreshCompactFlag(peer)
+    broker.notify(peer)
+    if(peer.ready)broker.flush(peer)
+  }
+  if(op==='mode'&&typeof a==='boolean')broker.command(peer,'mode',[a?'on':'off'])
+  if(op==='guide'&&workflow.requestGuide(peer)){
     broker.update({...broker.info(peer),probe:true})
     broker.flush(peer)
   }
-  if(op==='mode'&&typeof a==='boolean')broker.command(peer,'mode',[a?'on':'off'])
+  if(op==='compact')broker.requestCompact(peer)
+  if(op==='context')broker.setContext(peer,a,b)
+  if(op==='quota')broker.noteQuotaError(peer)
+  if(op==='humanSubmit')broker.noteHumanSubmit()
   if(op==='state'&&states.includes(a)){
     peer.state=a
     if(a==='done')broker.leave(peer)
@@ -296,7 +334,7 @@ ipcMain.on('shell',(e,op,id,a,b)=>{
   }
   if(op==='input'){peer.ready=false;peer.gate='editing';peer.revision++;peer.sent=null}
   if(op==='touch')peer.revision++
-  if(op==='used'){workflow.skip(peer);broker.notify(peer)}
+  if(op==='used'){peer.used=true;workflow.skip(peer);broker.notify(peer)}
   if(op==='write' && typeof a==='string') shell.write(a)
   if(op==='size' && [a,b].every(v=>Number.isInteger(v)&&v>=2&&v<=2000))shell.resize(a,b)
   if(op==='close'){shells.delete(id);broker.peers.delete('n'+id);end(shell)}
@@ -316,10 +354,16 @@ app.whenReady().then(()=>{
       if(saved.view==='stream')prefs.view='stream'
       prefs.town=saved.town!==false
       prefs.place=saved.place
+      if(Number.isInteger(saved.turnLimit)&&saved.turnLimit>=0&&saved.turnLimit<=50)prefs.turnLimit=saved.turnLimit
+      prefs.turnAutoReset=saved.turnAutoReset!==false
+      if(Number.isInteger(saved.compactPct)&&saved.compactPct>=0&&saved.compactPct<=90)prefs.compactPct=saved.compactPct
     }catch{}
   }
   // The window opens while the core starts; the first terminal waits for it.
-  startCore().then(link=>{broker=new Broker(broadcast,prefs.a2a,link);loadMail();started()})
+  startCore().then(link=>{
+    broker=new Broker(broadcast,prefs.a2a,{...link,turnLimit:testing?0:prefs.turnLimit,turnAutoReset:prefs.turnAutoReset,compactPct:prefs.compactPct,verifySubmit})
+    loadMail();started()
+  })
   session.defaultSession.setPermissionRequestHandler((_w,permission,cb)=>cb(false))
   // A hidden window delays terminal parsing by ~1s, longer than the 350ms menu check in broker flush().
   win=new BrowserWindow({

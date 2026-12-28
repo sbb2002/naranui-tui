@@ -88,6 +88,34 @@ function watch(id,session,status){
   },1000)
 }
 let pointed // the setting under the pointer or the focus
+let turnState={used:0,limit:5,bonus:0,effective:5,remaining:5,autoReset:true,reached:false}
+function paintTurns(turns){
+  if(!turns)return
+  turnState=turns
+  const limit=$('turnLimit'),count=$('turnCount'),ext=$('turnExtend'),rst=$('turnReset'),auto=$('turnAutoReset')
+  if(limit&&document.activeElement!==limit)limit.value=String(turns.limit)
+  if(auto)auto.checked=turns.autoReset!==false
+  const label=turns.effective?turns.used+'/'+turns.effective:turns.used+'/∞'
+  if(count){
+    count.textContent=label
+    count.toggleAttribute('data-limit',!!turns.reached)
+  }
+  if(ext)ext.disabled=!turns.limit
+  if(rst)rst.disabled=!turns.used&&!turns.bonus
+  const mailBtn=$('mail')
+  if(mailBtn){
+    mailBtn.toggleAttribute('data-limit',!!turns.reached)
+    mailBtn.title=turns.reached?`전송 기록 · 협업 턴 제한 도달 (${label})`:'전송 기록 · AI끼리 주고받은 메시지'
+  }
+  const bar=$('mailTurnBar'),txt=$('mailTurns')
+  if(bar&&txt){
+    bar.hidden=!turns.limit&&!turns.used
+    bar.toggleAttribute('data-limit',!!turns.reached)
+    txt.textContent='협업 턴 '+label
+    $('mailTurnExtend').hidden=!turns.limit
+    $('mailTurnReset').disabled=!turns.used&&!turns.bonus
+  }
+}
 function paintMode(){
   const s=sessions.get(focus),button=$('workflow')
   const notice={queued:'지침 전송 대기',draft:'지침 초안 확인 필요',submitted:'지침 전송됨',skipped:'사용 중이라 지침 생략',indirect:'에이전트 직접 실행 필요'}[s?.notice]
@@ -95,21 +123,59 @@ function paintMode(){
   button.disabled=!s||s.ended||s.mode===undefined
   button.setAttribute('aria-pressed',String(on))
   button.toggleAttribute('data-wait',!!notice&&!['submitted','skipped'].includes(s.notice))
-  button.setAttribute('aria-label','n'+focus+' 나란히 '+(on?'ON':'OFF')+' · '+(notice||'AI가 설계에 먼저 합의하고 작업 위치를 설계도에 표시'))
+  button.setAttribute('aria-label','n'+focus+' 나란히 '+(on?'ON':'OFF')+' · '+(notice||'설계도와 협업 설정 제어 (입장·전환 시 자동 발송 안 함)'))
+  $('sendGuide').disabled=!s||s.ended||!s.agent
   $('useDefaults').hidden=!s?.pinned
   $('level').disabled=button.disabled||!on
   const level=$('level').querySelector('[value='+(s?.level||'L2')+']')
   level.checked=true
+  const cBtn=$('compactNow'),cInfo=$('compactInfo')
+  if(cBtn&&cInfo){
+    const info=s?.compactInfo
+    cBtn.disabled=!s||s.ended||!s.agent||!info?.supported
+    cBtn.toggleAttribute('data-wait',!!s?.compactRecommended)
+    if(!s?.agent){
+      cInfo.textContent=''
+    }else if(!info?.supported){
+      cInfo.textContent=(s.auto||'에이전트')+' · /compact 미지원'
+    }else{
+      const parts=[]
+      if(typeof s.contextPct==='number')parts.push('컨텍스트 '+s.contextPct+'%')
+      else parts.push('컨텍스트 대기')
+      if(info.builtin&&info.builtinThreshold)parts.push('내장 ~'+info.builtinThreshold+'%')
+      if(s.compacting)parts.push('압축 중')
+      else if(s.needsRecoveryCompact)parts.push('한도 복구 압축 대기')
+      else if(s.compactRecommended)parts.push(s.level==='L4'?'L4 자동 압축 대기':'압축 권장')
+      cInfo.textContent=parts.join(' · ')
+    }
+  }
   // One line tells what is pointed at, otherwise what holds for this terminal.
   $('scope').textContent=(pointed?.isConnected&&!pointed.hidden?pointed:button.hasAttribute('data-wait')||!on?button:level).ariaLabel
 }
 const settings=menu.querySelector('section')
-const point=el=>{pointed=el?.closest('label')?.control||el?.closest('button');paintMode()}
+const point=el=>{pointed=el?.closest('label')?.control||el?.closest('button,input,select');paintMode()}
 settings.onpointerover=e=>point(e.target)
 settings.onpointerleave=()=>point()
 settings.addEventListener('focusin',e=>point(e.target))
 menu.addEventListener('toggle',()=>point())
 $('useDefaults').onclick=()=>host.shell('defaults',focus)
+$('sendGuide').onclick=()=>{
+  const s=sessions.get(focus)
+  if(s&&!s.ended&&s.agent){host.shell('guide',focus);s.term.focus()}
+}
+$('compactNow').onclick=()=>{
+  const s=sessions.get(focus)
+  if(s&&!s.ended&&s.agent){host.shell('compact',focus);s.term.focus()}
+}
+$('turnLimit').onchange=e=>{
+  const v=Math.max(0,Math.min(50,Math.round(Number(e.target.value)||0)))
+  e.target.value=String(v)
+  host.messages('turnLimit',v).then(d=>paintTurns(d.turns))
+}
+$('turnAutoReset').onchange=e=>host.messages('turnAutoReset',e.target.checked).then(d=>paintTurns(d.turns))
+$('turnReset').onclick=()=>host.messages('turnReset').then(d=>paintTurns(d.turns))
+$('turnExtend').onclick=()=>host.messages('turnExtend',3).then(d=>paintTurns(d.turns))
+$('compactPct').onchange=e=>host.messages('compactPct',Number(e.target.value))
 $('level').onchange=e=>host.shell('level',focus,e.target.value)
 $('workflow').onclick=()=>{
   const s=sessions.get(focus)
@@ -132,7 +198,7 @@ function paintStatus(id){
   label.textContent=name
   label.dataset.count=session.unread||0
   tab.toggleAttribute('data-unread',!!session.unread)
-  btn.title=name+' · n'+id+' · '+labels[status]+(session.override?' (직접 설정)':'')+' · 끌어서 이동'
+  btn.title=name+' · n'+id+' · '+labels[status]+(session.override?' (직접 설정)':'')+(typeof session.contextPct==='number'?' · 컨텍스트 '+session.contextPct+'%':'')+(session.compactRecommended?' · 압축 권장':'')+' · 끌어서 이동'
   btn.setAttribute('aria-label',btn.title)
   tab.querySelector('.end').title=name+' 닫기'
   btn.querySelector('.status').textContent=labels[status]
@@ -156,7 +222,9 @@ function status(id,value){
   paintStatus(id)
 }
 host.peer(info=>{
+  if(info.turns)paintTurns(info.turns)
   if(info.letter)for(const d of designs.values())d.el?.contentWindow.postMessage({letter:info.letter},'*')
+  if(!info.id)return
   const id=Number(info.id.slice(1))
   const s=sessions.get(id)
   if(!s||s.ended)return
@@ -164,11 +232,13 @@ host.peer(info=>{
   if(info.offline){s.ready=false;clearTimeout(s.settle);s.settle=null}
   const was=s.reported||''
   s.reported=info.reported||''
-  Object.assign(s,{step:info.step,pinned:info.pinned,level:info.level,mode:info.mode,notice:info.notice,name:info.name,auto:info.auto,agent:info.agent,override:info.override,unread:info.unread})
+  if(info.pasting!==undefined)s.pasting=info.pasting
+  Object.assign(s,{step:info.step,pinned:info.pinned,level:info.level,mode:info.mode,notice:info.notice,name:info.name,auto:info.auto,agent:info.agent,override:info.override,unread:info.unread,
+    contextPct:info.contextPct,compacting:info.compacting,compactInfo:info.compactInfo,compactRecommended:info.compactRecommended,needsRecoveryCompact:info.needsRecoveryCompact})
   if(changed||info.step)s.guess=null
   if(changed){
     clearTimeout(s.settle);s.settle=null
-    s.dirty=!!info.auto&&!!s.dirty;s.ready=false;s.launch='';s.used=false
+    s.dirty=!!info.auto&&!!s.dirty;s.ready=false;s.launch='';s.used=false;s.pasting='';s.quotaNotified=false
     if(info.auto||s.status!=='error')status(id,'idle')
     if(info.auto)host.where(id).then(dir=>moved(id,dir))
     inspectPrompt(id)
@@ -200,25 +270,102 @@ function finish(id){
   if(s.status==='starting')status(id,'idle')
   else if(['running','needs'].includes(s.status))status(id,'done')
 }
-const blocked=/(?:api error|insufficient credits|quota exceeded|invalid api key|rate limit exceeded|login (?:required|failed)|authentication (?:required|failed)|not logged in|please (?:log|sign) in|(?:mandatory update|update required|must update|upgrade required)|로그인(?:이)? (?:필요|실패)|필수 업데이트|업데이트가 필요)/i
+const quotaBlocked=/(?:insufficient credits|quota exceeded|rate[ _-]?limit(?: exceeded)?|usage limit|hit your (?:usage )?limit|reached your (?:usage )?limit|5-hour limit|weekly limit|resource_exhausted|limit resets|try again in \d+)/i
+const blocked=new RegExp('(?:'+quotaBlocked.source+'|api error|invalid api key|login (?:required|failed)|authentication (?:required|failed)|not logged in|please (?:log|sign) in|(?:mandatory update|update required|must update|upgrade required)|로그인(?:이)? (?:필요|실패)|필수 업데이트|업데이트가 필요)','i')
 const approval=/(?:\[\s*y(?:es)?\s*\/\s*n(?:o)?\s*\]|\(\s*y(?:es)?\s*\/\s*n(?:o)?\s*\)|\[Y\].*\[N\]|press enter to (?:continue|confirm)|would you like to (?:proceed|run)|승인하시겠습니까|계속하시겠습니까|허용하시겠습니까)/i
 const rowText=(b,i)=>b.getLine(i)?.translateToString(true).trim()||''
 // Placeholders are dim or grey; typed text is not.
 function blankPrompt(b,s){
   const row=b.baseY+b.cursorY,line=b.getLine(row)
-  if(b.cursorX>2||!/^[›❯>](?:\s|$)/.test(rowText(b,row)))return false
+  if(!line)return false
+  const text=rowText(b,row)
+  const boxed=/^[│┃]\s*[›❯>](?:\s|$)/.test(text)
+  const maxX=boxed?4:2
+  if(b.cursorX>maxX||(!boxed&&!/^[›❯>](?:\s|$)/.test(text)))return false
   // NO_COLOR removes Claude's dim attribute. Never trust the text of a user edit.
   if(s?.auto==='Claude'&&!s.dirty&&b.cursorX===2&&
      /^❯\u00a0Try "[^"]+"\s*$/.test(line.translateToString(true))&&
      [row-1,row+1].every(i=>/^─{3,}\s*$/.test(b.getLine(i)?.translateToString(true)||'')))return true
-  for(let x=2;x<line.length;x++){
+  const end=boxed?line.length-1:line.length
+  for(let x=maxX;x<end;x++){
     const cell=line.getCell(x)
     if(!cell||!cell.getChars().trim())continue
+    if(boxed&&/[│┃]/.test(cell.getChars()))continue
     if(cell.isDim()||(cell.isFgPalette()&&cell.getFgColor()===8))continue
     return false
   }
   return true
 }
+// Parse context usage % and active compacting status from the visible terminal chrome.
+function parseContext(text){
+  const compacting=/\b(?:compacting(?:\s+(?:conversation|context))?|auto-?compacting|compressing\s+(?:chat|context))\b/i.test(text)
+  let pct=null
+  const left=text.match(/(\d{1,3})%\s*(?:context|ctx)\s*(?:left|remaining)/i)||text.match(/(?:context|ctx)\s*(?:left|remaining)[^0-9\n]{0,24}(\d{1,3})%/i)
+  if(left)pct=Math.max(0,Math.min(100,100-Number(left[1])))
+  else{
+    const usedMatch=text.match(/(\d{1,3})%\s*(?:context|ctx)(?:\s*(?:used|full))?/i)||text.match(/(?:context|ctx)\s*[:(]\s*(\d{1,3})%/i)
+    if(usedMatch)pct=Math.max(0,Math.min(100,Number(usedMatch[1])))
+    else{
+      const frac=text.match(/(\d+(?:\.\d+)?)\s*[kK]\s*\/\s*(\d+(?:\.\d+)?)\s*[kK]/)
+      if(frac){
+        const u=Number(frac[1]),t=Number(frac[2])
+        if(t>=32&&t<=2000&&u>=0&&u<=t*1.1)pct=Math.min(100,Math.round(u/t*100))
+      }
+    }
+  }
+  return {pct,compacting}
+}
+function scanContext(id,b,row){
+  const s=sessions.get(id)
+  if(!s?.auto)return
+  const rows=new Set()
+  const bottomStart=b.baseY+Math.max(0,s.term.rows-8),bottomEnd=b.baseY+s.term.rows-1
+  for(let i=bottomStart;i<=bottomEnd;i++)rows.add(i)
+  for(let i=Math.max(b.baseY,row-2);i<=Math.min(bottomEnd,row+4);i++)rows.add(i)
+  const text=[...rows].sort((a,c)=>a-c).map(i=>b.getLine(i)?.translateToString(true)||'').join('\n')
+  const {pct,compacting}=parseContext(text)
+  if((pct!==null&&pct!==s.seenContextPct)||compacting!==!!s.seenCompacting){
+    if(pct!==null)s.seenContextPct=pct
+    s.seenCompacting=compacting
+    host.shell('context',id,pct,compacting)
+  }
+}
+// Post-Enter verification: report whether our pasted message/command is still sitting unsubmitted in the active input box.
+host.verifySubmit(({token,id,probe})=>{
+  const s=sessions.get(id)
+  if(!s||s.ended)return host.verifyResult(token,'unknown')
+  if(s.reported==='working'||s.status==='needs'||s.status==='error')return host.verifyResult(token,s.reported==='working'?'working':'blocked')
+  const b=s.term.buffer.active,row=b.baseY+b.cursorY
+  if(blankPrompt(b,s))return host.verifyResult(token,'working')
+  const top=Math.max(b.baseY,row-18),bottom=Math.min(b.baseY+s.term.rows-1,row+4)
+  const all=[]
+  for(let i=top;i<=bottom;i++)all.push({i,text:b.getLine(i)?.translateToString(true).trim()||''})
+  if(all.some(r=>/^(?:would you like to (?:proceed|run)|do you want to (?:proceed|allow|trust)|do you trust the contents of this project|[❯›>]?\s*1[.)]\s*yes,? (?:proceed|allow)|allow this|requesting permission|권한 요청)/i.test(r.text)))
+    return host.verifyResult(token,'blocked')
+  // Walk upward from cursor row to locate the active prompt block only (do not match old submitted lines in scrollback).
+  let start=row
+  for(let i=row;i>=top;i--){
+    const t=b.getLine(i)?.translateToString(true).trim()||''
+    if(i<row&&/^─{3,}$/.test(t)){start=i+1;break}
+    if(/^[│┃]?\s*[›❯>]/.test(t)){start=i;break}
+    if(i<row&&!t){start=i+1;break}
+    start=i
+  }
+  const curText=b.getLine(row)?.translateToString(true).trim()||''
+  if(!curText&&row>start)return host.verifyResult(token,'working')
+  const borderBelow=all.find(r=>r.i>row&&/^─{3,}$/.test(r.text))
+  const activeEnd=borderBelow?borderBelow.i-1:row
+  const activeText=all.filter(r=>r.i>=start&&r.i<=activeEnd).map(r=>r.text).join(' ')
+  const afterText=all.filter(r=>r.i>activeEnd).map(r=>r.text).join('\n')
+  if(/(?:esc to interrupt|ctrl\+c to interrupt|compacting(?:\s+(?:conversation|context))?|working\b)/i.test(afterText))
+    return host.verifyResult(token,'working')
+  if(/^(?:esc to interrupt|ctrl\+c to interrupt)/i.test(curText))
+    return host.verifyResult(token,'working')
+  const startText=b.getLine(start)?.translateToString(true).trim()||''
+  const isPromptBlock=/^[│┃]?\s*[›❯>]/.test(startText)
+  const stillThere=isPromptBlock&&!!probe&&activeText.includes(probe)
+  host.verifyResult(token,stillThere?'stuck':'working')
+})
 // What an agent is doing, by the last line on its screen that names a tool. Wording of Claude Code 2.1, Codex 0.180 and agy, 2026-12.
 const tools=Object.entries({
   plan:/^(?:Updated Plan|Update Todos|TodoWrite|Updating plan)/,
@@ -260,31 +407,46 @@ function inspectPrompt(id){
   if(/^PS .+>.+/.test(line))return
   const prompt=/^PS .+>+$/.test(line)
   if(s.auto&&!prompt){
+    scanContext(id,b,row)
     if(reports[s.reported]){
-      if(s.reported==='working')used(id)
+      if(s.reported==='working'){used(id);s.quotaNotified=false}
       clearTimeout(s.settle);s.settle=null
       if(s.ready){s.ready=false;host.shell('ready',id,0)}
       if(s.gate!==gates[s.reported]){s.gate=gates[s.reported];host.shell('gate',id,s.gate)}
       return status(id,reports[s.reported])
     }
-    const lines=[]
+    const rawLines=[]
     for(let i=Math.max(b.baseY,row-6);i<=Math.min(b.baseY+s.term.rows-1,row+4);i++){
-      lines.push(b.getLine(i)?.translateToString(true).trim()||'')
+      rawLines.push({i,text:b.getLine(i)?.translateToString(true).trim()||''})
     }
+    // Exclude our own pasted <nara> payload (and slash-command autocomplete bar during /compact) from false-positive detection.
+    const pastedPrompt=!!s.pasting&&rawLines.some(r=>/^[›❯>]\s*(?:#\s*<nara|#\s*NARANUI|\/(?:compact|compress)\b)/.test(r.text)||/<\/nara>|nara reply n\d+/.test(r.text))
+    const lines=(pastedPrompt?rawLines.filter(r=>{
+      const t=r.text
+      if(/^[›❯>]/.test(t)||/<nara\b|<\/nara>|# NARANUI|nara reply n\d+/.test(t))return false
+      if(s.pasting==='command'&&/(?:enter (?:to )?select|esc to cancel|tab complete|↑\/↓ navigate)/i.test(t))return false
+      if(r.i<=row&&!/^─{3,}$/.test(t))return false
+      return true
+    }):rawLines).map(r=>r.text)
     const screen=lines.join('\n')
     const empty=blankPrompt(b,s)
     const error=lines.some(t=>blocked.test(t.replace(/^[⎿✗!⚠\s]+/,''))&&!/^[›❯>]/.test(t))
-    const needs=lines.some(t=>/^(?:would you like to (?:proceed|run)|do you want to (?:proceed|allow|trust)|[❯›>]?\s*1[.)]\s*yes,? (?:proceed|allow)|allow this|requesting permission|권한 요청)/i.test(t))
+    const isQuota=error&&lines.some(t=>quotaBlocked.test(t.replace(/^[⎿✗!⚠\s]+/,''))&&!/^[›❯>]/.test(t))
+    const needs=lines.some(t=>/^(?:would you like to (?:proceed|run)|do you want to (?:proceed|allow|trust)|do you trust the contents of this project|[❯›>]?\s*1[.)]\s*yes,? (?:proceed|allow)|allow this|requesting permission|권한 요청)/i.test(t))
     const busy=/esc to (?:interrupt|cancel|stop)|esc (?:interrupt|cancel)|ctrl\+c to interrupt/i.test(screen)
-    const choice=/enter (?:to )?select|esc dismiss|enter to confirm|↑↓ choose/i.test(screen)
+    const choice=/enter (?:to )?select|esc dismiss|enter to confirm|enter confirm|↑↓ choose/i.test(screen)
     const gate=needs?'permission':error?'error':busy?'working':choice?'menu':!empty?'input_not_empty_or_unknown':'checking'
     if(s.gate!==gate){s.gate=gate;host.shell('gate',id,gate)}
-    if(choice)host.shell('menu',id)
+    if(choice&&s.pasting!=='command')host.shell('menu',id)
     if(empty&&!choice&&!busy&&!needs&&!error&&(s.ready||s.settle))return
     clearTimeout(s.settle)
     s.settle=null
     if(s.ready){s.ready=false;host.shell('ready',id,0)}
-    if(error)return status(id,'error')
+    if(error){
+      if(isQuota&&!s.quotaNotified){s.quotaNotified=true;host.shell('quota',id)}
+      return status(id,'error')
+    }
+    s.quotaNotified=false
     if(needs)return status(id,'needs')
     if(busy){used(id);s.started=0;return status(id,'running')}
     if(empty&&!choice){
@@ -293,8 +455,10 @@ function inspectPrompt(id){
         if(s.ended||!s.auto)return
         const b=s.term.buffer.active
         if(!blankPrompt(b,s))return
-        // A multi-line draft can leave blank rows, so a dirty prompt needs a full-width border below it (untrimmed: drafts are indented).
-        if(s.dirty&&!/^─{3,}\s*$/.test(b.getLine(b.baseY+b.cursorY+1)?.translateToString(true)||'')){
+        // A multi-line draft can leave blank rows, so a dirty prompt needs proof: a full-width border below it (untrimmed: drafts are indented),
+        // or the dim placeholder that Codex, which draws no border, shows only while its input is empty. blankPrompt has ruled out typed text.
+        const row=b.baseY+b.cursorY
+        if(s.dirty&&!/^[─╰└]{3,}\s*$/.test(b.getLine(row+1)?.translateToString(true)||'')&&!(s.auto==='Codex'&&/^› \S/.test(rowText(b,row)))){
           s.gate='draft_not_excluded'
           host.shell('gate',id,s.gate)
           return
@@ -420,6 +584,7 @@ function create(cwd,kept){
         // A request or a return to an old conversation, not an answer in a menu or another command.
         const b=term.buffer.active
         if(text==='\r'&&s.dirty&&/^[›❯>]\s*(?:\/(?:resume|continue)\b|(?![/\d])\S)/.test(rowText(b,b.baseY+b.cursorY)))used(id)
+        if(text==='\r'&&s.dirty)host.shell('humanSubmit',id)
         if(text.includes('\r')&&(s.dirty||s.status==='needs')){
           s.started=Date.now()
           status(id,'running')
@@ -1168,6 +1333,8 @@ setInterval(async()=>{
 host.messages().then(data=>{
   town=data.town!==false
   setTheme(data.theme==='light'?'light':'dark')
+  if(data.turns)paintTurns(data.turns)
+  if(typeof data.compactPct==='number')$('compactPct').value=String(data.compactPct)
 })
 host.project(false).then(data=>{
   problem=data.coreError

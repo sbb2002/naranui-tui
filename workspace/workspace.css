@@ -28,8 +28,21 @@ section{position:absolute;right:12px;top:42px;display:grid;background:var(--pop)
 b{color:var(--hot-ink);margin-right:10px}
 small{padding:9px;color:var(--ink-3)}
 /* The settings: only what is chosen here. A switch goes on and off, in a box one is chosen of several. The line below explains the one pointed at. */
-.rows{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px 14px;padding-left:5px}
+.rows{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px 12px;padding-left:5px}
 .rows>span{color:var(--ink-2);font-size:12px;white-space:nowrap}
+.rows .inline{display:flex;align-items:center;justify-content:flex-end;gap:5px;min-width:0}
+.rows .mini{padding:4px 8px;border-radius:6px;background:var(--field);border:1px solid var(--line);font-size:11.5px;color:var(--ink-2)}
+.rows .mini:hover:not(:disabled){background:var(--hover);color:var(--ink);border-color:var(--line-2)}
+.rows .mini:disabled{opacity:.4;cursor:default}
+.rows .mini[data-wait]{background:var(--need-bg);border-color:var(--need);color:var(--need)}
+.rows input[type=number],.rows select{background:var(--field);border:1px solid var(--line-2);border-radius:6px;color:var(--ink);font:inherit;font-size:12px;padding:3px 6px}
+.rows input[type=number]{width:52px;text-align:center}
+.rows .badge{padding:2px 7px;border-radius:9px;background:var(--field);font-size:11.5px;font-variant-numeric:tabular-nums;color:var(--ink-2)}
+.rows .badge[data-limit]{background:var(--bad-bg);color:var(--bad);font-weight:700}
+.rows .checkRow{display:flex;align-items:center;justify-content:flex-end;gap:6px;font-size:12px;color:var(--ink-2);cursor:pointer}
+.rows .rowNote{grid-column:1/-1;padding:0 2px 2px;font-size:11.5px;color:var(--ink-3);text-align:right}
+.rows .rowNote:empty{display:none}
+#mail[data-limit]{background:var(--bad-bg);color:var(--bad)}
 #workflow{position:relative;justify-self:end;width:46px;height:26px;margin:4px;padding:0;border-radius:9px;background:var(--line-2)}
 #workflow svg{position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:7px;background:var(--bg);color:var(--ink-3);transition:translate .16s ease-out}
 #workflow[aria-pressed=true]{background:var(--hot)}
@@ -155,7 +168,7 @@ header summary{font:20px "Segoe UI Symbol";width:36px}
 header>button{display:grid;place-items:center;flex:none;width:36px;height:32px;padding:0}
 header>button[aria-pressed=true]{background:var(--hot-bg);color:var(--hot-ink)}
 body.landing :is(#gui,#mail,#preview){display:none} /* nothing to show yet */
-header section{width:328px;max-height:calc(100vh - 52px);overflow:auto;padding:8px;gap:6px}
+header section{width:356px;max-height:calc(100vh - 52px);overflow:auto;padding:8px;gap:6px}
 
 #viewer{padding:10px;max-width:95vw}
 #viewer div{display:flex;align-items:center;gap:6px}

@@ -92,23 +92,33 @@ let agent
   p.shell={pid:process.pid,write:s=>writes.push(s)}
   await broker.identify()
   assert.equal(p.agent,agent.pid)
+  // v0.9.5: no automatic opening greeting on CLI launch (zero wasted turns).
+  assert.equal(broker.info(p).notice,'')
+  p.state='idle';p.ready=true
+  await broker.flush(p)
+  assert.equal(writes.length,0)
+  // Quiet mode/level toggles do not send turn-burning chat messages.
+  mode.setLevel(p,'L4')
+  assert.equal(broker.info(p).level,'L4')
+  assert.equal(broker.info(q).level,'L2')
+  await broker.flush(p)
+  assert.equal(writes.length,0)
+  // Explicit manual guide send works when requested and holds during approval.
+  mode.requestGuide(p)
   assert.equal(broker.info(p).notice,'queued')
   p.state='needs';p.ready=true
   await broker.flush(p)
   assert.equal(writes.length,0)
   p.state='idle'
   await broker.flush(p)
-  assert.match(writes[0],/NARANUI ON.*L2/)
-  assert.ok(writes[0].length<600)
+  assert.match(writes[0],/NARANUI ON.*L4/)
+  assert.ok(writes[0].length<650)
   assert.equal(writes[1],'\r')
   await broker.identify()
   p.ready=true;p.state='idle'
   await broker.flush(p)
   assert.equal(writes.length,2)
   p.ready=false
-  mode.setLevel(p,'L4')
-  assert.equal(broker.info(p).level,'L4')
-  assert.equal(broker.info(q).level,'L2')
   // Only files that exist are named: always, or when needed. Without a guide of its own the project gets the one of the app.
   const says=options=>mode.instruction({cwd:tmp,...options}).match(/^NARANUI ON · (L\d).*?(?:\[항상 읽기\] (.*?)\. )?\[필요할 때만 읽기\] (.*?)\. (?:설계도가|\[작업)/).slice(1)
   let [level,always,later]=says({level:'L4'})
@@ -123,18 +133,11 @@ let agent
   // An agent is told of the others and how to reach them, or it calls them behind the user's back.
   for(const said of [mode.instruction({cwd:tmp}),mode.instruction({cwd:src,boundary:src}),fs.readFileSync(path.join(guides,'README.md'),'utf8')])
     for(const word of ['nara ls','nara send','nara wait 30'])assert.ok(said.includes(word),word)
-  // Another level is one line, not everything again.
-  p.state='idle';p.ready=true
-  await broker.flush(p)
-  assert.match(writes[2],/NARANUI 단계 변경 · L4 자율/)
-  assert.ok(!writes[2].includes('읽기'))
-  writes.splice(2,2)
   p.state='idle'
   await cli(['off'])
   p.ready=true
   await broker.flush(p)
-  assert.match(writes[2],/NARANUI OFF/)
-  assert.equal(writes[3],'\r')
+  assert.equal(writes.length,2,'mode off is quiet and sends no extra turn')
   assert.equal(broker.history.length,0)
   const saved=JSON.parse(JSON.stringify(broker.dump()))
   broker.restore(saved,['n1'])
@@ -144,13 +147,15 @@ let agent
   await broker.identify()
   assert.equal(kept.mode,false)
   assert.equal(kept.level,'L4')
-  assert.equal(broker.info(kept).notice,'submitted')
   await cli(['on'])
   kept.state='idle';kept.ready=true
+  await broker.flush(kept)
+  assert.equal(writes.length,2,'mode on is quiet until explicitly requested')
+  mode.requestGuide(kept)
   kept.shell.write=s=>{writes.push(s);kept.revision++}
   await broker.flush(kept)
-  assert.match(writes[4],/NARANUI ON · L4 .*읽기/)
-  assert.equal(writes.length,5)
+  assert.match(writes[2],/NARANUI ON · L4 .*읽기/)
+  assert.equal(writes.length,3)
   assert.equal(broker.info(kept).notice,'draft')
   kept.ready=false
   const send=valid=>broker.deliver('human','n1','테스트 요청',false,valid)
@@ -159,29 +164,28 @@ let agent
   kept.ready=true
   kept.shell.write=s=>writes.push(s)
   await assert.rejects(send(()=>false))
-  assert.equal(writes.length,5)
+  assert.equal(writes.length,3)
   assert.equal((await send(()=>true)).delivery,'submitted')
-  assert.equal(writes[6],'\r')
-  // An agent that already runs when its terminal is taken over, or that was given a request first, is left alone.
+  assert.equal(writes[4],'\r')
+  // An agent that is already running or newly started never receives an unsolicited greeting.
   for(const already of [true,false]){
     broker.kept=broker.savedModes=null
     broker.register(1)
     const own=broker.peers.get('n1'),got=[]
     Object.assign(own,{shell:{pid:process.pid,write:s=>got.push(s)},kept:already})
     await broker.identify()
-    if(!already){assert.equal(broker.info(own).notice,'queued');mode.skip(own)}
-    assert.equal(broker.info(own).notice,'skipped')
+    assert.equal(broker.info(own).notice,'')
     const flush=async()=>{own.state='idle';own.ready=true;await broker.flush(own);return got.splice(0).join('')}
     assert.equal(await flush(),'')
     mode.setMode(own,false)
-    assert.equal(await flush(),'','it was never told ON')
-    // The switch of the user sends it, also while the agent is at work.
-    mode.setMode(own,true);mode.skip(own)
-    assert.match(await flush(),/NARANUI ON/)
+    assert.equal(await flush(),'')
+    mode.setMode(own,true)
+    assert.equal(await flush(),'')
     mode.setLevel(own,'L3')
-    assert.match(await flush(),/단계 변경 · L3/)
-    mode.setMode(own,false)
-    assert.match(await flush(),/NARANUI OFF/)
+    assert.equal(await flush(),'')
+    // Only explicit manual request sends a guide.
+    mode.requestGuide(own)
+    assert.match(await flush(),/NARANUI ON · L3/)
   }
   console.log('PASS L2, CLI, isolation, planned graph, approval hold, direct agent, toggle, restore, draft, files to read, agents in use')
 })().finally(async()=>{

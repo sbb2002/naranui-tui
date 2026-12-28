@@ -162,6 +162,20 @@ public class Mock {
         },below)
         assert.equal(got,ready,JSON.stringify(below)+' below the prompt')
       }
+      // Codex draws no border. Its dim placeholder shows that the input is empty; blank rows alone do not.
+      const hint='\u203a \x1b[2mAsk Codex to do anything\x1b[22m'
+      for(const [auto,prompt,ready] of [['Codex',hint,true],['Codex','\u203a ',false],['Codex','\u203a typed',false],['Claude',hint,false]]){
+        const got=await p.evaluate(async([auto,prompt])=>{
+          const s=sessions.get(1),was=s.auto
+          clearTimeout(s.settle);s.settle=null
+          s.auto=auto;s.dirty=true;s.ready=false
+          await new Promise(done=>s.term.write('\x1b[2J\x1b[H'+prompt+'\r\n\r\n  model\x1b[1;3H',done))
+          await new Promise(r=>setTimeout(r,900))
+          s.auto=was
+          return s.ready
+        },[auto,prompt])
+        assert.equal(got,ready,auto+' '+JSON.stringify(prompt))
+      }
       const placeholder=await p.evaluate(async()=>{
         const s=sessions.get(1)
         s.dirty=false

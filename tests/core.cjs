@@ -159,17 +159,15 @@ const cases={
       await t.p.locator('#launcher').waitFor()
     }finally{await t.quit()}
   },
-  // Each terminal of this case runs an agent that writes down what it is told.
-  async 'opening instructions only for a new conversation'(){
+  // v0.9.5: opening instructions are never auto-sent on launch; only the explicit manual guide button sends them.
+  async 'opening instructions only on explicit manual send'(){
     const at=place('greet'),log=name=>{try{return fs.readFileSync(path.join(at.cwd,name+'.log'),'utf8')}catch{return ''}}
     fs.writeFileSync(path.join(at.cwd,'mock.cs'),`
 using System;
 public class Mock {
   public static void Main(string[] args){
     string mode=args.Length>0?args[0].Trim('-'):"fresh";
-    if(mode=="menu"){ Console.WriteLine("Do you want to allow access?"); Console.ReadLine(); Console.Clear(); }
-    if(mode=="ask"){ Console.WriteLine("esc to interrupt"); System.Threading.Thread.Sleep(1800); Console.Clear(); }
-    Console.Write(mode=="draft"?"> x":"> ");
+    Console.Write("> ");
     for(string s;(s=Console.ReadLine())!=null;){
       System.IO.File.AppendAllText(mode+".log",s+"\\n");
       Console.Clear(); Console.Write("> ");
@@ -180,39 +178,21 @@ public class Mock {
     const key=Object.keys(process.env).find(k=>k.toLowerCase()==='path')
     at.env={[key]:at.cwd+';'+process.env[key]}
     let t=await open(at)
-    const notice=(id,v)=>until(v+' for n'+id,()=>t.p.evaluate(([id,v])=>sessions.get(id).notice===v,[id,v]))
     const ready=id=>t.p.waitForFunction(id=>sessions.get(id).ready,id)
-    const names=['fresh','resume','ask','draft','menu']
     try{
-      for(let id=1;id<=names.length;id++){
-        if(id>1)await t.p.click('.add')
-        await t.state(id,'idle')
-        await t.type(id,'claude'+(id>1?(id===2?' --':' ')+names[id-1]:''))
-      }
-      await t.p.waitForFunction(()=>sessions.get(4).auto==='Claude')
-      await t.type(4,'hello')
-      await t.state(5,'needs')
-      await t.type(5,'yes')
-      await until('the instructions',()=>log('fresh').includes('NARANUI ON')&&log('menu').includes('NARANUI ON'))
-      for(const id of [2,3,4]){await ready(id);await notice(id,'skipped')}
-      await sleep(1500) // longer than the app waits at an empty prompt
-      assert.deepEqual([log('resume'),log('ask'),log('draft').trim()],['','','hello'])
-      // The switch still sends them on request.
-      await t.p.evaluate(()=>select(2))
-      const press=()=>require('./settings.cjs')(t.p,'#workflow')
-      await press();await t.p.waitForFunction(()=>sessions.get(2).mode===false)
-      await press()
-      await until('the requested instructions',()=>log('resume').includes('NARANUI ON'))
-    }finally{process.kill(t.main)}
-    // After a crash nothing tells what the agents were told before. They are left alone.
-    const before=names.map(log)
-    await sleep(1500)
-    t=await open(at)
-    try{
-      for(let id=1;id<=names.length;id++)await notice(id,'skipped')
-      await t.p.evaluate(()=>select(1))
-      await sleep(2500)
-      assert.deepEqual(names.map(log),before)
+      await t.state(1,'idle')
+      await t.type(1,'claude')
+      await ready(1)
+      await sleep(1200)
+      assert.equal(log('fresh'),'','fresh launch must not auto-send a greeting')
+      // Toggling workflow or level stays quiet as well.
+      await require('./settings.cjs')(t.p,'#workflow')
+      await require('./settings.cjs')(t.p,'#workflow')
+      await sleep(800)
+      assert.equal(log('fresh'),'','toggling workflow must not burn a turn')
+      // Manual guide button sends the instructions once.
+      await require('./settings.cjs')(t.p,'#sendGuide')
+      await until('the manual instructions',()=>log('fresh').includes('NARANUI ON'))
     }finally{await t.quit(1)}
   },
   async 'reported status'(){

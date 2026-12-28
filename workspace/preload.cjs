@@ -15,5 +15,7 @@ contextBridge.exposeInMainWorld('host',{
   toggle:fn=>ipcRenderer.on('toggle',()=>fn()),
   ask:fn=>ipcRenderer.on('ask',(_,question)=>fn(question)),
   answer:choice=>ipcRenderer.send('answer',choice),
-  reveal:fn=>ipcRenderer.on('reveal',(_,id)=>fn(id))
+  reveal:fn=>ipcRenderer.on('reveal',(_,id)=>fn(id)),
+  verifySubmit:fn=>ipcRenderer.on('verify-submit',(_,req)=>fn(req)),
+  verifyResult:(token,verdict)=>ipcRenderer.send('verify-result',token,verdict)
 })
